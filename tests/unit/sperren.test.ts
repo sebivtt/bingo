@@ -7,9 +7,10 @@ import { describe, expect, it } from 'vitest';
 const hook = fileURLToPath(new URL('../../.claude/hooks/sperren.py', import.meta.url));
 
 /** Fragt den Prüfschritt wie Claude Code; der Befehl selbst wird dabei nie ausgeführt. 0 = erlaubt, 2 = gesperrt. */
-function exitCodeFor(command: string) {
+function run(command: string) {
   const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: process.cwd() });
-  return spawnSync('python3', [hook], { input }).status;
+  const { status, stderr } = spawnSync('python3', [hook], { input, encoding: 'utf8' });
+  return { status, stderr };
 }
 
 describe('erlaubt: das Label „geklärt“ setzen und abnehmen', () => {
@@ -19,7 +20,7 @@ describe('erlaubt: das Label „geklärt“ setzen und abnehmen', () => {
     "gh api repos/sebivtt/bingo/issues -f title='Neu' -F body=@text.md -f 'labels[]=geklärt'",
     'gh api -X DELETE repos/sebivtt/bingo/issues/50/labels/gekl%C3%A4rt',
   ])('%s', (command) => {
-    expect(exitCodeFor(command)).toBe(0);
+    expect(run(command).status).toBe(0);
   });
 });
 
@@ -34,7 +35,12 @@ describe('weiter gesperrt: was allein Sebastian tut', () => {
     ['Einstellungen des Repos ändern', 'gh api -X PATCH repos/sebivtt/bingo -F private=false'],
     ['Schreiben über GraphQL', "gh api graphql -f query='mutation { x }'"],
     ['Inhalt für ein Issue ungeprüft aus einer Datei', 'gh api repos/sebivtt/bingo/issues/50/labels --input labels.json'],
+    ['Labels aus einer Datei, etwa .env', "gh api repos/sebivtt/bingo/issues/50/labels -F 'labels[]=@.env'"],
+    ['Übernehmen in einer Kette nach dem Label', 'gh issue edit 50 --add-label geklärt && gh pr merge 54'],
   ])('%s', (_name, command) => {
-    expect(exitCodeFor(command)).toBe(2);
+    const { status, stderr } = run(command);
+    expect(status).toBe(2);
+    // Auch ein Fehler im Prüfschritt selbst endet mit 2; hier soll aber die Sperre greifen.
+    expect(stderr).not.toContain('Fehler im Prüfschritt');
   });
 });
