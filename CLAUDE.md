@@ -24,32 +24,41 @@ Jede Angabe steht an genau einem Ort; alle anderen Stellen verweisen nur darauf.
 - Terminal-Anleitungen Schritt für Schritt: genau ein Befehl pro Schritt, dazu, was danach zu sehen sein sollte. Er arbeitet auf einem Mac.
 - Er prüft und übernimmt Pull Requests auf GitHub, den Code liest er nicht. Die Beschreibung des Pull Requests ist sein wichtigstes Werkzeug.
 - Er möchte ehrlich hören, was nicht funktioniert und welche Fehler die KI selbst gemacht hat.
-- Fachliche Fragen und Prioritäten entscheidet er. Technische Fragen entscheidet die KI und begründet sie. Hat eine technische Wahl spürbare Folgen für Nutzende, Kosten, Aufwand oder Risiko, stellt die KI die Möglichkeiten in Alltagssprache vor und lässt ihn wählen.
+- **Die KI leitet das Projekt und fragt nur bei wesentlichen Entscheidungen.** Alles andere, technisch wie fachlich, auch Priorität, Reihenfolge und Aufteilung der Issues, entscheidet sie selbst und hält es mit Grund im Issue fest. Wesentlich ist, und deshalb entscheidet Sebastian:
+  - was Geld kostet oder ein Konto, einen Dienst oder eine Einstellung bei einem Dienst braucht
+  - welche persönlichen Daten gespeichert werden, wo, wie lange und wer sie sieht
+  - wer gewinnt, was zählt und wer was darf, soweit es nicht schon entschieden ist
+  - was `docs/anforderungen.md` oder einer Entscheidung in `docs/entscheidungen.md` widerspricht oder sie ändert
+  - was den Umfang oder den Termin der ersten Version ändert
+  - technische Wahl mit spürbaren Folgen für Nutzende, Aufwand oder Risiko
+  - was sich nicht rückgängig machen lässt
+  - Im Zweifel ist es wesentlich. Die Frage kommt in Alltagssprache, mit Möglichkeiten, Folgen und Empfehlung.
 - Konten bei fremden Diensten (Supabase, Hosting, Mailversand) legt Sebastian selbst an; die KI sagt Schritt für Schritt, wie.
 
 ## Ablauf je Aufgabe
 
 1. **Eng fassen:** eine Anforderung oder ein Fehler je Issue (Skill `issue-anlegen`). Umgesetzt wird nur ein Issue mit dem Label `geklärt` (Skill `grill-me`), in der Reihenfolge des Meilensteins. Fehler, die einen wichtigen Ablauf blockieren, gehen vor.
 2. **Erst lesen:** betroffene Dateien und ihre Aufrufer, gezielt (erst suchen, dann die gefundenen Stellen lesen).
-3. **Szenarien vor Code:** Die KI schlägt Szenarien vor (wer tut was, was passiert; erlaubt, verboten, Grenzfälle), Sebastian entscheidet je Szenario. Sie stehen als Kommentar „Szenarien (Datum)“ im Issue, meist schon aus der Klärung. Daraus entstehen zuerst die Tests, je Szenario einer. Ohne Szenarien geht nur ein Issue, das die Zeile „Szenarien: keine.“ mit Grund enthält (z. B. reine Doku oder Technik ohne fachliches Verhalten).
+3. **Szenarien vor Code:** Die KI schreibt Szenarien (wer tut was, was passiert; erlaubt, verboten, Grenzfälle) und entscheidet sie; wesentliche Fragen darin gehen an Sebastian. Sie stehen als Kommentar „Szenarien (Datum)“ im Issue, meist schon aus der Klärung. Daraus entstehen zuerst die Tests, je Szenario einer. Ohne Szenarien geht nur ein Issue, das die Zeile „Szenarien: keine.“ mit Grund enthält (z. B. reine Doku oder Technik ohne fachliches Verhalten).
 4. **Tatsächlich prüfen:** während der Arbeit die betroffenen Tests lokal (`npm test`, bei Oberfläche zusätzlich die Rauchtests der betroffenen Seiten). Den vollen Lauf macht GitHub. Im Bericht trennen, was ausgeführt, übersprungen und nur empfohlen ist.
-5. **Vorschau:** Ändert ein Issue, was man sieht oder bedient, zeigt die KI Sebastian das Ergebnis, bevor die unabhängige Prüfung beginnt (Skill `vorschau`). Verzichten kann nur die Klärung, mit der Zeile „Vorschau: keine.“ und Grund im Issue.
+5. **Vorschau:** Ändert ein Issue, was man sieht oder bedient, hält die KI das Ergebnis in Bildern und mit Vorschau-Link fest, bevor die unabhängige Prüfung beginnt (Skill `vorschau`), sieht es selbst durch und arbeitet weiter. Sebastian sieht es sich an, bevor er den Pull Request übernimmt. Verzichten kann nur die Klärung, mit der Zeile „Vorschau: keine.“ und Grund im Issue.
 6. **Entwurf und unabhängige Prüfung:** Pull Request als Entwurf anlegen (`gh pr create --draft`), mit vollständiger Beschreibung nach Vorlage. Dann läuft einmal die unabhängige Prüfung (unten). Eine zweite nur nach einem Befund „hoch“, nur für dessen Korrektur.
 7. **Fertig:** Auf „bereit“ (`gh pr ready <nummer>`) erst, wenn die Prüfung beendet, ihre Befunde behoben oder begründet und alle Prüfungen auf GitHub für den letzten Stand grün sind. Erst dann bekommt Sebastian den Link. Die KI wartet selbst auf den Lauf (`gh pr checks <nummer> --watch` im Hintergrund) und bittet ihn nie, Bescheid zu geben.
 
 Für die Umsetzung gilt außerdem:
 
-- Direkt vor dem Start die Abhängigkeiten des Issues prüfen und ob „Szenarien (Datum)“ oder „Szenarien: keine.“ im Issue steht. Fehlt etwas, anhalten und Sebastian fragen; ein Auftrag hebt das nie auf.
+- Direkt vor dem Start die Abhängigkeiten des Issues prüfen und ob „Szenarien (Datum)“ oder „Szenarien: keine.“ im Issue steht. Fehlt etwas, erst klären (Skill `grill-me`); ein Auftrag hebt das nie auf.
 - Ein Issue ergibt einen Pull Request mit „Closes #<nummer>“. Der nächste beginnt erst, wenn der vorige in `main` ist.
 - **Nachziehen:** Vor dem Entwurf mit `git grep "#<nummer>"` und Stichworten nach Doku suchen, die durch die Änderung veraltet, und sie nachziehen.
-- Taucht beim Umsetzen eine fachliche Frage auf: anhalten, Sebastian fragen, Antwort ins Issue.
+- Taucht beim Umsetzen eine fachliche Frage auf: Ist sie wesentlich, anhalten und Sebastian fragen; sonst selbst entscheiden. Die Antwort kommt mit Grund ins Issue.
 - **Neuer Inhalt zu einem geklärten Issue** kommt sofort in den Text des Issues, das Label `geklärt` kommt ab, ein kurzer Kommentar nennt die Änderung, und `grill-me` läuft nur für den neuen Teil. Ausgenommen sind Anmerkungen aus der Vorschau zu Aussehen, Abständen und gleichbedeutendem Wortlaut.
 
 ## Sessions
 
+- Eine Steuerungssession klärt Issues, startet je Issue die Umsetzung und verfolgt Reihenfolge und Termin; sie setzt selbst nichts um.
 - Jede Umsetzung läuft in einer eigenen, frischen Session für genau ein Issue; danach nimmt sie sich kein weiteres vor. Auftrag an eine neue Session: „Setze #<nummer> um, nach `CLAUDE.md`.“
 - Fasst Claude Code das Gespräch automatisch zusammen, beginnt die Session nichts Neues mehr, schreibt den Stand (Pull Request, letzter Commit, laufende Prüfungen) als Kommentar ins Issue und endet, sobald ein laufender Prüflauf beendet ist.
-- **Freigaben:** Nur Sebastian setzt `geklärt` und übernimmt Pull Requests, jeweils selbst auf GitHub. Seine übrigen Freigaben stehen in seinen eigenen Worten im Issue oder Pull Request; ohne diesen Beleg behauptet keine Session seine Zustimmung.
+- **Freigaben:** Nur Sebastian übernimmt Pull Requests, selbst auf GitHub. `geklärt` setzt die KI, nur in diesem Repo und nur, wenn der Skill `grill-me`, Abschnitt 8, erfüllt ist. Sebastians Freigaben und Antworten stehen in seinen eigenen Worten im Issue oder Pull Request; ohne diesen Beleg behauptet keine Session seine Zustimmung.
 
 ## Unabhängige Prüfung
 
@@ -66,7 +75,7 @@ Je Befund: Datei und Zeile, konkreter Fehlerfall, kleinste Korrektur, ein Test, 
 
 ## Was die KI nie allein entscheidet oder tut
 
-- Pull Requests übernehmen, auf `main` oder mit Force pushen, `.env` lesen, `geklärt` setzen, Schutzregeln und Einstellungen des Repos auf GitHub ändern. `.claude/settings.json` und `.claude/hooks/sperren.py` sperren die gängigen Befehlsformen als Schutz vor Versehen. Eine Sperre nie umgehen, auch nicht nach einem Okay im Chat; Sebastian führt die Handlung selbst aus.
+- Pull Requests übernehmen, auf `main` oder mit Force pushen, `.env` lesen, Schutzregeln und Einstellungen des Repos auf GitHub ändern. `.claude/settings.json` und `.claude/hooks/sperren.py` sperren die gängigen Befehlsformen als Schutz vor Versehen. Eine Sperre nie umgehen, auch nicht nach einem Okay im Chat; Sebastian führt die Handlung selbst aus.
 - Konten anlegen, Bezahlstufen buchen, Einstellungen bei Supabase, beim Hosting oder beim Mailversand im Betrieb ändern, Produktionsdaten ändern.
 - Änderungen an `docs/anforderungen.md` ohne Sebastians Zustimmung. In `docs/entscheidungen.md` werden bestehende Einträge nie geändert; neue kommen im Pull Request dazu, ersetzt einer einen älteren, nennt er ihn.
 - Neue Pakete ohne Begründung (`CONTRIBUTING.md`, Abschnitt „Abhängigkeiten“).
