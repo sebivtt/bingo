@@ -16,7 +16,7 @@ Neue Fehler und Anforderungen stehen nur als Issue auf GitHub. Gesprochen wird n
 ## 2. Inhalt aufbauen
 
 - Alle Überschriften der Vorlage als `### <Feldname>` in derselben Reihenfolge übernehmen, auch die der Auswahlfelder. Leere freiwillige Felder mit `_No response_` füllen, wie GitHub es tut.
-- Auswahlfelder (Priorität, Auswirkung) nicht raten, sondern Sebastian fragen oder aus `docs/anforderungen.md` übernehmen.
+- Auswahlfelder (Priorität, Auswirkung) aus `docs/anforderungen.md` übernehmen oder selbst einschätzen und den Grund dazuschreiben; ob etwas in die erste Version kommt, ist wesentlich (`CLAUDE.md`, „Zusammenarbeit mit Sebastian“).
 - Begriffe nach dem Glossar in `docs/anforderungen.md`; steht die Anforderung dort schon, ihre ID eintragen.
 - Akzeptanzkriterien so, dass man sie durch Ausprobieren prüfen kann. Noch nicht ausfragen; das macht `grill-me`.
 
@@ -29,11 +29,9 @@ gh api --paginate "repos/sebivtt/bingo/issues?state=open&per_page=100" \
   --jq '.[] | select(.pull_request == null) | "#\(.number) \(.title)"'
 ```
 
-Eine Abhängigkeit liegt vor, wenn das neue Issue erst nach einem anderen sinnvoll ist (**blockiert durch**), ein anderes auf das neue wartet (**blockiert**), beide dieselbe Stelle ändern, oder es dasselbe Thema ist (Dublette: dann das bestehende ergänzen; bei Label `geklärt` gilt `CLAUDE.md`, „Neuer Inhalt zu einem geklärten Issue“). Gefundene Abhängigkeiten Sebastian je in einem Satz mit Grund nennen und erst nach seinem Okay eintragen.
+Eine Abhängigkeit liegt vor, wenn das neue Issue erst nach einem anderen sinnvoll ist (**blockiert durch**), ein anderes auf das neue wartet (**blockiert**), beide dieselbe Stelle ändern, oder es dasselbe Thema ist (Dublette: dann das bestehende ergänzen; bei Label `geklärt` gilt `CLAUDE.md`, „Neuer Inhalt zu einem geklärten Issue“). Gefundene Abhängigkeiten mit einem Satz Grund ins Issue schreiben und eintragen.
 
 ## 4. Anlegen
-
-Erst den fertigen Text Sebastian zeigen und sein Okay abwarten. Dann:
 
 ```bash
 gh api repos/sebivtt/bingo/issues \
@@ -47,13 +45,13 @@ gh api repos/sebivtt/bingo/issues/<nummer> --jq '.id'
 gh api repos/sebivtt/bingo/issues/<neu>/dependencies/blocked_by -F issue_id=<id der anderen>
 ```
 
-Gehört es in die erste Version, kommt es in den Meilenstein „Skiurlaub 2027“, und seine Nummer an die passende Stelle der Reihenfolge in dessen Beschreibung (Stelle Sebastian zeigen).
+Gehört es in die erste Version, kommt es in den Meilenstein „Skiurlaub 2027“, und seine Nummer an die passende Stelle der Reihenfolge in dessen Beschreibung.
 
 ## Labels
 
 - `enhancement`, `bug`: Art.
 - `vorgemerkt`: für später, nicht im Meilenstein. Was beim Klären auf später verschoben wird, bekommt ein eigenes Issue mit `vorgemerkt` und Verweis auf das Protokoll, aus dem es stammt.
-- `geklärt`: setzt nur Sebastian (Skill `grill-me`, Abschnitt 8).
+- `geklärt`: wann es gesetzt wird, steht im Skill `grill-me`, Abschnitt 8.
 
 ## 5. Abschluss
 

@@ -5,8 +5,8 @@ und übergibt den Befehl als JSON auf der Standardeingabe. Exit 2 weist den Befe
 führt ihn dann nicht aus und zeigt der KI die Meldung. Exit 0 lässt ihn durch.
 
 Abgewiesen wird, was allein Sebastian tut: Pull Request übernehmen, auf `main` oder mit Force
-hochladen, `.env` lesen, das Label `geklärt` setzen, Schutzregeln und Einstellungen eines Repos
-auf GitHub ändern; lesen darf die KI sie. Geprüft wird nach Wirkung, nicht nach Wortlaut:
+hochladen, `.env` lesen, Schutzregeln und Einstellungen eines Repos auf GitHub ändern; lesen darf
+die KI sie. Geprüft wird nach Wirkung, nicht nach Wortlaut:
 Die Befehlskette wird in ihre Teile zerlegt, und je Teil zählt, was Git oder `gh` tatsächlich tun
 würden. `git push origin feature/main-menu` geht also durch, `git push origin HEAD:refs/heads/main`
 nicht. Das ist ein Schutz vor Versehen und Gewohnheit, keiner gegen absichtliches Verschleiern
@@ -29,7 +29,6 @@ import os
 import re
 import subprocess
 import sys
-import unicodedata
 
 MESSAGE = "Gesperrt nach CLAUDE.md, ‚Was die KI nie allein entscheidet oder tut‘. Sebastian führt das selbst aus."
 NAME_TARGET = "Mit ausdrücklichem Ziel geht es weiter: git push origin <zweig>."
@@ -38,13 +37,12 @@ SIMPLE = (
     "Mit einer einfachen Schreibweise geht es weiter: keine offenen Anführungszeichen, "
     "längere Texte als Datei (etwa --body-file oder -F body=@datei.md)."
 )
-INLINE = "Mit Feldern im Befehl geht es weiter, etwa -f 'labels[]=P2' oder -f query='…'; Texte weiter mit -F body=@datei.md."
+INLINE = "Mit Feldern im Befehl geht es weiter, etwa -f 'labels[]=bug' oder -f query='…'; Texte weiter mit -F body=@datei.md."
 ENV = (
     "Ohne den Inhalt zu lesen geht es weiter: nachsehen, ob die Datei da ist (ls .env, test -f .env, "
     "[ -f .env ], stat .env, git check-ignore .env), oder .env aus der Vorlage anlegen "
     "(cp .env.example .env, auch in einem anderen Ordner)."
 )
-LABEL = "geklärt"
 PROTECTED_BRANCH = "main"
 MENTIONS = re.compile(r"\bgit\b|\bgh\b|\.env")
 
@@ -403,10 +401,6 @@ def _check_shell(program, words, cwd, feeds):
             return
 
 
-def _normalized(text):
-    return unicodedata.normalize("NFC", text).casefold()
-
-
 def _check_env(words, command, cwd, feeds):
     """`.env` als Datei im Befehl ist gesperrt, außer in den Fällen der Erlaubtliste.
 
@@ -582,19 +576,11 @@ def _current_branch(repo_dir):
 
 # gh ----------------------------------------------------------------------------------------
 
-LABEL_OPTIONS = {"-l", "--label", "--add-label"}
 API_OPTIONS_WITH_VALUE = {
     "-X", "--method", "-f", "--raw-field", "-F", "--field", "-H", "--header", "--input",
     "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p", "--preview",
 }
 API_SHORT_WITH_VALUE = {"-X", "-f", "-F", "-H", "-q", "-t", "-p"}
-# Optionen von `gh issue|pr create|edit` mit eigenem Wert; ihr Wert wird nicht als Option gelesen.
-ISSUE_OPTIONS_WITH_VALUE = {
-    "-t", "--title", "-b", "--body", "-F", "--body-file", "-a", "--assignee", "-m", "--milestone",
-    "-p", "--project", "-B", "--base", "-H", "--head", "-r", "--reviewer", "-T", "--template",
-    "-R", "--repo", "--remove-label", "--add-assignee", "--remove-assignee", "--add-project",
-    "--remove-project", "--add-reviewer", "--remove-reviewer", "--recover",
-}
 MERGE_PATH = re.compile(r"(^|/)pulls/[^/]+/merge/?$")
 # Schutzregeln und Einstellungen eines Repos: das Repo selbst (Sichtbarkeit, Name, Archiv,
 # Löschen), Rulesets, Zweigschutz, Einstellungen der Prüfabläufe und Begrenzung auf Mitwirkende.
@@ -605,7 +591,7 @@ SETTINGS_PATH = re.compile(
     re.IGNORECASE,
 )
 REPO_COMMANDS = {"edit", "rename", "archive", "unarchive", "delete"}
-# Ziele, bei denen ein Inhalt aus `--input` Labels setzen, übernehmen oder GraphQL schreiben könnte.
+# Ziele, bei denen ein Inhalt aus `--input` ein Issue, ein Label oder einen Pull Request ändern oder GraphQL schreiben könnte.
 INPUT_PATH = re.compile(r"^graphql$|(^|/)(issues|pulls|labels)(/|$)")
 MUTATION = re.compile(r"\bmutation\b", re.IGNORECASE)
 
@@ -633,21 +619,6 @@ def _check_gh(words):
         raise Blocked("gh pr merge")
     elif command[:1] == ["repo"] and command[1:] and command[1] in REPO_COMMANDS:
         raise Blocked(f"Einstellungen des Repos ändern (gh repo {command[1]})")
-    elif len(command) == 2 and command[0] in ("issue", "pr") and command[1] in ("create", "new", "edit"):
-        _check_label_options(args)
-
-
-def _check_label_options(args):
-    index = 0
-    while index < len(args):
-        arg = args[index]
-        if arg in ISSUE_OPTIONS_WITH_VALUE:
-            index += 2
-            continue
-        name, value = _option(arg, args[index + 1 : index + 2])
-        if name in LABEL_OPTIONS and value is not None and LABEL in _normalized(value):
-            raise Blocked(f"Label {LABEL} setzen ({arg})")
-        index += 1
 
 
 def _option(arg, following):
@@ -675,12 +646,10 @@ def _check_api(args):
         raise Blocked("Pull Request über gh api übernehmen")
     for name, value, from_file in fields:
         query = path == "graphql" and name == "query"
-        if (query or name.startswith("labels")) and from_file:
+        if query and from_file:
             raise Blocked(f"gh api mit {name} aus einer Datei, Inhalt nicht prüfbar", INLINE)
         if query and MUTATION.search(value):
             raise Blocked("gh api graphql mit mutation")
-        if name.startswith("labels") and LABEL in _normalized(value):
-            raise Blocked(f"Label {LABEL} über gh api setzen")
     if inputs and INPUT_PATH.search(path):
         raise Blocked("gh api --input, Inhalt nicht prüfbar", INLINE)
 
