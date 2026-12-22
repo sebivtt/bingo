@@ -646,7 +646,7 @@ def _check_api(args):
         raise Blocked("Pull Request über gh api übernehmen")
     for name, value, from_file in fields:
         query = path == "graphql" and name == "query"
-        if query and from_file:
+        if (query or name.startswith("labels")) and from_file:
             raise Blocked(f"gh api mit {name} aus einer Datei, Inhalt nicht prüfbar", INLINE)
         if query and MUTATION.search(value):
             raise Blocked("gh api graphql mit mutation")

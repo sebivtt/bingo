@@ -5,7 +5,7 @@ Was hier steht, ist entschieden. Neue Einträge kommen mit Datum unten dazu; bes
 ## Geltende Grundsätze
 
 - Plattform, Anmeldung, Betrieb: 03.12.2026, Punkte 1–4 und „Technik“.
-- Arbeitsregeln: 03.12.2026, „Arbeitsweise“.
+- Arbeitsregeln: 03.12.2026, „Arbeitsweise“, und 22.12.2026, „Die KI leitet das Projekt“.
 - Hosting, Datenbanken, Veröffentlichen: 03.12.2026, „Betrieb (#2, #21)“.
 
 ## 2026-12-03 Vorklärung des Projekts

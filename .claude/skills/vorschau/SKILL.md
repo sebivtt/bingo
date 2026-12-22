@@ -18,8 +18,8 @@ Aus den Szenarien die Fälle, in denen die Seite anders aussieht: je Rolle (Erst
 
 ## 3. Zeigen
 
-Den Stand committen (Tests liegen schon als eigener Commit davor). Dann Kommentar „Vorschau (Datum)“ ins Issue: gezeigte Fälle, Kennung des Commits, Dateipfad bzw. Link, was die Vorschau nicht zeigt, was die KI beim eigenen Durchsehen gefunden und geändert hat. Sebastian die Datei und den Link schicken und weiterarbeiten, ohne auf eine Antwort zu warten.
+Den Stand committen (Tests liegen schon als eigener Commit davor). Dann Kommentar „Vorschau (Datum)“ ins Issue: gezeigte Fälle, Kennung des Commits, Dateipfad bzw. Link, was die Vorschau nicht zeigt, was die KI beim eigenen Durchsehen gefunden und geändert hat. Sebastian die Datei und den Link schicken und weiterarbeiten, ohne auf eine Antwort zu warten. Der Pull Request verlinkt den Kommentar.
 
 ## 4. Antwort festhalten
 
-Meldet sich Sebastian dazu, in denselben Kommentar: seine Anmerkungen wörtlich, was daraus wurde, die neue Kennung, sein Okay wörtlich. Ändert eine Anmerkung ein Szenario, gilt `CLAUDE.md`, „Neuer Inhalt zu einem geklärten Issue“. Der Pull Request verlinkt den Kommentar.
+Meldet sich Sebastian dazu, in denselben Kommentar: seine Anmerkungen wörtlich, was daraus wurde, die neue Kennung, sein Okay wörtlich. Ändert eine Anmerkung ein Szenario, gilt `CLAUDE.md`, „Neuer Inhalt zu einem geklärten Issue“.

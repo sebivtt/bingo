@@ -5,7 +5,7 @@ description: Ein GitHub-Issue vor der Umsetzung vollständig klären, indem die 
 
 # Grill-Me: ein Issue vor der Umsetzung klären
 
-Umgesetzt wird nur, was vollständig geklärt ist. Dieser Ablauf geht alle Themen durch, bis zu einem Issue keine Fragen mehr offen sind, und hält alle Antworten im Issue fest. Was wesentlich ist, entscheidet Sebastian, alles andere die KI (`CLAUDE.md`, „Zusammenarbeit mit Sebastian“). Sagt Sebastian selbst „grill me“ oder „frag mich aus“, bekommt er alle fachlichen Fragen. Gesprochen wird nach `CLAUDE.md`, „Zusammenarbeit mit Sebastian“. Fachlich ist alles, was regelt, wer was darf, wie etwas aussieht und was im Grenzfall passiert.
+Umgesetzt wird nur, was vollständig geklärt ist. Dieser Ablauf geht alle Themen durch, bis zu einem Issue keine Fragen mehr offen sind, und hält alle Antworten im Issue fest. Was wesentlich ist, entscheidet Sebastian, alles andere die KI (`CLAUDE.md`, „Zusammenarbeit mit Sebastian“). Sagt Sebastian selbst „grill me“ oder „frag mich aus“, bekommt er alle fachlichen Fragen. Fachlich ist alles, was regelt, wer was darf, wie etwas aussieht und was im Grenzfall passiert.
 
 **Kurzform:** Für Issues mit höchstens einem neuen Punkt oder ohne fachliches Verhalten genügt die Kurzform: nur das Issue und die betroffenen Dateien lesen, nur die zutreffenden Themen.
 
