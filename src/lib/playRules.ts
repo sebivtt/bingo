@@ -1,11 +1,21 @@
 import type { Task } from './boardRules';
+import type { CellConfirmation } from './confirmationRules';
 import { berlinToday, type ProofType } from './gameRules';
 
 // Regeln fürs Spielen, die ohne Datenbank gelten (Issue #6). Was die Datenbank zusätzlich selbst prüft (wer startet,
 // wer wo abhakt, wann), steht in supabase/migrations/20261206130000_boards.sql.
 
-/** Ein Feld auf dem Brett eines Mitspielers: welche Aufgabe dort liegt und, falls abgehakt, wann. */
-export type BoardCell = { taskId: string; row: number; column: number; checkedAt: string | null };
+/**
+ * Ein Feld auf dem Brett eines Mitspielers: welche Aufgabe dort liegt, falls erledigt, wann, und die Anfrage um
+ * Bestätigung, falls es eine gibt (#8).
+ */
+export type BoardCell = {
+  taskId: string;
+  row: number;
+  column: number;
+  checkedAt: string | null;
+  confirmation?: CellConfirmation | null;
+};
 
 /** Wortlaut aus dem Issue #6, „Beispiel“. */
 export const PLAY_MESSAGES = {
@@ -38,9 +48,19 @@ export function doneLabel(cells: BoardCell[], size: number, freeCell: boolean): 
   return `${done} von ${size * size} erledigt`;
 }
 
-/** Ob sich ein Feld hier mit „Erledigt“ abhaken lässt: nur ohne Nachweis; Foto, Video, Bestätigung kommen mit #8–#10. */
+/** Ob sich ein Feld hier mit „Erledigt“ abhaken lässt: nur ohne Nachweis; Foto und Video kommen mit #9 und #10. */
 export function canCheckHere(proofTypes: ProofType[]): boolean {
   return proofTypes.length === 1 && proofTypes[0] === 'none';
+}
+
+/** Ob ein Feld über eine Bestätigung erledigt wird (#8, V32); mehrere erlaubte Nachweise kommen mit #50. */
+export function needsConfirmation(proofTypes: ProofType[]): boolean {
+  return proofTypes.length === 1 && proofTypes[0] === 'confirmation';
+}
+
+/** Ob das Feld gerade auf eine Bestätigung wartet (#8). */
+export function isWaiting(cell: BoardCell | undefined): boolean {
+  return cell !== undefined && cell.checkedAt === null && cell.confirmation?.status === 'open';
 }
 
 /** Ob das Enddatum schon vorbei ist (G8); dann startet das Spiel erst mit einem neuen. Heute zählt noch. */

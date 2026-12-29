@@ -1,3 +1,5 @@
+import { textLength } from './displayName';
+
 // Regeln eines Spiels, die ohne Datenbank gelten (Issue #32). Was die Datenbank zusätzlich selbst prüft, steht in
 // supabase/migrations/20261205120000_games.sql.
 
@@ -70,8 +72,7 @@ export type TitleCheck = { ok: true; title: string } | { ok: false; message: str
 export function checkTitle(input: string): TitleCheck {
   const title = input.trim();
   if (title === '') return { ok: false, message: GAME_MESSAGES.titleMissing };
-  const length = [...new Intl.Segmenter('de', { granularity: 'grapheme' }).segment(title)].length;
-  return length > TITLE_MAX ? { ok: false, message: GAME_MESSAGES.titleTooLong } : { ok: true, title };
+  return textLength(title) > TITLE_MAX ? { ok: false, message: GAME_MESSAGES.titleTooLong } : { ok: true, title };
 }
 
 /** Ein Freifeld gibt es nur bei ungerader Größe, weil nur dann ein Feld genau in der Mitte liegt (BRT-02). */

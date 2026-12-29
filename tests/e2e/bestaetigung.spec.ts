@@ -262,7 +262,6 @@ test.describe('nach dem Ende', () => {
     await expect(card(page).getByText('Wartet auf Bestätigung', { exact: true })).toBeVisible();
     await expect(card(page).getByRole('button', { name: 'Anfrage zurückziehen' })).toBeVisible();
     // Zurück auf ein Ende von vorgestern: Die Nachfrist ist vorbei.
-    await adminClient().from('games').update({ ended_at: null }).eq('id', gameId);
     await endGame(gameId, 2);
     await openGame(page);
     await expect(lift(page)).not.toHaveAccessibleName(/wartet/);

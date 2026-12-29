@@ -32,7 +32,9 @@ async function signIn(page: Page, name: string): Promise<string> {
   return id;
 }
 
-const entry = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Skiurlaub 2027' });
+/** Das Spiel in „Meine Spiele“; der Titel steht seit #8 auch in „Neu seit deinem letzten Besuch“, dort ohne Knopf. */
+const entry = (page: Page) =>
+  page.getByRole('listitem').filter({ hasText: 'Skiurlaub 2027' }).filter({ has: page.getByRole('button') });
 
 async function openGame(page: Page) {
   await page.reload();

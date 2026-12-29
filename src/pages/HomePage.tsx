@@ -1,13 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { winnerSummary, type GameWinner } from '../lib/bingoRules';
+import { bingoLine, type NewBingo, type OpenRequest } from '../lib/confirmationRules';
+import { loadNewBingos, loadOpenRequests, markVisit } from '../lib/confirmations';
 import { listGames } from '../lib/games';
 import { sortGames, summaryLine, type Game } from '../lib/gameRules';
 import { loadWinners } from '../lib/standings';
+import { ConfirmationRequests } from './ConfirmationRequests';
 import { Eyebrow, WorkScreen } from './Layout';
+
+/**
+ * Seit wann „Neu seit deinem letzten Besuch“ zählt, solange die App offen ist (S28): `since` ist der Besuch davor oder
+ * `null`, wenn die App gerade erst geöffnet wurde; `setSince` merkt ihn sich, damit die Liste nach einem Blick ins Spiel
+ * noch dasteht.
+ */
+export type VisitMemory = { since: () => string | null; setSince: (since: string | null) => void };
 
 type Props = {
   name: string;
   userId: string;
+  visit: VisitMemory;
   onNewGame: () => void;
   onJoinGame: () => void;
   onOpenGame: (id: string) => void;
@@ -18,26 +29,35 @@ type Props = {
 type GamesState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'loaded'; games: Game[]; winners: Map<string, GameWinner> };
+  | { status: 'loaded'; games: Game[]; winners: Map<string, GameWinner>; requests: OpenRequest[]; bingos: NewBingo[] };
 
 /**
- * Lädt die Spiele, in denen man mitspielt, und die Gewinner der beendeten (#7); `retry` lädt nach einer Meldung neu.
+ * Lädt die Spiele, in denen man mitspielt, die Gewinner der beendeten (#7), offene Anfragen und neue Bingos (#8);
+ * `retry` lädt nach einer Meldung neu.
  * Beim Zurückkehren in die App lädt es neu (Prüfung zu #7, Befund 4). Scheitert das, bleibt die Liste ohne Meldung
- * stehen: Angetippt hat man nichts, und das nächste Zurückkehren versucht es wieder.
+ * stehen: Angetippt hat man nichts, und das nächste Zurückkehren versucht es wieder. Der Besuch ist erst vermerkt, wenn
+ * die Seite geladen ist; sonst ginge ein neues Bingo im Funkloch verloren.
  */
-function useMyGames(): { state: GamesState; retry: () => void } {
+function useMyGames(visit: VisitMemory) {
   const [state, setState] = useState<GamesState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     const load = (background: boolean) =>
-      void Promise.all([listGames(), loadWinners()]).then(([{ games, error }, { winners, error: winnersError }]) => {
-        const message = error ?? winnersError;
+      void Promise.all([listGames(), loadWinners(), loadOpenRequests(), loadNewBingos(visit.since())]).then((parts) => {
+        const message = parts.find((part) => part.error)?.error;
         if (!active || (message && background)) return;
-        setState(message ? { status: 'error', message } : { status: 'loaded', games, winners });
+        if (message) return setState({ status: 'error', message });
+        const [{ games }, { winners }, { requests }, { visit: found }] = parts;
+        setState({ status: 'loaded', games, winners, requests, bingos: found.bingos });
+        visit.setSince(found.since);
+        if (found.until) void markVisit(found.until);
       });
     const returned = () => {
-      if (document.visibilityState === 'visible') load(true);
+      if (document.visibilityState !== 'visible') return;
+      // Zurückkehren ist ein neuer Besuch.
+      visit.setSince(null);
+      load(true);
     };
     load(false);
     document.addEventListener('visibilitychange', returned);
@@ -45,9 +65,18 @@ function useMyGames(): { state: GamesState; retry: () => void } {
       active = false;
       document.removeEventListener('visibilitychange', returned);
     };
+    // `visit` ändert sich bei jedem Zeichnen, meint aber immer denselben Speicher.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sonst lüde jedes Zeichnen neu
   }, [attempt]);
   return {
     state,
+    /** Nimmt eine erledigte Anfrage aus der Liste, ohne alles neu zu laden. */
+    removeRequest: (id: string) =>
+      setState((current) =>
+        current.status === 'loaded'
+          ? { ...current, requests: current.requests.filter((request) => request.id !== id) }
+          : current,
+      ),
     retry: () => {
       setState({ status: 'loading' });
       setAttempt((count) => count + 1);
@@ -91,15 +120,40 @@ function GameList({ games, winners, userId, onOpenGame }: ListProps) {
   );
 }
 
+/** Abschnitt „Neu seit deinem letzten Besuch“ (S28); ohne neue Bingos nichts. */
+function NewBingos({ bingos }: { bingos: NewBingo[] }) {
+  const titleId = useId();
+  if (bingos.length === 0) return null;
+  return (
+    <section aria-labelledby={titleId}>
+      <Eyebrow>
+        <span id={titleId}>Neu seit deinem letzten Besuch</span>
+      </Eyebrow>
+      <ul className="card news-list">
+        {bingos.map((bingo) => (
+          <li key={`${bingo.gameId}-${bingo.userId}`}>{bingoLine(bingo)}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /**
  * Startseite nach der Anmeldung (Issue #3, Bildschirm 4) mit „Meine Spiele“ (Issue #32), als Arbeitsbildschirm (#38);
- * „Spiel beitreten“ neben „Neues Spiel“ (Issue #36).
+ * „Spiel beitreten“ neben „Neues Spiel“ (Issue #36). Ganz oben offene Anfragen und neue Bingos, falls es welche gibt (#8).
  */
-export function HomePage({ name, userId, onNewGame, onJoinGame, onOpenGame, onChangeName, onSignOut }: Props) {
-  const { state, retry } = useMyGames();
+export function HomePage(props: Props) {
+  const { name, userId, visit, onNewGame, onJoinGame, onOpenGame, onChangeName, onSignOut } = props;
+  const { state, removeRequest, retry } = useMyGames(visit);
   return (
     <WorkScreen>
       <h1>Hallo {name}</h1>
+      {state.status === 'loaded' && (
+        <>
+          <ConfirmationRequests requests={state.requests} showGame onDone={removeRequest} />
+          <NewBingos bingos={state.bingos} />
+        </>
+      )}
       <Eyebrow>Meine Spiele</Eyebrow>
       <div className="home-actions">
         <button type="button" onClick={onNewGame}>

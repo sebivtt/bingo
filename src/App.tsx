@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import {
   consumeSignInLink,
@@ -13,7 +13,7 @@ import { loadPendingInvite, storePendingInvite, takeInviteFromAddress } from './
 import { supabase } from './lib/supabase';
 import { CodePage } from './pages/CodePage';
 import { GamePage } from './pages/GamePage';
-import { HomePage } from './pages/HomePage';
+import { HomePage, type VisitMemory } from './pages/HomePage';
 import { InvitePage, SignedOutInvitePage } from './pages/InvitePage';
 import { JoinPage } from './pages/JoinPage';
 import { BrandScreen } from './pages/Layout';
@@ -155,10 +155,33 @@ function InviteViews({ view, name, go }: { view: Extract<View, { page: 'join' | 
   );
 }
 
+/**
+ * Merkt sich den letzten Besuch, solange die App offen ist (#8, S28). Wer in die App zurückkehrt, während ein Spiel offen
+ * ist, beginnt ebenfalls einen neuen; auf der Startseite macht sie das selbst.
+ */
+function useVisitMemory(): VisitMemory {
+  const since = useRef<string | null>(null);
+  useEffect(() => {
+    // „hidden“: beim Verlassen, damit es vor dem Laden der Startseite beim Zurückkehren feststeht.
+    const left = () => {
+      if (document.visibilityState === 'hidden') since.current = null;
+    };
+    document.addEventListener('visibilitychange', left);
+    return () => document.removeEventListener('visibilitychange', left);
+  }, []);
+  return {
+    since: () => since.current,
+    setSince: (next) => {
+      since.current = next;
+    },
+  };
+}
+
 /** Angemeldet: beim ersten Mal nach dem Namen fragen (auch nach einem Neustart, S17), sonst die Startseite. */
 function SignedIn({ userId }: { userId: string }) {
   const [state, setState] = useState<NameState>({ status: 'loading' });
   const { view, go } = useView();
+  const visit = useVisitMemory();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -204,6 +227,7 @@ function SignedIn({ userId }: { userId: string }) {
         <HomePage
           name={state.name}
           userId={userId}
+          visit={visit}
           onNewGame={() => go({ page: 'new-game' })}
           onJoinGame={() => go({ page: 'join', code: '' })}
           onOpenGame={(gameId) => go({ page: 'game', gameId })}
