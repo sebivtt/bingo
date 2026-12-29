@@ -115,7 +115,7 @@ export async function startGame(gameId: string): Promise<void> {
 }
 
 /**
- * Beendet ein Spiel über ein Enddatum von gestern. Ein Enddatum in der Vergangenheit lehnt die Datenbank zu Recht ab;
+ * Beendet ein Spiel über ein Enddatum von gestern, auch wenn es schon von Hand beendet war. Ein Enddatum in der Vergangenheit lehnt die Datenbank zu Recht ab;
  * deshalb hier direkt über Postgres mit abgeschalteten Prüfungen (nur lokal). Mit gestern läuft bis 12:00 Uhr noch die
  * Nachfrist (#7); wer den Endstand prüft, nimmt `daysAgo` 2, damit das Ergebnis nicht von der Uhrzeit abhängt.
  */
@@ -125,7 +125,7 @@ export async function endGame(gameId: string, daysAgo = 1): Promise<void> {
   try {
     await client.query('begin');
     await client.query('set local session_replication_role = replica');
-    await client.query('update public.games set started_at = coalesce(started_at, now()), ends_on = $2 where id = $1', [
+    await client.query('update public.games set started_at = coalesce(started_at, now()), ends_on = $2, ended_at = null where id = $1', [
       gameId,
       berlinDate(-daysAgo),
     ]);

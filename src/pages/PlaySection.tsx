@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { fullLines } from '../lib/bingoRules';
 import { cellNumber, isFreeCell, needsKeyword, taskAt, type Cell, type Task } from '../lib/boardRules';
 import { checkCell, loadBoard, uncheckCell } from '../lib/boards';
+import type { CellConfirmation } from '../lib/confirmationRules';
+import { requestConfirmation, withdrawRequest } from '../lib/confirmations';
 import { gameStatus, type Game } from '../lib/gameRules';
-import { doneLabel, placeOnBoard, type BoardCell } from '../lib/playRules';
+import { doneLabel, isWaiting, placeOnBoard, type BoardCell } from '../lib/playRules';
 import { loadTasks } from '../lib/tasks';
 import { useOpenCell } from './BoardSection';
 import { CellDialog } from './CellDialog';
+import type { ConfirmationActions, Witness } from './ConfirmationCard';
 import { Eyebrow, WorkScreen } from './Layout';
 import { PlayCard, type CardMode } from './PlayCard';
 import { ProofIcons } from './ProofIcons';
@@ -56,6 +59,8 @@ type CellProps = {
   task: Task | undefined;
   free: boolean;
   checked: boolean;
+  /** Wartet auf eine Bestätigung (#8). */
+  waiting: boolean;
   /** Teil einer vollen Reihe (#7). */
   bingo: boolean;
   onTap: () => void;
@@ -74,13 +79,18 @@ function cellLook(free: boolean, checked: boolean, bingo: boolean): string {
   return bingo ? `${look} bingo` : look;
 }
 
+/** Was die Vorlesefunktion hinter der Aufgabe sagt, z. B. „, erledigt, Bingo“ oder „, wartet auf Bestätigung“. */
+function spokenState(done: boolean, waiting: boolean, bingo: boolean): string {
+  return [done ? ', erledigt' : '', waiting ? ', wartet auf Bestätigung' : '', bingo ? ', Bingo' : ''].join('');
+}
+
 /**
  * Ein Feld nach dem Start; vorgelesen z. B. „Feld 7: Glühwein getrunken, erledigt“, in einer vollen Reihe dazu
- * „Bingo“. Das Freifeld ist immer erledigt und lässt sich antippen, damit die Karte sagt, warum (G9).
+ * „Bingo“, vor einer Bestätigung „wartet auf Bestätigung“. Das Freifeld ist immer erledigt und lässt sich antippen, damit die Karte sagt, warum (G9).
  */
-function PlayCell({ cell, size, task, free, checked, bingo, onTap }: CellProps) {
+function PlayCell({ cell, size, task, free, checked, waiting, bingo, onTap }: CellProps) {
   const label = cellLabel(task, size, free);
-  const spoken = [free || checked ? ', erledigt' : '', bingo ? ', Bingo' : ''].join('');
+  const spoken = spokenState(free || checked, waiting, bingo);
   return (
     <button
       type="button"
@@ -97,7 +107,14 @@ function PlayCell({ cell, size, task, free, checked, bingo, onTap }: CellProps) 
           ✓
         </span>
       )}
-      {task && <ProofIcons types={task.proofTypes} />}
+      {/* „wartet“ statt des Zeichens für die Bestätigung: Bei 7×7 ist für beides neben dem Text kein Platz. */}
+      {waiting ? (
+        <span className="cell-waiting" aria-hidden="true">
+          wartet
+        </span>
+      ) : (
+        task && <ProofIcons types={task.proofTypes} />
+      )}
     </button>
   );
 }
@@ -121,7 +138,7 @@ function PlayGrid({ game, placed, cells, onTap }: GridProps) {
       {Array.from({ length: size * size }, (_, index) => {
         const cell = { row: Math.floor(index / size), column: index % size };
         const task = taskAt(placed, cell);
-        const checked = cells.some((entry) => entry.taskId === task?.id && entry.checkedAt !== null);
+        const own = cells.find((entry) => entry.taskId === task?.id);
         return (
           <PlayCell
             key={index}
@@ -129,7 +146,8 @@ function PlayGrid({ game, placed, cells, onTap }: GridProps) {
             size={size}
             task={task}
             free={isFreeCell(cell, size, freeCell)}
-            checked={checked}
+            checked={own !== undefined && own.checkedAt !== null}
+            waiting={isWaiting(own)}
             bingo={inLine.some((entry) => entry.row === cell.row && entry.column === cell.column)}
             onTap={() => onTap(cell)}
           />
@@ -148,11 +166,20 @@ type BoardProps = {
   setState: (change: (state: PlayState | null) => PlayState | null) => void;
   /** Nach einem eigenen Haken oder dem Zurücknehmen; die Rangliste lädt dann neu (#7). */
   onChanged?: () => void;
+  /** Wen man bei „Wer war dabei?“ nennen kann (#8); nur auf dem eigenen Brett. */
+  witnesses?: Witness[];
+  /** Der Stand hier ist veraltet, z. B. weil Carla inzwischen bestätigt hat (#8, G16): neu laden. */
+  onStale: () => void;
 };
 
-/** Die Felder mit geändertem Haken einer Aufgabe. */
+/** Die Felder mit geändertem Haken einer Aufgabe; mit dem Haken geht auch die Bestätigung weg (#8, S25). */
 function withChecked(cells: BoardCell[], taskId: string, checkedAt: string | null): BoardCell[] {
-  return cells.map((cell) => (cell.taskId === taskId ? { ...cell, checkedAt } : cell));
+  return cells.map((cell) => (cell.taskId === taskId ? { ...cell, checkedAt, confirmation: null } : cell));
+}
+
+/** Die Felder mit geänderter Anfrage zu einer Aufgabe (#8). */
+function withConfirmation(cells: BoardCell[], taskId: string, confirmation: CellConfirmation | null): BoardCell[] {
+  return cells.map((cell) => (cell.taskId === taskId ? { ...cell, confirmation } : cell));
 }
 
 /** Was die Karte erlaubt: fremdes Brett nur lesen (V16), eigenes nach dem Ende nichts mehr (V15), sonst spielen. */
@@ -182,6 +209,35 @@ function useCheck({ game, state, setState, onChanged }: BoardProps, task: Task |
   return { change, celebrate };
 }
 
+/**
+ * „Um Bestätigung bitten“ und „Anfrage zurückziehen“ (#8): wie beim Abhaken erst speichern, dann anzeigen und die Karte
+ * schließen. Gilt inzwischen etwas anderes, bleibt sie mit der Meldung offen, und das Brett lädt neu (G16).
+ */
+function useConfirming(props: BoardProps, cell: BoardCell | undefined, close: () => void): ConfirmationActions {
+  const { witnesses = [], setState, onStale } = props;
+  const finish = (error: string | null, refused: boolean, confirmation: CellConfirmation | null): string | null => {
+    if (refused) onStale();
+    if (error || !cell) return error;
+    setState((current) => current && { ...current, cells: withConfirmation(current.cells, cell.taskId, confirmation) });
+    close();
+    return null;
+  };
+  return {
+    witnesses,
+    onAsk: async (witnessId) => {
+      if (!cell) return null;
+      const { requestId, error, refused } = await requestConfirmation(cell.taskId, witnessId);
+      const witness = witnesses.find((entry) => entry.userId === witnessId)?.name ?? null;
+      return finish(error, refused, requestId ? { requestId, status: 'open', witness, answeredBy: null, reason: null } : null);
+    },
+    onWithdraw: async () => {
+      if (!cell?.confirmation) return null;
+      const { error, refused } = await withdrawRequest(cell.confirmation.requestId);
+      return finish(error, refused, null);
+    },
+  };
+}
+
 /** Wie lange „Bingo!“ zu sehen ist, in Millisekunden. */
 const CELEBRATION_TIME = 3000;
 
@@ -203,6 +259,35 @@ function Celebration({ count }: { count: number }) {
   );
 }
 
+type CorrectProps = {
+  game: Game;
+  placed: Task[];
+  cell: Cell;
+  onSaved: ComponentProps<typeof CellDialog>['onSaved'];
+  onClose: () => void;
+};
+
+/** Fenster aus #33 zum Korrigieren einer Aufgabe nach dem Start (S8); leeren und tauschen geht dann nicht mehr. */
+function CorrectDialog({ game, placed, cell, onSaved, onClose }: CorrectProps) {
+  return (
+    <CellDialog
+      key={`${cell.row}-${cell.column}`}
+      gameId={game.id}
+      size={game.size}
+      freeCell={game.freeCell}
+      tasks={placed}
+      defaultProofTypes={game.defaultProofTypes}
+      cell={cell}
+      task={taskAt(placed, cell)}
+      mode="correct"
+      onSaved={onSaved}
+      onCleared={onClose}
+      onSwap={() => undefined}
+      onClose={onClose}
+    />
+  );
+}
+
 /**
  * Zähler, Brett und Karte eines gestarteten Spiels. Der Ersteller korrigiert von der Karte aus (S8), mit dem Fenster
  * aus #33; „Speichern und weiter“ folgt dabei den Feldern seines eigenen Bretts.
@@ -219,8 +304,9 @@ function PlayBoard(props: BoardProps) {
   const [correcting, setCorrecting] = useState(false);
   const mode = cardModeOf(game, ownerId, userId);
   const task = open ? taskAt(placed, open) : undefined;
-  const checkedAt = state.cells.find((cell) => cell.taskId === task?.id)?.checkedAt ?? null;
+  const own = state.cells.find((cell) => cell.taskId === task?.id);
   const { change, celebrate } = useCheck(props, task, () => setOpen(null));
+  const confirming = useConfirming(props, own, () => setOpen(null));
 
   return (
     <>
@@ -236,28 +322,15 @@ function PlayBoard(props: BoardProps) {
       />
       {mode === 'play' && <Celebration count={celebrate} />}
       {open && correcting && (
-        <CellDialog
-          key={`${open.row}-${open.column}`}
-          gameId={game.id}
-          size={game.size}
-          freeCell={game.freeCell}
-          tasks={placed}
-          defaultProofTypes={game.defaultProofTypes}
-          cell={open}
-          task={task}
-          mode="correct"
-          onSaved={saved}
-          onCleared={() => setOpen(null)}
-          onSwap={() => undefined}
-          onClose={() => setOpen(null)}
-        />
+        <CorrectDialog game={game} placed={placed} cell={open} onSaved={saved} onClose={() => setOpen(null)} />
       )}
       {open && !correcting && (
         <PlayCard
           cell={open}
           size={game.size}
           task={task}
-          checkedAt={checkedAt}
+          own={own}
+          confirming={confirming}
           mode={mode}
           onCorrect={game.creatorId === userId && mode === 'play' ? () => setCorrecting(true) : null}
           onCheck={() => change(true)}
@@ -286,16 +359,18 @@ function ReloadFailed({ message, onRetry }: { message: string; onRetry: () => vo
   );
 }
 
-/** Die Rangliste, soweit das Brett sie angeht: neu laden, und die Meldung, wenn das scheitert (#7). */
+/**
+ * Rangliste (#7) und offene Anfragen (#8), soweit sie das Brett angehen: neu laden, und die Meldung, wenn das scheitert.
+ */
 export type RankingSync = { refresh: () => void; error: string | null };
 
-type OwnProps = { game: Game; userId: string; initial: PlayState; ranking: RankingSync };
+type OwnProps = { game: Game; userId: string; initial: PlayState; ranking: RankingSync; witnesses: Witness[] };
 
 /**
  * Das eigene Brett nach dem Start (Issue #6), auf der Spielseite an der Stelle des Bretts aus #33. Zeigt auch, wenn die
- * Rangliste nicht neu lädt, damit ohne Netz nur eine Meldung dasteht; „Nochmal versuchen“ lädt beides.
+ * Rangliste oder die Anfragen nicht neu laden, damit ohne Netz nur eine Meldung dasteht; „Nochmal versuchen“ lädt alles.
  */
-export function OwnBoard({ game, userId, initial, ranking }: OwnProps) {
+export function OwnBoard({ game, userId, initial, ranking, witnesses }: OwnProps) {
   const { state, setState, error, retry } = usePlay(game.id, userId, initial, ranking.refresh);
   const message = error ?? ranking.error;
   return (
@@ -311,6 +386,8 @@ export function OwnBoard({ game, userId, initial, ranking }: OwnProps) {
           state={state}
           setState={setState}
           onChanged={ranking.refresh}
+          witnesses={witnesses}
+          onStale={retry}
         />
       )}
       {message && <ReloadFailed message={message} onRetry={retry} />}
@@ -333,7 +410,16 @@ export function OtherBoardScreen({ game, userId, player, onBack }: OtherProps) {
         Zurück
       </button>
       <h1>Brett von {player.name}</h1>
-      {state && <PlayBoard game={game} ownerId={player.userId} userId={userId} state={state} setState={setState} />}
+      {state && (
+        <PlayBoard
+          game={game}
+          ownerId={player.userId}
+          userId={userId}
+          state={state}
+          setState={setState}
+          onStale={retry}
+        />
+      )}
       {!state && <div className="card" aria-busy={!error || undefined} />}
       {error && <ReloadFailed message={error} onRetry={retry} />}
     </WorkScreen>

@@ -1,0 +1,71 @@
+import { useRef, useState } from 'react';
+import { uncheckQuestion } from '../lib/playRules';
+
+/** Eine Aktion, die speichert: liefert die Meldung oder `null`, wenn alles geklappt hat. */
+export type SaveAction = () => Promise<string | null>;
+
+/** Führt eine Aktion mit Meldung aus, z. B. „Erledigt“ oder „Bestätigen“; ein zweiter Tipp währenddessen zählt nicht. */
+export function useAction() {
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  async function act(action: SaveAction) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setMessage(null);
+    const error = await action();
+    inFlight.current = false;
+    setBusy(false);
+    setMessage(error);
+  }
+  return { message, busy, act };
+}
+
+/** Meldung zu einer Aktion; ohne Meldung nichts. */
+export function ActionMessage({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <p className="message" role="alert">
+      {message}
+    </p>
+  );
+}
+
+/** „Erledigt“ (S4); ohne Netz bleibt die Meldung stehen (G7). */
+export function CheckButton({ onCheck }: { onCheck: SaveAction }) {
+  const { message, busy, act } = useAction();
+  return (
+    <>
+      <ActionMessage message={message} />
+      <button type="button" disabled={busy} onClick={() => void act(onCheck)}>
+        Erledigt
+      </button>
+    </>
+  );
+}
+
+/** „Doch nicht erledigt“ mit Rückfrage (S5), auch für bestätigte Felder (#8, S25). */
+export function UncheckButton({ text, onUncheck }: { text: string; onUncheck: SaveAction }) {
+  const { message, busy, act } = useAction();
+  const [confirming, setConfirming] = useState(false);
+  if (!confirming) {
+    return (
+      <button type="button" className="outline" onClick={() => setConfirming(true)}>
+        Doch nicht erledigt
+      </button>
+    );
+  }
+  return (
+    <>
+      <p>{uncheckQuestion(text)}</p>
+      <ActionMessage message={message} />
+      <button type="button" disabled={busy} onClick={() => void act(onUncheck)}>
+        Zurücknehmen
+      </button>
+      <button type="button" className="secondary" disabled={busy} onClick={() => setConfirming(false)}>
+        Abbrechen
+      </button>
+    </>
+  );
+}

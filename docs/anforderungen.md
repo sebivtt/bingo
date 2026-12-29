@@ -43,7 +43,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | SPL-02 | Jeder Mitspieler hat sein eigenes Brett und hakt Felder für sich ab, mit dem Nachweis, den das Feld verlangt. Einen Haken ohne Nachweis kann man zurücknehmen, solange das Spiel läuft. Mitspieler sehen die Bretter der anderen, nur lesend. | Muss |
 | SPL-03 | Eine volle Reihe (waagerecht, senkrecht oder diagonal) ist ein Bingo. Wer zuerst ein Bingo hat, hat gewonnen; das sehen alle Mitspieler. Danach wird weitergespielt. Wird ein Feld wieder offen, ist Gewinner, wessen noch bestehendes Bingo am frühesten vollständig war. Hat bis zum Ende niemand ein Bingo, ist Platz 1 der Rangliste Sieger nach Punkten. Es zählt der Zeitpunkt des Abhakens auf dem Handy. | Muss |
 | SPL-04 | Eine Rangliste zeigt alle Mitspieler: zuerst nach Anzahl Bingos, bei Gleichstand nach Anzahl erledigter Felder, dann danach, wer den Stand früher erreicht hat. | Muss |
-| SPL-05 | Das Spiel endet am Enddatum oder wenn der Ersteller es beendet. Danach lässt sich nichts mehr abhaken, bestätigen oder hochladen, und die Rangliste ist endgültig. Beenden ist endgültig. Haken, die vor dem Ende gemacht wurden und bis 12:00 Uhr am Folgetag eintreffen, zählen noch; bis dahin ist die Rangliste vorläufig. | Muss |
+| SPL-05 | Das Spiel endet am Enddatum oder wenn der Ersteller es beendet. Danach lässt sich nichts mehr abhaken, bestätigen oder hochladen, und die Rangliste ist endgültig. Beenden ist endgültig. Haken, die vor dem Ende gemacht wurden und bis 12:00 Uhr am Folgetag eintreffen, zählen noch; bis dahin ist die Rangliste vorläufig. Anfragen, die vor dem Ende gestellt wurden, lassen sich bis zum Ende der Nachfrist noch bestätigen oder ablehnen. | Muss |
 | SPL-06 | Bei 6×6 und 7×7 zeigen die Felder ein Stichwort; ein Tipp zeigt die ganze Aufgabe. | Muss |
 
 ## Nachweise (NAW)
@@ -53,7 +53,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | NAW-01 | Foto als Nachweis: Das Feld ist erledigt, sobald das Foto hochgeladen ist. | Muss |
 | NAW-02 | Video als Nachweis, höchstens 30 Sekunden: Das Feld ist erledigt, sobald das Video hochgeladen ist. | Muss |
 | NAW-03 | Fotos und Videos werden vor dem Hochladen auf dem Handy verkleinert. | Muss |
-| NAW-04 | Bestätigung als Nachweis: Das Feld wartet auf Bestätigung, bis irgendein anderer Mitspieler bestätigt. Lehnt er ab, ist das Feld wieder offen und kann erneut angefragt werden. | Muss |
+| NAW-04 | Bestätigung als Nachweis: Das Feld wartet auf Bestätigung, bis irgendein anderer Mitspieler bestätigt. Lehnt er ab, ist das Feld wieder offen und kann erneut angefragt werden. Wer anfragt, kann einen Zeugen nennen; die Anfrage sehen trotzdem alle. Wer ablehnt, wird mit Namen und freiwilligem Grund angezeigt. Offene Anfragen lassen sich zurückziehen; eine gegebene Bestätigung nimmt niemand zurück. Für Bingo und Rangliste zählt der Zeitpunkt der Anfrage. | Muss |
 | NAW-05 | Ein Verlauf zeigt, wer welches Feld erledigt hat, mit Foto oder Video. Ihn sehen nur die Mitspieler dieses Spiels. | Muss |
 | NAW-06 | Fotos und Videos werden 30 Tage nach Spielende gelöscht. Bis dahin kann jeder Mitspieler sie herunterladen. | Muss |
 
@@ -103,6 +103,11 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Haken zurücknehmen | „Doch nicht erledigt“: Das Feld ist wieder offen. | `uncheck_cell` |
 | Beweis | Ein hochgeladenes Foto oder Video. | `evidence` |
 | Bestätigung | Ein anderer Mitspieler bestätigt, dass ein Feld erledigt ist. | `confirmation` |
+| Anfrage | Bitte an die Mitspieler, ein Feld zu bestätigen; bis zur Antwort wartet das Feld, nach der Nachfrist verfällt sie. | `confirmation_requests`, `request_confirmation` |
+| Zeuge | Mitspieler, den man bei einer Anfrage als „war dabei“ nennt; bei ihm steht sie oben. | `witness` |
+| Ablehnen | Ein Mitspieler sagt, dass ein Feld nicht erledigt ist, wahlweise mit Grund. | `reject` (`answer_request`) |
+| Zurückziehen | Wer gefragt hat, nimmt eine offene Anfrage weg. | `withdraw_request` |
+| Letzter Besuch | Wann jemand die Startseite zuletzt gesehen hat, für „Neu seit deinem letzten Besuch“; sieht kein Mitspieler. | `last_visits` |
 | Bingo | Eine volle Reihe, waagerecht, senkrecht oder diagonal. | `bingo` |
 | Freifeld | Feld in der Mitte, das von Anfang an erledigt ist. | `free_cell` |
 | Eigene Anordnung | Jeder Mitspieler bekommt die Aufgaben in eigener Reihenfolge (BRT-03). | `shuffle_per_player` |

@@ -16,6 +16,7 @@ import {
 import { tasksNeeded, type Game } from '../lib/gameRules';
 import { loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
 import { CellDialog, type DialogMode } from './CellDialog';
+import type { Witness } from './ConfirmationCard';
 import { Eyebrow } from './Layout';
 import { OwnBoard, type PlayState, type RankingSync } from './PlaySection';
 import { ProofIcons } from './ProofIcons';
@@ -32,6 +33,8 @@ type Props = {
   /** Nach „Spiel starten“ lädt die Spielseite neu (#6). */
   onStarted: () => void;
   ranking: RankingSync;
+  /** Die anderen Mitspieler, für „Wer war dabei?“ (#8). */
+  witnesses: Witness[];
 };
 
 /**
@@ -121,7 +124,15 @@ function useSwap(gameId: string, onDone: (error: string | null) => void) {
  */
 export function BoardSection(props: Props) {
   if (props.game.startedAt !== null)
-    return <OwnBoard game={props.game} userId={props.userId} initial={props.initial} ranking={props.ranking} />;
+    return (
+      <OwnBoard
+        game={props.game}
+        userId={props.userId}
+        initial={props.initial}
+        ranking={props.ranking}
+        witnesses={props.witnesses}
+      />
+    );
   return <PreparationBoard {...props} />;
 }
 

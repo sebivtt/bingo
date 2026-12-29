@@ -1,0 +1,71 @@
+// Regeln zur Bestätigung durch einen Mitspieler, die ohne Datenbank gelten (Issue #8): Wortlaut aus dem Issue und die
+// Länge des Grunds. Anna, Ben und Carla sind erfunden.
+import { describe, expect, it } from 'vitest';
+import {
+  CONFIRMATION_MESSAGES,
+  alreadyAnswered,
+  bingoLine,
+  checkReason,
+  confirmedLabel,
+  rejectedLabel,
+  requestLine,
+  waitingLabel,
+} from '../../src/lib/confirmationRules';
+
+const request = { id: 'a', gameTitle: 'Skiurlaub 2027', playerName: 'Anna', taskText: 'Als Erster am Lift', iAmWitness: false };
+
+describe('Wortlaut auf der Karte', () => {
+  it('S21 wartet, mit und ohne Zeuge', () => {
+    expect(waitingLabel(null)).toBe('Wartet auf Bestätigung');
+    expect(waitingLabel('Ben')).toBe('Wartet auf Bestätigung · Ben war dabei');
+  });
+
+  it('S22 bestätigt; ohne Namen, wenn es das Konto nicht mehr gibt', () => {
+    expect(confirmedLabel('Carla')).toBe('Bestätigt von Carla');
+    expect(confirmedLabel(null)).toBe('Bestätigt');
+  });
+
+  it('S23 abgelehnt, mit und ohne Grund', () => {
+    expect(rejectedLabel('Ben', 'zweiter am Lift, nicht erster')).toBe('Ben hat abgelehnt: zweiter am Lift, nicht erster');
+    expect(rejectedLabel('Ben', null)).toBe('Ben hat abgelehnt');
+    expect(rejectedLabel(null, 'zweiter am Lift')).toBe('Abgelehnt: zweiter am Lift');
+  });
+});
+
+describe('Startseite', () => {
+  it('S21 Anfrage mit Spiel, beim Zeugen zusätzlich „Du warst dabei“; im Spiel selbst ohne dessen Titel', () => {
+    expect(requestLine(request, true)).toBe('Anna: Als Erster am Lift · Skiurlaub 2027');
+    expect(requestLine({ ...request, iAmWitness: true }, true)).toBe('Anna: Als Erster am Lift · Skiurlaub 2027 · Du warst dabei');
+    expect(requestLine({ ...request, iAmWitness: true }, false)).toBe('Anna: Als Erster am Lift · Du warst dabei');
+  });
+
+  it('S28 neues Bingo', () => {
+    expect(bingoLine({ gameId: 'g', gameTitle: 'Skiurlaub 2027', userId: 'b', playerName: 'Ben' })).toBe('Ben hat ein Bingo · Skiurlaub 2027');
+  });
+});
+
+describe('Meldungen', () => {
+  it('G15, G16 wer schon geantwortet hat', () => {
+    expect(alreadyAnswered('confirmed', 'Carla')).toBe('Carla hat schon bestätigt.');
+    expect(alreadyAnswered('rejected', 'Ben')).toBe('Ben hat schon abgelehnt.');
+    expect(alreadyAnswered('confirmed', null)).toBe('Jemand hat schon bestätigt.');
+  });
+
+  it('G16, V30 zurückgezogen und verfallen', () => {
+    expect(CONFIRMATION_MESSAGES.withdrawn).toBe('Die Anfrage wurde zurückgezogen.');
+    expect(CONFIRMATION_MESSAGES.expired).toBe('Die Anfrage wurde nicht rechtzeitig bestätigt.');
+  });
+});
+
+describe('Grund einer Ablehnung (G18)', () => {
+  it('höchstens 120 Zeichen, ein Emoji zählt als eines', () => {
+    expect(checkReason('x'.repeat(120))).toEqual({ ok: true, reason: 'x'.repeat(120) });
+    expect(checkReason('⛷️'.repeat(120))).toEqual({ ok: true, reason: '⛷️'.repeat(120) });
+    expect(checkReason('x'.repeat(121))).toEqual({ ok: false, message: 'Der Grund darf höchstens 120 Zeichen haben.' });
+  });
+
+  it('ist freiwillig; Leerzeichen am Rand fallen weg', () => {
+    expect(checkReason('  zweiter am Lift ')).toEqual({ ok: true, reason: 'zweiter am Lift' });
+    expect(checkReason('   ')).toEqual({ ok: true, reason: null });
+  });
+});

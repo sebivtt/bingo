@@ -5,11 +5,16 @@ const MAX_LENGTH = 20;
 export type DisplayNameCheck = { ok: boolean; name: string };
 
 /**
- * Prüft einen Anzeigenamen (Issue #3, F4): Leerzeichen am Rand fallen weg, danach 2–20 Zeichen.
- * Gezählt wird, was man als ein Zeichen sieht, damit ein Emoji wie ⛷️ als eines zählt, obwohl es intern aus mehreren besteht.
+ * Länge eines Texts in Zeichen, wie man sie sieht: Ein Emoji wie ⛷️ zählt als eines, obwohl es intern aus mehreren
+ * besteht. Gilt für Anzeigename, Titel (#32) und Ablehnungsgrund (#8).
  */
+export function textLength(text: string): number {
+  return [...new Intl.Segmenter('de', { granularity: 'grapheme' }).segment(text)].length;
+}
+
+/** Prüft einen Anzeigenamen (Issue #3, F4): Leerzeichen am Rand fallen weg, danach 2–20 Zeichen (`textLength`). */
 export function checkDisplayName(input: string): DisplayNameCheck {
   const name = input.trim();
-  const length = [...new Intl.Segmenter('de', { granularity: 'grapheme' }).segment(name)].length;
+  const length = textLength(name);
   return { ok: length >= MIN_LENGTH && length <= MAX_LENGTH, name };
 }

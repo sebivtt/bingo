@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Task } from '../lib/boardRules';
 import { canEnd, type Standing } from '../lib/bingoRules';
 import { loadBoard } from '../lib/boards';
+import type { OpenRequest } from '../lib/confirmationRules';
+import { loadOpenRequests } from '../lib/confirmations';
 import { deleteGame, loadGame, updateGame } from '../lib/games';
 import {
   GAME_MESSAGES,
@@ -20,6 +22,7 @@ import type { BoardCell } from '../lib/playRules';
 import { loadStandings } from '../lib/standings';
 import { loadTasks } from '../lib/tasks';
 import { BoardSection } from './BoardSection';
+import { ConfirmationRequests, useOpenRequests } from './ConfirmationRequests';
 import { EndGame } from './EndGame';
 import { GameSettingsFields, type FieldMessage } from './GameSettingsFields';
 import { InviteCard } from './InviteCard';
@@ -115,13 +118,17 @@ function pick(game: Game, change: Partial<GameSettings>): Partial<GameSettings> 
   return Object.fromEntries(Object.keys(change).map((key) => [key, game[key as keyof GameSettings]]));
 }
 
-/** Was die Spielseite zusammen mit dem Spiel lädt; eigenes Brett (#6) und Rangliste (#7) gibt es erst nach dem Start. */
+/**
+ * Was die Spielseite zusammen mit dem Spiel lädt; eigenes Brett (#6), Rangliste (#7) und Anfragen um Bestätigung (#8)
+ * gibt es erst nach dem Start.
+ */
 type Loaded = {
   tasks: Task[];
   cells: BoardCell[];
   inviteCode: string | null;
   players: ListedPlayer[];
   standings: Standing[];
+  requests: OpenRequest[];
 };
 
 type SectionsProps = {
@@ -138,7 +145,7 @@ type SectionsProps = {
   onShowBoard: (player: BoardOwner) => void;
 };
 
-/** Ergebnis, Einladen (nur Ersteller), Brett, Rangliste und Mitspieler eines Spiels, über den Einstellungen. */
+/** Ergebnis, offene Anfragen (#8), Einladen (nur Ersteller), Brett, Rangliste und Mitspieler eines Spiels, über den Einstellungen. */
 function GameSections({
   game,
   loaded,
@@ -151,10 +158,26 @@ function GameSections({
   onShowBoard,
 }: SectionsProps) {
   const { standings, error, refresh } = useStandings(game.id, loaded.standings);
+  const open = useOpenRequests(game.id, loaded.requests);
+  // Für „Wer war dabei?“; die Mitspielerliste unten hält ihren Stand selbst.
+  const [players, setPlayers] = useState(loaded.players);
   const started = game.startedAt !== null;
+  const refreshAll = () => {
+    void refresh();
+    void open.refresh();
+    // Scheitert das, bleibt der letzte Stand; wer nicht mehr dabei ist, den lehnt die Datenbank ab (V31).
+    void loadPlayers(game.id).then((result) => {
+      if (!result.error) setPlayers(result.players);
+    });
+  };
   return (
     <>
       {started && <ResultCard game={game} standings={standings} />}
+      <ConfirmationRequests
+        requests={open.requests}
+        showGame={false}
+        onDone={() => void refresh()}
+      />
       {/* Einladen nur der Ersteller und nur, solange man noch beitreten kann (Issue #36). */}
       {loaded.inviteCode && !ended && (
         <InviteCard gameId={game.id} code={loaded.inviteCode} title={game.title} onRenewed={onInviteRenewed} />
@@ -166,7 +189,8 @@ function GameSections({
         size={draft.size}
         freeCell={draft.freeCell}
         onStarted={onStatusChanged}
-        ranking={{ refresh: () => void refresh(), error }}
+        ranking={{ refresh: refreshAll, error: error ?? open.error }}
+        witnesses={players.filter((player) => !player.removed && player.userId !== userId)}
       />
       {started && <RankingSection standings={standings} userId={userId} onShowBoard={onShowBoard} />}
       <PlayersSection
@@ -177,7 +201,7 @@ function GameSections({
         ended={ended}
         onLeft={onLeft}
         onRemoved={() => {
-          if (started) void refresh();
+          if (started) refreshAll();
         }}
         // Bretter der anderen gibt es erst nach dem Start (S7).
         onShowBoard={started ? onShowBoard : null}
@@ -329,15 +353,16 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
     inviteCode: null,
     players: [],
     standings: [],
+    requests: [],
   });
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    // Spiel, Aufgaben, eigenes Brett, Einladungscode, Mitspieler und Rangliste zusammen, damit die Seite erst erscheint,
+    // Spiel, Aufgaben, eigenes Brett, Einladungscode, Mitspieler, Rangliste und Anfragen zusammen, damit die Seite erst erscheint,
     // wenn alles da ist; sonst gäbe es ohne Netz mehrere Meldungen auf einmal. Den Code liefert die Datenbank nur dem
-    // Ersteller, Brett (#6) und Rangliste (#7) erst nach dem Start; sonst sind sie leer.
+    // Ersteller, Brett (#6), Rangliste (#7) und Anfragen (#8) erst nach dem Start; sonst sind sie leer.
     void Promise.all([
       loadGame(gameId),
       loadTasks(gameId),
@@ -345,9 +370,11 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
       loadInviteCode(gameId),
       loadPlayers(gameId),
       loadStandings(gameId),
-    ]).then(([result, tasks, board, invite, players, ranking]) => {
+      loadOpenRequests(gameId),
+    ]).then(([result, tasks, board, invite, players, ranking, open]) => {
       if (!active) return;
-      const failed = result.error ?? tasks.error ?? board.error ?? invite.error ?? players.error ?? ranking.error;
+      const parts = [result, tasks, board, invite, players, ranking, open];
+      const failed = parts.find((part) => part.error)?.error ?? null;
       setGame(failed ? null : result.game);
       setLoaded({
         tasks: tasks.tasks,
@@ -355,6 +382,7 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
         inviteCode: invite.code,
         players: players.players,
         standings: ranking.standings,
+        requests: open.requests,
       });
       // Ein Spiel, das es nicht (mehr) gibt oder das man nicht sehen darf, führt zurück zu „Meine Spiele“.
       if (!result.game && !failed) onMissing();
@@ -372,7 +400,7 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
 }
 
 /**
- * Ein Spiel (Issues #32, #33, #36, #37, #6, #7): laden, dann Brett, Rangliste, Mitspieler und Einstellungen; ohne Netz
+ * Ein Spiel (Issues #32, #33, #36, #37, #6, #7, #8): laden, dann Brett, Rangliste, Mitspieler und Einstellungen; ohne Netz
  * Meldung mit „Nochmal versuchen“.
  */
 export function GamePage({ gameId, ...props }: Props) {
