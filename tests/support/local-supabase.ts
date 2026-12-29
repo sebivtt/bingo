@@ -94,8 +94,8 @@ export async function latestMail(email: string, atLeast = 1) {
   throw new Error(`Keine Mail an ${email} angekommen`);
 }
 
-// --- Spiele (Issue #32). Beenden (#7) gibt es noch nicht; die Tests setzen Start und Ende direkt in der Datenbank,
-// damit sie auch Spiele mit halb gefülltem Brett starten können, was `start_game` (#6) zu Recht ablehnt.
+// --- Spiele (Issue #32). Die Tests setzen Start und Ende meist direkt in der Datenbank, damit sie auch Spiele mit halb
+// gefülltem Brett starten können, was `start_game` (#6) zu Recht ablehnt, und das Ende in der Vergangenheit liegen kann.
 
 /** Datum nach deutscher Zeit als `JJJJ-MM-TT`, `days` Tage von heute aus. */
 export function berlinDate(days = 0): string {
@@ -116,9 +116,10 @@ export async function startGame(gameId: string): Promise<void> {
 
 /**
  * Beendet ein Spiel über ein Enddatum von gestern. Ein Enddatum in der Vergangenheit lehnt die Datenbank zu Recht ab;
- * deshalb hier direkt über Postgres mit abgeschalteten Prüfungen (nur lokal).
+ * deshalb hier direkt über Postgres mit abgeschalteten Prüfungen (nur lokal). Mit gestern läuft bis 12:00 Uhr noch die
+ * Nachfrist (#7); wer den Endstand prüft, nimmt `daysAgo` 2, damit das Ergebnis nicht von der Uhrzeit abhängt.
  */
-export async function endGame(gameId: string): Promise<void> {
+export async function endGame(gameId: string, daysAgo = 1): Promise<void> {
   const client = new pg.Client({ connectionString: localSupabase().DB_URL });
   await client.connect();
   try {
@@ -126,7 +127,7 @@ export async function endGame(gameId: string): Promise<void> {
     await client.query('set local session_replication_role = replica');
     await client.query('update public.games set started_at = coalesce(started_at, now()), ends_on = $2 where id = $1', [
       gameId,
-      berlinDate(-1),
+      berlinDate(-daysAgo),
     ]);
     await client.query('commit');
   } finally {
