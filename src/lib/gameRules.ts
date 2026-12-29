@@ -28,7 +28,17 @@ export type GameSettings = {
 };
 
 /** Ein Spiel, wie die App es aus der Datenbank liest. */
-export type Game = GameSettings & { id: string; creatorId: string; startedAt: string | null; createdAt: string };
+export type Game = GameSettings & {
+  id: string;
+  creatorId: string;
+  startedAt: string | null;
+  /** Nur wenn der Ersteller von Hand beendet hat (#7); ein Ende am Enddatum steht hier nicht. */
+  endedAt?: string | null;
+  createdAt: string;
+};
+
+/** Was über Start und Ende eines Spiels bekannt ist; daraus folgen Zustand und Nachfrist (#7). */
+export type EndState = Pick<Game, 'startedAt' | 'endsOn' | 'endedAt'>;
 
 /** Zustand eines Spiels. */
 export type GameStatus = 'preparation' | 'running' | 'ended';
@@ -87,7 +97,12 @@ export function berlinToday(now: Date): string {
 
 /** Morgen nach deutscher Zeit: der früheste erlaubte Tag für das Enddatum, als `JJJJ-MM-TT`. */
 export function firstAllowedEndDate(now: Date): string {
-  const date = new Date(`${berlinToday(now)}T12:00:00Z`);
+  return dayAfter(berlinToday(now));
+}
+
+/** Der Tag nach `day`, beide als `JJJJ-MM-TT`. */
+export function dayAfter(day: string): string {
+  const date = new Date(`${day}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + 1);
   return date.toISOString().slice(0, 10);
 }
@@ -98,16 +113,17 @@ export function isEndDateValid(endsOn: string, now: Date): boolean {
 }
 
 /**
- * Zustand: in Vorbereitung bis zum Start, danach läuft es bis 23:59 Uhr deutscher Zeit am Enddatum (Szenario G2).
+ * Zustand: in Vorbereitung bis zum Start, danach läuft es bis 23:59 Uhr deutscher Zeit am Enddatum (Szenario G2) oder
+ * bis der Ersteller es beendet (#7).
  * Ein Spiel, das nie gestartet wurde, bleibt in Vorbereitung, auch wenn sein Enddatum vorbei ist.
  */
-export function gameStatus(game: Pick<Game, 'startedAt' | 'endsOn'>, now: Date): GameStatus {
+export function gameStatus(game: EndState, now: Date): GameStatus {
   if (game.startedAt === null) return 'preparation';
-  return game.endsOn !== null && game.endsOn < berlinToday(now) ? 'ended' : 'running';
+  return game.endedAt || (game.endsOn !== null && game.endsOn < berlinToday(now)) ? 'ended' : 'running';
 }
 
 /** Zustand in Worten, z. B. „Läuft bis 12.03.“ (Issue #32, „Beispiel“). */
-export function statusLabel(game: Pick<Game, 'startedAt' | 'endsOn'>, now: Date): string {
+export function statusLabel(game: EndState, now: Date): string {
   const status = gameStatus(game, now);
   if (status === 'preparation') return 'In Vorbereitung';
   if (status === 'ended') return 'Beendet';
@@ -116,9 +132,12 @@ export function statusLabel(game: Pick<Game, 'startedAt' | 'endsOn'>, now: Date)
   return `Läuft bis ${day}.${month}.`;
 }
 
-/** Zeile unter dem Titel in „Meine Spiele“, z. B. „In Vorbereitung · 5×5 · Du leitest“. */
-export function summaryLine(game: Game, userId: string, now: Date): string {
-  const parts = [statusLabel(game, now), `${game.size}×${game.size}`];
+/**
+ * Zeile unter dem Titel in „Meine Spiele“, z. B. „In Vorbereitung · 5×5 · Du leitest“; bei einem beendeten Spiel mit
+ * `winner` „Beendet · Gewonnen: Anna · 5×5“ (#7).
+ */
+export function summaryLine(game: Game, userId: string, now: Date, winner: string | null = null): string {
+  const parts = [statusLabel(game, now), ...(winner ? [winner] : []), `${game.size}×${game.size}`];
   if (game.creatorId === userId) parts.push('Du leitest');
   return parts.join(' · ');
 }
@@ -138,7 +157,7 @@ export function sortGames(games: Game[], now: Date): Game[] {
  * solange das Spiel läuft (BRT-05 mit dem Satz aus #32). Die Datenbank prüft dasselbe noch einmal selbst.
  */
 export function editableParts(
-  game: Pick<Game, 'startedAt' | 'endsOn' | 'creatorId'>,
+  game: EndState & Pick<Game, 'creatorId'>,
   userId: string,
   now: Date,
 ): { settings: boolean; titleAndEndDate: boolean; delete: boolean } {

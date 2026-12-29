@@ -18,6 +18,8 @@ type Props = {
   /** Nach dem Spielende kann niemand mehr entfernt werden oder austreten (V12). */
   ended: boolean;
   onLeft: () => void;
+  /** Jemand ist nicht mehr dabei; die Rangliste lädt dann neu (#7, S19). */
+  onRemoved: () => void;
   /** Nach dem Start öffnet ein Tipp auf einen anderen Namen dessen Brett (#6, S7); davor `null`. */
   onShowBoard: ((player: ListedPlayer) => void) | null;
 };
@@ -26,7 +28,7 @@ type Props = {
  * Hält die Liste und führt Entfernen, Wieder zulassen und Austreten aus. Was die Datenbank ablehnt (z. B. ohne Netz,
  * G5), ändert die Liste nicht und kommt als Meldung.
  */
-function usePlayerActions(gameId: string, initialPlayers: ListedPlayer[], onLeft: () => void) {
+function usePlayerActions({ gameId, initialPlayers, onLeft, onRemoved }: Props) {
   const [players, setPlayers] = useState(initialPlayers);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,6 +59,7 @@ function usePlayerActions(gameId: string, initialPlayers: ListedPlayer[], onLeft
       if (!window.confirm(confirmRemoveText(player.name))) return;
       void act(async () => {
         const { error, alreadyGone } = await removePlayer(gameId, player.userId);
+        if (alreadyGone || !error) onRemoved();
         // Schon selbst ausgetreten: nur aus der Liste nehmen, nicht unter „Entfernt“ (Prüfung, B2).
         if (alreadyGone) setPlayers(without(player));
         else if (!error) setPlayers((current) => [...without(player)(current), { ...player, removed: true }]);
@@ -122,8 +125,9 @@ function PlayerList({ label, players, action, busy, onAction, onName }: ListProp
  * „Entfernt“ wieder zu, die übrigen treten mit Rückfrage aus. Nach dem Spielende nur noch die Namen. Nach dem Start
  * öffnet ein Tipp auf einen anderen Namen dessen Brett (#6).
  */
-export function PlayersSection({ gameId, initialPlayers, userId, creatorId, ended, onLeft, onShowBoard }: Props) {
-  const { players, message, busy, remove, readmit, leave } = usePlayerActions(gameId, initialPlayers, onLeft);
+export function PlayersSection(props: Props) {
+  const { userId, creatorId, ended, onShowBoard } = props;
+  const { players, message, busy, remove, readmit, leave } = usePlayerActions(props);
   const manage = userId === creatorId && !ended;
   const removed = players.filter((player) => player.removed);
   const removeAction = {

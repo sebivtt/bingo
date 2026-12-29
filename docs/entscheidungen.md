@@ -307,3 +307,19 @@ Auftrag von Sebastian (22.12.2026, wörtlich aus dem Chat): „Im Anschluss wirs
 6. **Risiko wie bei #56:** Die Tabelle gehört Supabase; ändert Supabase sie, könnte der Trigger das Anmelden stören. `docs/betrieb.md`, „Wenn etwas schiefgeht“, nennt den Befehl zum Abschalten.
 7. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger.
 8. **Befunde der unabhängigen Prüfung,** alle gering: Zwei Erwartungen in den Tests waren zu ungenau und sind geschärft, und Nr. 1 nennt jetzt die Ausnahme für die Verwaltung. Eine Nebenwirkung bei den Mail-Grenzen bleibt bis #28 bestehen, die Stundengrenze gilt weiter.
+
+## 2026-12-29 Bingo, Gewinner, Rangliste und Spielende (#7)
+
+SPL-03 und SPL-05 bekommen in `docs/anforderungen.md` die Sätze aus dem Issue #7 (von Sebastian am 04.12.2026 freigegeben, Frage 7 im „Protokoll der Klärung (04.12.2026)“ in #7). Klärung und Szenarien im Issue. Glossar um „Gewinner“, „Beenden“ und „Nachfrist“ ergänzt.
+
+### Von der KI entschieden
+
+1. **Die Datenbank rechnet Bingos, Plätze und Gewinner bei jeder Abfrage aus den Haken** (`leaderboard`, für „Meine Spiele“ `game_winners`). So kann sie niemand setzen, und Entfernte fallen von selbst heraus. Beide prüfen selbst, ob die aufrufende Person mitspielt, einmal je Spiel statt je Haken; sonst wäre die Rangliste bei 30 Personen und 7×7 spürbar langsam. Die App zählt die vollen Reihen nur zum Hervorheben noch einmal; ein Test vergleicht beide bei allen Brettgrößen.
+2. **Zwei Zeitpunkte je Haken:** `checked_at` ist der vom Handy (liegt er vor dem Spielstart oder in der Zukunft, die Ankunft), `arrived_at` die Ankunft beim Server. Sie entscheidet nur, wenn zwei Bingos zum selben Zeitpunkt voll wurden.
+3. **Beenden von Hand** steht in `games.ended_at` und kommt nur über `end_game` hinein. Ob ein Spiel beendet ist, sagt in der Datenbank nur noch `game_has_ended`; vorher stand die Regel an mehreren Stellen. Das ergänzt Nr. 3 von „Meine Spiele und Spiel anlegen (#32)“. Ein zweites Beenden ändert nichts und ist kein Fehler.
+4. **Abhaken und Beenden gleichzeitig (G13):** Abhaken sperrt das Spiel kurz gegen das Beenden, nicht gegen andere Haken. Ein Haken kommt so entweder vor dem Ende an und zählt, oder er wird abgelehnt.
+5. **Hinweis zur Nachfrist:** Nach Mitternacht heißt es „Bis heute 12:00 Uhr“ statt „Bis morgen“. Endet ein Spiel am Enddatum, sieht man den Hinweis immer erst nach Mitternacht; „morgen“ wäre dann falsch.
+6. **Sieger nach Punkten erst nach der Nachfrist,** auf der Spielseite und in „Meine Spiele“: Bis dahin kann noch ein Bingo eintreffen. Wer ein Bingo hat, steht dagegen sofort als Gewinner da. Teilen sich mehrere Platz 1, werden alle genannt; das folgt aus „gleicher Platz“ und „Platz 1 ist Sieger nach Punkten“.
+7. **Aussehen:** Erledigte Felder sind schon seit #6 sonnengelb; volle Reihen heben sich deshalb durch einen Rahmen ab, auch auf fremden Brettern. „Spiel beenden“ steht rot ganz unten, wo vor dem Start „Spiel löschen“ steht.
+8. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Ankunft der Haken und Ende des Spiels gehören zu den Spielständen, die ihr Abschnitt „Bingo“ schon nennt, sichtbar für die Mitspieler, bei Supabase in Frankfurt. Neue Dienste, Orte, Fristen oder Empfänger kommen nicht hinzu.
+9. **Befunde der unabhängigen Prüfung:** Befund 1 (hoch): Die Migration hatte denselben Zeitstempel wie die von #56, das hätte das Veröffentlichen gestört; sie ist umbenannt, und ein Test meldet doppelte Zeitstempel. Befund 2 (mittel): Verstrich das Enddatum bei offener App, blieben „Spiel beenden“ und das Einladen stehen; die Seite lädt jetzt bei jedem Wechsel des Zustands neu. Befund 4 (gering): „Meine Spiele“ lädt beim Zurückkehren in die App neu.

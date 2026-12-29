@@ -159,3 +159,10 @@ describe('Zugangsschlüssel', () => {
     }
   });
 });
+
+describe('Migrationen', () => {
+  it('jede hat einen eigenen Zeitstempel, sonst überspringt Supabase eine davon (Prüfung zu #7, Befund 1)', () => {
+    const versions = readdirSync(new URL('supabase/migrations', root)).map((name) => name.split('_')[0]);
+    expect(versions.filter((version, index) => versions.indexOf(version) !== index)).toEqual([]);
+  });
+});

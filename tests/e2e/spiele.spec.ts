@@ -270,9 +270,9 @@ test.describe('verboten', () => {
 
   test('nach dem Ende ist nichts mehr änderbar', async ({ page }) => {
     const tomId = await signIn(page, 'Tom');
-    await endGame(await createGameFor(tomId));
+    await endGame(await createGameFor(tomId), 2);
     await page.reload();
-    await expect(entry(page, 'Skiurlaub 2027')).toContainText('Beendet · 5×5 · Du leitest');
+    await expect(entry(page, 'Skiurlaub 2027')).toContainText('Beendet · Sieger nach Punkten: Tom · 5×5 · Du leitest');
     await openGame(page, 'Skiurlaub 2027');
     await expect(page.getByLabel('Titel')).toBeDisabled();
     await expect(page.getByLabel('Enddatum (freiwillig)')).toBeDisabled();
