@@ -342,3 +342,13 @@ NAW-04 und SPL-05 bekommen in `docs/anforderungen.md` die Sätze aus dem Issue #
 8. **Zusätzlicher Wortlaut:** „Wer war dabei? (freiwillig)“ mit „Keine Angabe“, „Diese Person spielt nicht mehr mit.“ (der gewählte Zeuge ist inzwischen weg) und „Abbrechen“ beim Ablehnen.
 9. **Datenschutzerklärung der Vereinsseite betroffen:** neu ist der Zeitpunkt des letzten Besuchs; `sebivtt/scpp-homepage#106` zieht das nach und prüft auch Anfragen und Gründe.
 10. **Befunde der unabhängigen Prüfung:** Befund 1 (mittel): Der Name blieb nach dem Austritt stehen, siehe oben. Befund 2 (gering): Wartete ein Haken auf eine Sperre, konnte sein Bingo bei „Neu seit deinem letzten Besuch“ fehlen; seine Ankunft zählt jetzt ab dem Ende des Wartens. Befund 3 (gering): Eine beantwortete Anfrage konnte bei langsamem Netz wieder auftauchen. Befund 4 (gering): Entfernte standen noch bei „Wer war dabei?“ zur Auswahl.
+
+## 2026-12-29 Gleichzeitig auf zwei Geräten: Brett ändern, verkleinern, starten (#58)
+
+Klärung und Szenarien im Issue #58, das #95 aufgenommen hat.
+
+### Von der KI entschieden (technisch)
+
+1. **Wer eine Aufgabe ändert, sperrt kurz das Spiel** (`check_task_change`, Migration `20261229190000_lock_game_on_task_change.sql`). Verkleinern, Freifeld zuschalten und Starten laufen dadurch vor oder nach der Änderung, nie mittendrin: Die Aufgabe kommt noch mit, oder sie wird am neuen Stand geprüft und abgelehnt. Das berichtigt „Spiel starten (#6)“, Nr. 10: Gleichzeitiges Tauschen ließ sich doch nachstellen; das zuerst verteilte Brett bekam die alte Anordnung.
+2. **Keine weitere Sperre** beim Tauschen oder Starten; diese eine genügt für beide Fälle. Dafür kann die Datenbank einen der beiden Vorgänge mit einem Fehler abbrechen, wenn sich Tauschen und Starten oder Verkleinern genau in der Mitte treffen (G10). Nichts geht verloren; noch einmal antippen genügt.
+3. **Schon verirrte Aufgaben** legt die Migration unter „Nicht mehr auf dem Brett“, nur bei Spielen in Vorbereitung.
