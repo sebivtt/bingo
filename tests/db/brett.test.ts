@@ -444,6 +444,26 @@ describe('Verkleinern oder Freifeld und gleichzeitig ändern (#58)', () => {
     expect(moved).toMatchObject({ row_index: null, column_index: null });
   });
 
+  it.each(settings)('G10 $setting und Tauschen treffen sich genau in der Mitte: einer scheitert, keine Aufgabe verirrt sich', async ({ sql, cell }) => {
+    const id = await tomsGame();
+    await addTasks(id, [LIFT, { row_index: cell[0]!, column_index: cell[1]!, text: 'Fällt weg' }]);
+    const swapping = await sessionAs(tomId);
+    // Der erste Schritt von swap_cells; hier angehalten, bevor der Tausch das Spiel sperrt.
+    await swapping.query('select id from public.tasks where game_id = $1 and row_index = $2 and column_index = $3 for update', [id, ...cell]);
+    const resizing = await sessionAs(tomId);
+    const resized = finish(resizing, sql, [id]);
+    await untilWaiting(resizing);
+    const swapped = finish(swapping, 'select public.swap_cells($1, 0, 0, $2, $3)', [id, ...cell]);
+    const errors = await Promise.all([resized, swapped]);
+    expect(errors.filter((error) => error === 'deadlock detected')).toHaveLength(1);
+    expect(errors.filter((error) => error === null)).toHaveLength(1);
+    // Scheitert das Umstellen, holt Tom es nach; danach steht in jedem Fall nur noch eine Aufgabe auf dem Brett.
+    if (errors[0] !== null) await runSql(sql, [id]);
+    const tasks = await tasksInDatabase(id);
+    expect(tasks.map((task) => task.text).sort()).toEqual(['Als Erster am Lift', 'Fällt weg']);
+    expect(tasks.map((task) => [task.row_index, task.column_index])).toEqual([[0, 0], [null, null]]);
+  });
+
   it('G6 schon verirrte Aufgaben kommen unter „Nicht mehr auf dem Brett“, aber nur vor dem Start', async () => {
     const small = await tomsGame({ size: 4 });
     const withFreeCell = await tomsGame({ free_cell: true });
