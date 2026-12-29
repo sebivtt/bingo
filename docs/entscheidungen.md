@@ -352,3 +352,13 @@ Klärung und Szenarien im Issue #58, das #95 aufgenommen hat.
 1. **Wer eine Aufgabe ändert, sperrt kurz das Spiel** (`check_task_change`, Migration `20261229190000_lock_game_on_task_change.sql`). Verkleinern, Freifeld zuschalten und Starten laufen dadurch vor oder nach der Änderung, nie mittendrin: Die Aufgabe kommt noch mit, oder sie wird am neuen Stand geprüft und abgelehnt. Das berichtigt „Spiel starten (#6)“, Nr. 10: Gleichzeitiges Tauschen ließ sich doch nachstellen; das zuerst verteilte Brett bekam die alte Anordnung.
 2. **Keine weitere Sperre** beim Tauschen oder Starten; diese eine genügt für beide Fälle. Dafür kann die Datenbank einen der beiden Vorgänge mit einem Fehler abbrechen, wenn sich Tauschen und Starten oder Verkleinern genau in der Mitte treffen (G10). Nichts geht verloren; noch einmal antippen genügt.
 3. **Schon verirrte Aufgaben** legt die Migration unter „Nicht mehr auf dem Brett“, nur bei Spielen in Vorbereitung.
+
+## 2026-12-29 Veröffentlichen endet rot statt still (#62)
+
+Klärung im Issue #62.
+
+### Von der KI entschieden (technisch)
+
+1. **Lässt sich der neueste Stand von `main` nicht feststellen, endet „Veröffentlichen“ rot.** Übersprungen wird nur, wenn `main` nachweislich weiter ist. Ein grüner Lauf ohne Veröffentlichung sähe aus wie eine gelungene.
+2. **Kein automatischer zweiter Versuch:** Der Fall ist selten; ein Neustart von Hand genügt (`docs/betrieb.md`, „Wenn etwas schiefgeht“).
+3. **Der Test führt den Schritt aus,** mit nachgestelltem `git` und derselben Shell-Einstellung wie auf GitHub. Eine Suche nach Text in der Datei hätte den Fehler nicht gefunden.
