@@ -2,6 +2,7 @@
 // gewinnt und auf welchem Platz steht, rechnet die Datenbank (tests/db/bingo.test.ts). Namen und Spiele sind erfunden.
 import { describe, expect, it } from 'vitest';
 import {
+  canEnd,
   endQuestion,
   finalLine,
   fullLines,
@@ -118,6 +119,15 @@ describe('Spielende und Nachfrist', () => {
     expect(isProvisional(byHand, new Date('2027-03-13T10:59:59Z'))).toBe(true);
     expect(isProvisional(byHand, new Date('2027-03-13T11:00:00Z'))).toBe(false);
     expect(isProvisional(byHand, new Date('2027-03-20T08:00:00Z'))).toBe(false);
+  });
+
+  it('V20 „Spiel beenden“ nur für den Ersteller und nur, solange das Spiel läuft', () => {
+    const running = { ...byDate, creatorId: 'tom' };
+    const now = new Date('2027-03-10T10:00:00Z');
+    expect(canEnd(running, 'tom', now)).toBe(true);
+    expect(canEnd(running, 'anna', now)).toBe(false);
+    expect(canEnd({ ...running, startedAt: null }, 'tom', now)).toBe(false);
+    expect(canEnd({ ...running, endedAt: '2027-03-09T10:00:00Z' }, 'tom', now)).toBe(false);
   });
 
   it('S17 am Enddatum läuft das Spiel, danach ist es vorläufig, ab 12:00 Uhr endgültig', () => {

@@ -2,9 +2,12 @@
 // in iPhone-Größe mit WebKit gegen die lokale Supabase. Alle Personen und Adressen sind erfunden.
 import { devices, expect, test, type Page } from '@playwright/test';
 import {
+  addPlayer,
   addTasks,
+  adminClient,
   createAccount,
   createGameFor,
+  endGame,
   fullBoard,
   latestMail,
   localSupabase,
@@ -395,6 +398,57 @@ test.describe('Brett füllen (#33)', () => {
       const id = await signIn(page, 'Anna');
       await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
       await visitBoard(page, id, (where) => expectNothingEscapes(page, where));
+    });
+  }
+});
+
+/**
+ * Spiel mit voller Reihe, Gewinnern und Rangliste mit langem Namen (#7), laufend und als „Endstand“, aus Sicht einer
+ * Mitspielerin; der Knopf „Entfernen“ des Erstellers ragt bei großer Schrift noch über (#85). `check` prüft beide.
+ */
+async function visitRanking(page: Page, userId: string, check: (where: string) => Promise<void>) {
+  const creatorId = await createAccount(uniqueEmail('lang'), 'WWWWWWWWWWWWWWWWWWWW');
+  const gameId = await createGameFor(creatorId, { title: 'Rangliste', size: 3, shuffle_per_player: false });
+  await addTasks(gameId, fullBoard(3));
+  await addPlayer(gameId, userId);
+  await startGame(gameId);
+  const { error } = await adminClient()
+    .from('board_cells')
+    .update({ checked_at: new Date().toISOString() })
+    .eq('game_id', gameId)
+    .eq('row_index', 1);
+  if (error) throw error;
+  const open = async () => {
+    await page.reload();
+    await page.getByRole('listitem').filter({ hasText: 'Rangliste' }).getByRole('button').click();
+    await expect(page.getByText(/hat gewonnen!$/)).toBeVisible();
+  };
+  await open();
+  await check('Rangliste');
+  await endGame(gameId, 2);
+  await open();
+  await check('Endstand');
+}
+
+test.describe('Rangliste und Endstand (#7)', () => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(colorScheme === 'light' ? 'hell' : 'dunkel', () => {
+      test.use({ colorScheme });
+
+      test('V1 kein Text unter der Mindest-Lesbarkeit', async ({ page }) => {
+        const id = await signIn(page, 'Anna');
+        await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+        await visitRanking(page, id, async (where) => expect(await contrastProblems(page), where).toEqual([]));
+      });
+    });
+  }
+
+  for (const viewport of [{ width: 390, height: 844 }, devices['iPhone SE'].viewport]) {
+    test(`G2 große Schrift bricht nicht aus, ${viewport.width} Punkte breit`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const id = await signIn(page, 'Anna');
+      await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+      await visitRanking(page, id, (where) => expectNothingEscapes(page, where));
     });
   }
 });

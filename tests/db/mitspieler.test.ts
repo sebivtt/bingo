@@ -1,6 +1,7 @@
 // Mitspieler verwalten über die Datenbank-Schnittstelle (Issue #37, Szenarien M1, M2, M4–M6, V7–V12, G4).
 // Läuft gegen die lokale Supabase (`npm run db:start`); Tom, Anna, Ben, Carla und alle Adressen sind erfunden.
-// M3 und M7 (Bestätigungen und Gewinner) gibt es erst mit #7 bis #10; die Regel dazu steht in docs/entscheidungen.md.
+// M3 (Bestätigungen) gibt es erst mit #8, M7 (Gewinner) prüft bingo.test.ts (#7, S19); die Regel dazu steht in
+// docs/entscheidungen.md.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import { beforeAll, describe, expect, it } from 'vitest';
