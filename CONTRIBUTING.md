@@ -34,7 +34,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Schlanke 
 ## 5. Abhängigkeiten
 
 - **Neue Pakete nur mit Begründung im Pull Request:** Wofür, warum nicht selbst gelöst, wird es gepflegt, welche Lizenz? (Review)
-- Feste Fassungen in `package-lock.json`, nie von Hand bearbeitet. Pakete mit bekannten Sicherheitslücken blockieren die Übernahme. (automatisch, `npm audit`)
+- Feste Fassungen in `package-lock.json`, nie von Hand bearbeitet. Pakete mit bekannten Sicherheitslücken blockieren die Übernahme. (automatisch, `npm audit`) Was gilt, wenn das eine Fehlerbehebung aufhält: `docs/entscheidungen.md`, 2026-12-29 „Anleitung für den Urlaub (#69)“.
 - Schriften, Symbole und Skripte kommen mit der App, nicht von fremden Servern. (Review)
 
 ## 6. Datenbank
