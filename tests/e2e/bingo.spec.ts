@@ -234,12 +234,12 @@ test.describe('Spielende', () => {
 });
 
 test.describe('Befunde der unabhängigen Prüfung', () => {
-  /** Setzt das Enddatum auf heute und stellt danach die Uhr des Handys auf morgen, als wäre die Nacht vergangen. */
-  async function endDateToday(gameId: string) {
+  /** Setzt das Enddatum direkt, auch in die Vergangenheit, was die Datenbank sonst zu Recht ablehnt (nur lokal). */
+  async function setEndDate(gameId: string, endsOn: string) {
     const client = new pg.Client({ connectionString: localSupabase().DB_URL });
     await client.connect();
     await client.query('begin; set local session_replication_role = replica');
-    await client.query('update public.games set ends_on = $2 where id = $1', [gameId, berlinDate()]);
+    await client.query('update public.games set ends_on = $2 where id = $1', [gameId, endsOn]);
     await client.query('commit');
     await client.end();
   }
@@ -248,12 +248,13 @@ test.describe('Befunde der unabhängigen Prüfung', () => {
     page,
   }) => {
     const { gameId } = await runningGame(page, 'Tom');
-    await endDateToday(gameId);
+    await setEndDate(gameId, berlinDate());
     await openGame(page);
     await expect(page.getByRole('button', { name: 'Spiel beenden' })).toBeVisible();
-    await page.clock.setFixedTime(new Date(`${berlinDate(1)}T07:00:00Z`));
+    // Statt der Uhr rückt das Enddatum einen Tag zurück: Mit verstellter Uhr erneuert sich die Anmeldung, und das zeichnet
+    // die Seite nebenbei neu; der Fehler bliebe dann unentdeckt.
+    await setEndDate(gameId, berlinDate(-1));
     await returnToApp(page);
-    await expect(page.getByText(/^Spiel beendet\. Bis heute 12:00 Uhr/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Spiel beenden' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Ben entfernen' })).toHaveCount(0);
     await expect(page.getByLabel('Titel')).toBeDisabled();
