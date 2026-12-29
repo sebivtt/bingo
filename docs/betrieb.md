@@ -8,14 +8,14 @@ Für Sebastian, unterwegs mit dem iPhone. Zuerst „Immer zuerst“, dann der Ab
 
 ### Immer zuerst
 
-1. **[iPhone]** WLAN ausschalten und die App mit mobilen Daten öffnen, dann jemanden mit einem anderen Handy fragen. Geht es dort, liegt es am Netz oder am einzelnen Handy, nicht an Bingo.
-2. **[iPhone]** Nachsehen, ob ein Dienst gestört ist:
+1. **[iPhone]** Nachsehen, ob ein Dienst gestört ist:
    - App und Adresse: https://www.cloudflarestatus.com
    - Anmelden, Spiele, Fotos: https://status.supabase.com
    - Anmelde-Mails: https://resend-status.com
    - Fehlerbehebungen einspielen: https://www.githubstatus.com
 
    Steht dort eine Störung, die passt: abwarten, nichts umstellen. Ist nur GitHub gestört, läuft die App normal weiter.
+2. **[iPhone]** WLAN ausschalten und die App mit mobilen Daten öffnen, dann jemanden mit einem anderen Handy fragen. Geht es dort, liegt es am Netz oder am einzelnen Handy, nicht an Bingo.
 
 ### App lädt nicht
 
@@ -24,12 +24,18 @@ Für Sebastian, unterwegs mit dem iPhone. Zuerst „Immer zuerst“, dann der Ab
   2. **[iPhone]** Haben alle Netz und Cloudflare meldet keine Störung: weiter bei „Seit der letzten Übernahme kaputt“.
 - **Die Seite erscheint, aber bei allen steht „Keine Verbindung …“ oder „Das hat nicht geklappt …“:**
   1. **[iPhone]** https://supabase.com/dashboard öffnen, Projekt `bingo`. Ist es als „Paused“ markiert: Abschnitt „Eingeschlafenes Supabase-Projekt wecken“.
-  2. **[iPhone]** Steht dort ein Hinweis auf eine überschrittene Grenze oder eine offene Rechnung: Abschnitt „Bezahlte Stufe im Urlaubsmonat“, „Verbrauch ansehen“.
-  3. **[iPhone]** Nichts davon: weiter bei „Seit der letzten Übernahme kaputt“.
+  2. **[iPhone]** Steht dort ein Hinweis auf eine überschrittene Grenze: Abschnitt „Bezahlte Stufe im Urlaubsmonat“, „Verbrauch ansehen“.
+  3. **[iPhone]** Steht dort ein Hinweis auf eine offene Rechnung: Organisation `SCPP` → „Billing“ → Karte prüfen oder eine andere eintragen → offene Rechnung bezahlen („Pay now“). Dann das Projekt wecken wie in Schritt 1 und unter „Billing“ nachsehen, ob wieder „Pro“ gilt; sonst neu buchen.
+  4. **[iPhone]** Nichts davon: weiter bei „Seit der letzten Übernahme kaputt“.
 - **Seit der letzten Übernahme kaputt** (vorher ging es, dann hast du einen Pull Request übernommen):
-  1. **[iPhone]** Auf GitHub unter „Actions“ nachsehen, ob der letzte Lauf „Veröffentlichen“ rot ist. Dann hilft „Wenn etwas schiefgeht“, die Punkte zum Veröffentlichen.
-  2. **[iPhone]** Ist er grün, den übernommenen Pull Request öffnen. Steht in seiner Beschreibung unter „Datenmodell oder Rechte“ „nicht betroffen“, lässt er sich zurücknehmen: ganz unten „Revert“ → den neuen Pull Request anlegen → warten, bis die Prüfungen grün sind → übernehmen. Etwa eine Viertelstunde später läuft wieder die vorige Fassung.
-  3. **[Mac]** Steht dort etwas anderes, **nicht** zurücknehmen: Die Datenbank ist schon geändert, das Veröffentlichen würde scheitern. Die KI muss den Fehler beheben (unten).
+  1. **[iPhone]** Auf GitHub „Actions“ öffnen und den obersten Lauf „Prüfungen“ mit dem Zusatz `main` ansehen. Ist er rot, wurde nichts veröffentlicht: weiter bei „Prüfungen rot“. Läuft er noch, abwarten.
+  2. **[iPhone]** Ist er grün, den obersten Lauf „Veröffentlichen“ ansehen. Ist er rot: „Wenn etwas schiefgeht“, die Punkte zum Veröffentlichen.
+  3. **[iPhone]** Sind beide grün, den übernommenen Pull Request öffnen und in seiner Beschreibung den Abschnitt „Datenmodell oder Rechte“ lesen. Die Zeile zur Datenschutzerklärung zählt dabei nicht. Nur wenn er mit „Nicht betroffen“ beginnt und das Wort „Migration“ nicht vorkommt, lässt sich die Änderung zurücknehmen:
+     - ganz unten „Revert“ → den neuen Pull Request anlegen,
+     - warten, bis **alle** Prüfungen grün sind, auch „Vorschau“; ist eine rot, nicht übernehmen,
+     - übernehmen. Etwa eine Viertelstunde später läuft wieder die vorige Fassung.
+     - Das Issue der zurückgenommenen Änderung wieder öffnen („Reopen issue“) und der KI Bescheid geben.
+  4. **[Mac]** Sonst, auch im Zweifel, **nicht** zurücknehmen: Die Datenbank ist schon geändert, das Veröffentlichen würde scheitern. Die KI muss den Fehler beheben.
 
 ### Anmelde-Mail kommt nicht
 
@@ -51,8 +57,8 @@ Fotos und Videos gibt es erst mit #9 und #10.
 
 Rot bedeutet: Die Änderung kommt nicht online. Die App läuft in der bisherigen Fassung weiter. Einen roten Pull Request trotzdem zu übernehmen hilft nicht, denn veröffentlicht wird nur nach grünen Prüfungen auf `main`.
 
-1. **[iPhone]** Den Pull Request öffnen → ganz unten bei den Prüfungen den roten Eintrag antippen. Der Schritt mit dem roten Kreuz ist gescheitert.
-2. **[Mac]** Heißt er „Sicherheitslücken in Paketen“, gibt es eine neue Meldung zu einem fremden Baustein. Das muss nichts mit Bingo oder deinem Fehler zu tun haben. Der KI sagen: „Die Prüfung ‚Sicherheitslücken in Paketen‘ ist rot, behebe das im selben Pull Request.“ Was sie darf und wann sie dich fragt: `docs/entscheidungen.md`, 2026-12-29 „Anleitung für den Urlaub (#69)“.
+1. **[iPhone]** Vor dem Übernehmen: den Pull Request öffnen → ganz unten bei den Prüfungen den roten Eintrag antippen. Nach dem Übernehmen: „Actions“ → oberster Lauf „Prüfungen“ mit `main`. Der Schritt mit dem roten Kreuz ist gescheitert.
+2. **[Mac]** Heißt er „Sicherheitslücken in Paketen“, gibt es eine neue Meldung zu einem fremden Baustein. Das muss nichts mit Bingo oder deinem Fehler zu tun haben. Der KI sagen: „Die Prüfung ‚Sicherheitslücken in Paketen‘ ist rot, behebe das im selben Pull Request.“ Ist er schon übernommen: „… behebe das in einem neuen.“ Was sie darf und wann sie dich fragt: `docs/entscheidungen.md`, 2026-12-29 „Anleitung für den Urlaub (#69)“.
 3. **[iPhone]** Heißt er anders: einmal neu starten („Re-run jobs“ → „Re-run failed jobs“) und etwa zehn Minuten warten. Oft war nur ein Dienst kurz nicht erreichbar.
 4. **[Mac]** Bleibt er rot, der KI den Link zum Lauf geben.
 
@@ -204,7 +210,7 @@ Fest eingeplant (`docs/entscheidungen.md`, 2026-12-29 „Anleitung für den Urla
 
 **Kündigen, sobald die Fotos und Videos gelöscht sind,** also 30 Tage nach Spielende (#43), etwa Mitte April 2027, auf jeden Fall vor der dritten Abbuchung Anfang Mai:
 
-1. In der App nachsehen, dass in allen beendeten Spielen die Fotos und Videos weg sind.
+1. In der App nachsehen, dass in den beendeten Spielen die Fotos und Videos weg sind. Dann in Supabase im Projekt `bingo` unter „Storage“, ob noch Dateien liegen: Spiele, in denen du nicht mitspielst, siehst du in der App nicht. Der Wert unter „Usage“ ist ein Durchschnitt und sinkt nur langsam.
 2. Supabase → Organisation `SCPP` → „Billing“ → „Change subscription plan“ → „Free“. Es gilt sofort. Die Daten müssen dann wieder in die kostenlose Stufe passen (Tabelle unten). Für die nicht genutzten Tage gibt es ein Guthaben bei Supabase, kein Geld zurück.
 
 **Verbrauch ansehen** (geht auf dem iPhone): Supabase → Organisation `SCPP` → „Usage“. „Egress“ ist das Datenvolumen (alles, was die Handys herunterladen), „Storage Size“ der Speicher. „Cached Egress“ zählt getrennt, mit derselben Grenze wie „Egress“. Im Urlaub alle zwei bis drei Tage nachsehen.
@@ -214,10 +220,18 @@ Fest eingeplant (`docs/entscheidungen.md`, 2026-12-29 „Anleitung für den Urla
 | Datenvolumen im Abrechnungsmonat | 5 GB | 250 GB | 4 GB (kostenlos), 200 GB („Pro“) |
 | Speicher (Durchschnitt im Abrechnungsmonat) | 1 GB | 100 GB | 0,8 GB (kostenlos), 80 GB („Pro“) |
 
-- **Wert in der kostenlosen Stufe erreicht:** „Pro“ sofort buchen, auch vor März.
-- **Wert in „Pro“ erreicht:** Die Gruppe bitten, Videos vorerst nicht mehr anzusehen, und der KI Bescheid geben; so viel ist nicht zu erwarten. Ist die App schon gesperrt, hebt das Ausschalten der Ausgabengrenze die Sperre auf. Dann kostet jedes weitere GB Datenvolumen 0,09 $, ohne Obergrenze. Das ist der letzte Ausweg.
+- **Wert in der kostenlosen Stufe erreicht:** „Pro“ sofort buchen, auch vor März. Das kostet dann vermutlich einen Monat mehr, zusammen rund 75 $; den Abbuchungstag zeigt „Billing“.
+- **Wert in „Pro“ erreicht:** Die Gruppe bitten, Videos vorerst nicht mehr anzusehen, und der KI Bescheid geben. Ist die App schon gesperrt, hebt das Ausschalten der Ausgabengrenze die Sperre auf. Dann kostet jedes weitere GB Datenvolumen 0,09 $, ohne Obergrenze. Das ist der letzte Ausweg.
 
-**Schätzung** (grob, nicht gemessen), 30 Personen, jede sieht alles einmal an: 20 Fotos je Person ergeben etwa 250 MB Speicher und 7 GB Datenvolumen; 5 Videos je Person etwa 0,9 GB Speicher und 27 GB Datenvolumen. Wer etwas mehrmals ansieht, lädt es vermutlich neu; die Schätzung ist also eher zu niedrig. Für die kostenlose Stufe ist das zu viel, für „Pro“ bleibt viel Luft. Mengen und Preise: https://supabase.com/pricing, nachgelesen am 29.12.2026.
+**Schätzung** (grob, nicht gemessen), 30 Personen, jede sieht alles einmal an:
+
+| | Speicher | Datenvolumen |
+|---|---|---|
+| 20 Fotos je Person | 0,25 GB | 7 GB |
+| 5 Videos je Person, in der App aufgenommen | 0,9 GB | 27 GB |
+| 5 Videos je Person, alle aus der Mediathek und so groß wie erlaubt | 3,8 GB | 114 GB |
+
+Wer etwas mehrmals ansieht, lädt es vermutlich neu; die Schätzung ist also eher zu niedrig. Für die kostenlose Stufe ist das zu viel. „Pro“ reicht im Normalfall gut; nur wenn viele große Videos mehrmals angesehen werden, kann das Datenvolumen knapp werden. Deshalb regelmäßig nachsehen. Mengen und Preise: https://supabase.com/pricing, nachgelesen am 29.12.2026.
 
 ## Ruhephase im Urlaub
 
@@ -231,9 +245,9 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 
 **Schon am 20.02.: acht Tage ohne Besuch** (eine Person, iPhone)
 
-- [ ] In Safari anmelden, dann Bingo acht Tage lang nicht in Safari öffnen; die App auf dem Home-Bildschirm darf sie benutzen. Am 28.02. in Safari öffnen: Ist sie noch angemeldet?
+- [ ] In Safari anmelden, dann Bingo acht Tage lang nicht in Safari öffnen und keinen Einladungslink antippen; bei der Probe macht diese Person nur in der App auf dem Home-Bildschirm mit. Safari dabei jeden Tag für andere Seiten benutzen, sonst zählt der Versuch nicht. Am 28.02. in Safari öffnen: Ist sie noch angemeldet?
 
-**Anmelden und beitreten** (alle, jedes Handy)
+**Anmelden und beitreten** (alle, jedes Handy; die Person mit den acht Tagen nur auf dem Home-Bildschirm)
 
 - [ ] Anmelde-Mail kommt innerhalb einer Minute an und liegt nicht im Spam- oder Werbeordner: einmal iCloud, einmal Gmail, einmal GMX, einmal web.de. Fehlt ein Anbieter in der Runde, „nicht geprüft“.
 - [ ] Sebastian schickt den Einladungslink per WhatsApp. Antippen: In welchem Browser öffnet er sich (Safari, Chrome, in WhatsApp selbst)? Klappt das Beitreten dort?
@@ -265,7 +279,7 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 **Vorbereitung auf den Notfall** (Sebastian, iPhone)
 
 - [ ] In Safari bei GitHub, Supabase, Cloudflare und Resend anmelden. Passwörter und zweiter Faktor (z. B. Code-App) funktionieren ohne den Mac.
-- [ ] Bei GitHub einen Lauf unter „Actions“ und bei Supabase „Usage“ der Organisation `SCPP` finden.
+- [ ] Bei GitHub einen Lauf unter „Actions“ und bei Supabase „Usage“ der Organisation `SCPP` finden. Bei einem übernommenen Pull Request ganz unten den Knopf „Revert“ finden, aber nicht antippen.
 - [ ] Diese Seite auf dem iPhone sichern, falls GitHub gestört ist: https://github.com/sebivtt/bingo/blob/main/docs/betrieb.md in Safari öffnen → Teilen → „Drucken“ → noch einmal Teilen → „In Dateien sichern“.
 - [ ] Mac für den Urlaub einpacken, oder ausprobieren, ob die KI über die Claude-App auf dem iPhone an Bingo arbeiten kann.
 
