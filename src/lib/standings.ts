@@ -4,7 +4,7 @@ import { run } from './games';
 import { supabase } from './supabase';
 
 // Zugang der App zu Rangliste, Gewinnern und Spielende (Issue #7). Gerechnet und geprüft wird in der Datenbank
-// (supabase/migrations/20261229140000_bingo.sql); die App fragt nur und zeigt das Ergebnis.
+// (supabase/migrations/20261229150000_bingo.sql); die App fragt nur und zeigt das Ergebnis.
 
 type StandingRow = {
   user_id: string;
