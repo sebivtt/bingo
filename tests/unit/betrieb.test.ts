@@ -1,7 +1,11 @@
 // Betrieb (NFA-02, NFA-03, Issue #21): Vorschau je Pull Request gegen die Testdatenbank,
 // Veröffentlichen nach dem Übernehmen in main, Schlüssel nie in der App. Wo was läuft: docs/betrieb.md.
 // Die Abläufe laufen nur auf GitHub mit echten Schlüsseln; hier wird geprüft, was in den Dateien steht.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+// Ausnahme: Den Wächter „Ist das noch der neueste Stand von main?“ führt ein Test wirklich aus (Issue #62).
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const root = new URL('../../', import.meta.url);
@@ -103,6 +107,90 @@ describe('Veröffentlichen nach dem Übernehmen in main', () => {
 
   it('veröffentlicht nie zwei Fassungen gleichzeitig', () => {
     expect(withoutComments(publish())).toMatch(/concurrency:\s*\n\s+group: production\s*\n\s+cancel-in-progress: false/);
+  });
+});
+
+const CHECKED_SHA = 'a'.repeat(40);
+const NEWER_SHA = 'b'.repeat(40);
+const GUARD_NAME = 'Ist das noch der neueste Stand von main?';
+
+/** Die Zeilen eines Schritts aus dem Ablauf „Veröffentlichen“, vom Namen bis zum nächsten Schritt. */
+function publishStep(name: string) {
+  const lines = publish().split('\n');
+  const start = lines.indexOf(`      - name: ${name}`);
+  expect(start, `Schritt „${name}“ kommt vor`).toBeGreaterThanOrEqual(0);
+  const length = lines.slice(start + 1).findIndex((line) => /^ {6}\S/.test(line));
+  return lines.slice(start, length < 0 ? undefined : start + 1 + length);
+}
+
+/** Wie GitHub einen Schritt startet: ohne `shell:` nur mit `-e`, mit `shell: bash` zusätzlich mit `pipefail`. */
+function shellOptions(step: string[]) {
+  const shell = step.find((line) => line.startsWith('        shell:'))?.replace('shell:', '').trim();
+  if (shell === undefined) return ['-e'];
+  expect(shell, 'nur diese Angabe bildet der Test nach').toBe('bash');
+  return ['--noprofile', '--norc', '-eo', 'pipefail'];
+}
+
+/** Führt den Wächter mit einem nachgestellten `git` aus, das `gitOutput` ausgibt und mit `gitExit` endet. */
+function runGuard({ gitOutput, gitExit }: { gitOutput: string; gitExit: number }) {
+  const step = publishStep(GUARD_NAME);
+  const scriptStart = step.indexOf('        run: |');
+  expect(scriptStart, 'der Schritt hat ein Skript').toBeGreaterThanOrEqual(0);
+  const dir = mkdtempSync(join(tmpdir(), 'bingo-waechter-'));
+  try {
+    const script = join(dir, 'step.sh');
+    const output = join(dir, 'output');
+    writeFileSync(script, step.slice(scriptStart + 1).map((line) => line.slice(10)).join('\n'));
+    writeFileSync(output, '');
+    writeFileSync(
+      join(dir, 'git'),
+      '#!/bin/sh\n[ "$*" = "ls-remote origin refs/heads/main" ] || exit 64\nprintf "%s" "$FAKE_OUTPUT"\nexit "$FAKE_EXIT"\n',
+    );
+    chmodSync(join(dir, 'git'), 0o755);
+    const result = spawnSync('bash', [...shellOptions(step), script], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        GITHUB_OUTPUT: output,
+        CHECKED_SHA,
+        FAKE_OUTPUT: gitOutput,
+        FAKE_EXIT: String(gitExit),
+      },
+    });
+    return { exitCode: result.status, log: result.stdout, output: readFileSync(output, 'utf8') };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('Wächter vor dem Veröffentlichen (Issue #62)', () => {
+  it.each([
+    ['GitHub nicht erreichbar ist', { gitOutput: '', gitExit: 128 }],
+    ['GitHub keine Kennung liefert', { gitOutput: '', gitExit: 0 }],
+    ['die Abfrage erst nach der Antwort abbricht', { gitOutput: `${NEWER_SHA}\trefs/heads/main\n`, gitExit: 128 }],
+  ])('endet rot und gibt nichts zum Veröffentlichen frei, wenn %s', (_case, git) => {
+    const result = runGuard(git);
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toBe('');
+    expect(result.log).toContain('::error::');
+    expect(result.log).not.toContain('Übersprungen');
+  });
+
+  it('endet grün mit dem Hinweis „Übersprungen“, wenn main nachweislich weiter ist', () => {
+    const result = runGuard({ gitOutput: `${NEWER_SHA}\trefs/heads/main\n`, gitExit: 0 });
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toBe('latest=false\n');
+    expect(result.log).toContain(`::notice::Übersprungen: main ist inzwischen bei ${NEWER_SHA}`);
+  });
+
+  it('gibt das Veröffentlichen frei, wenn der geprüfte Stand der neueste ist', () => {
+    const result = runGuard({ gitOutput: `${CHECKED_SHA}\trefs/heads/main\n`, gitExit: 0 });
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toBe('latest=true\n');
+  });
+
+  it('kein Schritt läuft nach einem Fehler weiter, sonst bliebe ein roter Wächter ohne Wirkung', () => {
+    expect(withoutComments(publish())).not.toMatch(/continue-on-error|always\(\)|failure\(\)|cancelled\(\)/);
   });
 });
 
