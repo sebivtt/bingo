@@ -183,3 +183,55 @@ export function fullBoard(size: number, { freeCell = false, keyword = true } = {
   }
   return tasks;
 }
+
+// --- Zwei Geräte gleichzeitig (Issues #6 und #58).
+
+/**
+ * Eine eigene Verbindung zur Datenbank als `userId`, wie über die Schnittstelle, mit offener Transaktion. So lässt sich
+ * ein Schritt anhalten, bevor er abgeschlossen ist, um zwei Geräte genau gleichzeitig zu prüfen (unabhängige Prüfung).
+ */
+export async function sessionAs(userId: string): Promise<pg.Client> {
+  const client = new pg.Client({ connectionString: localSupabase().DB_URL });
+  await client.connect();
+  await client.query('begin');
+  await client.query('set local role authenticated');
+  await client.query("select set_config('request.jwt.claims', $1, true)", [
+    JSON.stringify({ sub: userId, role: 'authenticated' }),
+  ]);
+  return client;
+}
+
+async function waitsForLock(pid: number): Promise<boolean> {
+  const client = new pg.Client({ connectionString: localSupabase().DB_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query("select wait_event_type = 'Lock' as waiting from pg_stat_activity where pid = $1", [pid]);
+    return Boolean((rows[0] as { waiting: boolean | null } | undefined)?.waiting);
+  } finally {
+    await client.end();
+  }
+}
+
+/** Wartet, bis die Verbindung auf eine Sperre der anderen wartet; erst dann ist der Zusammenstoß sicher hergestellt. */
+export async function untilWaiting(client: pg.Client): Promise<void> {
+  const pid = (client as unknown as { processID: number }).processID;
+  for (let tries = 0; tries < 100; tries += 1) {
+    if (await waitsForLock(pid)) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('Die zweite Verbindung wartet nicht auf die erste.');
+}
+
+/** Führt `sql` aus und liefert den Fehler statt ihn zu werfen; danach ist die Transaktion beendet. */
+export async function finish(client: pg.Client, sql: string, values: unknown[] = []): Promise<string | null> {
+  try {
+    await client.query(sql, values);
+    await client.query('commit');
+    return null;
+  } catch (error) {
+    await client.query('rollback');
+    return (error as Error).message;
+  } finally {
+    await client.end();
+  }
+}
