@@ -109,17 +109,16 @@ describe('Mit einem Passwort kommt niemand in ein fremdes Konto', () => {
     expect(await danaSignsIn(email)).toEqual(REJECTED);
   });
 
-  // Welche der Mails Anna öffnet, darf keinen Unterschied machen.
   it.each([
-    { mail: 'erste', way: 'Code' },
-    { mail: 'erste', way: 'Link' },
-    { mail: 'selbst angeforderte', way: 'Code' },
-    { mail: 'selbst angeforderte', way: 'Link' },
-  ] as const)('V3 das Passwort wird auch abgelehnt, nachdem Anna sich angemeldet hat ($mail Mail, $way)', async ({ mail, way }) => {
+    { nr: 1, ownRequest: false, way: 'Code' },
+    { nr: 2, ownRequest: false, way: 'Link' },
+    { nr: 3, ownRequest: true, way: 'Code' },
+    { nr: 4, ownRequest: true, way: 'Link' },
+  ] as const)('V3 das Passwort wird auch abgelehnt, nachdem Anna sich angemeldet hat (Fall $nr)', async ({ ownRequest, way }) => {
     const email = uniqueEmail('anna');
     await danaRegisters(email);
-    if (mail === 'erste') await signInWithMail(email, await latestMail(email), way);
-    else await annaSignsIn(email, way);
+    if (ownRequest) await annaSignsIn(email, way);
+    else await signInWithMail(email, await latestMail(email), way);
     expect(await danaSignsIn(email)).toEqual(REJECTED);
   });
 
@@ -145,14 +144,15 @@ describe('Mit einem Passwort kommt niemand in ein fremdes Konto', () => {
 });
 
 describe('Beim Veröffentlichen', () => {
-  it('S4, G2 ein schon gespeichertes Passwort gilt danach nicht mehr, und Anna bleibt angemeldet', async () => {
-    const migration = readFileSync(
-      new URL('../../supabase/migrations/20261229120000_never_store_passwords.sql', import.meta.url),
-      'utf8',
-    );
-    const cleanup = /^update auth\.users[^;]*;/m.exec(migration)?.[0] ?? '';
-    expect(cleanup).not.toBe('');
+  /** Die Aufräum-Anweisung einer Migration, damit der Test genau das ausführt, was veröffentlicht wird. */
+  function cleanupFrom(migration: string, statement: RegExp): string {
+    const sql = readFileSync(new URL(`../../supabase/migrations/${migration}`, import.meta.url), 'utf8');
+    const found = statement.exec(sql)?.[0];
+    if (!found) throw new Error(`Keine Aufräum-Anweisung in ${migration}`);
+    return found;
+  }
 
+  it('S4, G2, G3 Passwörter und Anmeldungen damit gelten danach nicht mehr, und Anna bleibt angemeldet', async () => {
     const email = uniqueEmail('anna');
     const { client, userId } = await annaSignsIn(email);
     await runSql(
@@ -160,11 +160,15 @@ describe('Beim Veröffentlichen', () => {
       [userId, DANAS_PASSWORD],
       { skipTriggers: true },
     );
-    // Gegenprobe: Vor der Migration gilt das Passwort, sonst prüfte der Test nichts.
-    expect((await danaSignsIn(email)).session).not.toBeNull();
+    // Gegenprobe: Vorher gilt das Passwort, sonst prüfte der Test nichts.
+    const dana = anonymousClient();
+    expect((await dana.auth.signInWithPassword({ email, password: DANAS_PASSWORD })).error).toBeNull();
 
-    await runSql(cleanup);
+    await runSql(cleanupFrom('20261229120000_never_store_passwords.sql', /^update auth\.users[^;]*;/m));
     expect(await danaSignsIn(email)).toEqual(REJECTED);
+
+    await runSql(cleanupFrom('20261229130000_end_password_sessions.sql', /^delete from auth\.sessions[^;]*;/m));
+    expect((await dana.auth.refreshSession()).data.session).toBeNull();
     const { data, error } = await client.auth.refreshSession();
     expect(error).toBeNull();
     expect(data.user?.id).toBe(userId);
