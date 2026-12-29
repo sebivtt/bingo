@@ -5,7 +5,7 @@ Was hier steht, ist entschieden. Neue Einträge kommen mit Datum unten dazu; bes
 ## Geltende Grundsätze
 
 - Plattform, Anmeldung, Betrieb: 03.12.2026, Punkte 1–4 und „Technik“.
-- Arbeitsregeln: 03.12.2026, „Arbeitsweise“.
+- Arbeitsregeln: 03.12.2026, „Arbeitsweise“, und 22.12.2026, „Die KI leitet das Projekt“.
 - Hosting, Datenbanken, Veröffentlichen: 03.12.2026, „Betrieb (#2, #21)“.
 
 ## 2026-12-03 Vorklärung des Projekts
@@ -270,3 +270,13 @@ SPL-02 bekommt in `docs/anforderungen.md` den Satz „Einen Haken ohne Nachweis 
 8. **Das eigene Brett lädt die Spielseite zusammen mit Spiel und Aufgaben** (wie Nr. 13 von #33); nach dem Start lädt sie alles neu.
 9. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Bretter, Haken und ihre Zeitpunkte gehören zu den Spielständen, die ihr Abschnitt „Bingo“ schon nennt, sichtbar für die Mitspieler eines Spiels, bei Supabase in Frankfurt. Gelöscht werden sie wie die übrigen Spielstände, beim Entfernen und Austreten sofort (das sammelt schon `sebivtt/scpp-homepage#36`). Neue Dienste, Orte, Fristen oder Empfänger kommen nicht hinzu.
 10. **Befunde der unabhängigen Prüfung:** V-1 (mittel, im Test nachgestellt): Leerte der Ersteller auf einem zweiten Gerät ein Feld, während der Start lief, fehlte das Feld danach auf allen Brettern. Ein Trigger beim Leeren sieht jetzt nach dem Warten unter einer Sperre auf das Spiel noch einmal nach (Migration `20261206140000_tasks_clear_while_starting.sql`); Spiel und Konto lassen sich weiter löschen. Gleichzeitiges Tauschen ließ sich nicht nachstellen; Tests sichern beide Reihenfolgen ab, ebenso Beitreten und Starten gleichzeitig (B-3). B-4: Wer das Spiel vor dem Start offen hat, sieht beim Zurückkehren in die App sein Brett, sobald gestartet ist. B-5: Scheitert das Neuladen des eigenen Bretts, gibt es „Nochmal versuchen“ wie beim fremden Brett. B-6 (Meldung „cells_missing“, wenn auf dem zweiten Gerät ein Feld genau vor dem Start geleert wird) bleibt: sehr selten, nichts geht verloren, und nach dem Neuladen steht der Hinweis „Noch 1 Feld ohne Aufgabe“.
+
+## 2026-12-22 Die KI leitet das Projekt
+
+Auftrag von Sebastian (22.12.2026, wörtlich aus dem Chat): „Im Anschluss wirst du die weitere Umsetzung selbst steuern. Ich möchte nur gefragt werden, wenn es wesentliche Entscheidungen gibt, die ich treffen muss. Ansonsten arbeitest du eigenständig. Dafür muss vermutlich auch eine Regel für dieses Projekt angepasst werden, dass du geklärt setzen darfst.“
+
+1. **Die KI klärt Issues selbst und setzt `geklärt`.** Die Bedingungen stehen im Skill `grill-me`, Abschnitt 8. `.claude/hooks/sperren.py` sperrt das Label nicht mehr; alle anderen Sperren bleiben, jetzt mit Test (`tests/unit/sperren.test.ts`).
+2. **Was wesentlich ist,** steht in `CLAUDE.md`, „Zusammenarbeit mit Sebastian“. Die Liste hat die KI vorgeschlagen; Sebastian nimmt sie mit dem Übernehmen des Pull Requests an.
+3. **Szenarien, Vorschau und neue Issues warten nicht mehr auf Sebastians Okay,** sonst müsste er je Issue weiter drei- bis viermal antworten. Er sieht alles spätestens am Pull Request.
+4. **Pull Requests übernimmt weiter nur Sebastian.** Das hat er nicht freigegeben, und es ist die letzte Stelle, an der ein Mensch prüft, bevor etwas online geht.
+5. **Eine Steuerungssession** klärt und startet die Umsetzungen. Das ersetzt aus 2026-12-03 „Vorklärung des Projekts“, Abschnitt „Arbeitsweise“, den Verzicht darauf.
