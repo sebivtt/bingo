@@ -531,6 +531,20 @@ describe('Grenzfälle', () => {
     }
   });
 
+  it('Tom entfernt Ben, während Ben bestätigt: Kommt die Bestätigung zuerst, zählt sie; sonst wird sie abgelehnt (#37, G4)', async () => {
+    for (let round = 0; round < 3; round += 1) {
+      const gameId = await runningGame();
+      const request = await ask(people.Anna, gameId);
+      const [removed, confirmed] = await atOnce(gameId, [
+        () => people.Tom.client.rpc('remove_player', { game: gameId, player: people.Ben.id }),
+        () => confirm(people.Ben, request),
+      ]);
+      expect(removed!.error).toBeNull();
+      if (confirmed!.error) expect(confirmed!.error.message).toBe('not_allowed');
+      expect(await isDone(gameId, people.Anna)).toBe(confirmed!.error === null);
+    }
+  });
+
   it('G18 die Datenbank hält sehr lange Gründe ab, falls jemand die App umgeht', async () => {
     const gameId = await runningGame();
     const request = await ask(people.Anna, gameId);

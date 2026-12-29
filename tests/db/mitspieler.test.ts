@@ -1,6 +1,6 @@
 // Mitspieler verwalten über die Datenbank-Schnittstelle (Issue #37, Szenarien M1, M2, M4–M6, V7–V12, G4).
 // Läuft gegen die lokale Supabase (`npm run db:start`); Tom, Anna, Ben, Carla und alle Adressen sind erfunden.
-// M3 (Bestätigungen) gibt es erst mit #8, M7 (Gewinner) prüft bingo.test.ts (#7, S19); die Regel dazu steht in
+// M3 (Bestätigungen) prüft bestaetigung.test.ts (#8, S29), M7 (Gewinner) bingo.test.ts (#7, S19); die Regel dazu steht in
 // docs/entscheidungen.md.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
@@ -255,8 +255,7 @@ describe('verboten', () => {
 });
 
 describe('Grenzfälle', () => {
-  // G4 („während Ben gerade ein Feld speichert“) lässt sich erst mit dem Abhaken (#8) prüfen; bis dahin die einzige
-  // Änderung, die Ben selbst machen kann: den Link öffnen und „Beitreten“ tippen.
+  // Dasselbe, während Ben gerade etwas bestätigt, prüft bestaetigung.test.ts (#8).
   it('G4 Tom entfernt Ben, während Ben gleichzeitig „Beitreten“ tippt: danach ist Ben nicht im Spiel', async () => {
     const gameId = await gameWithAnnaAndBen();
     const code = await codeOf(gameId);

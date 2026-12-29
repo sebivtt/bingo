@@ -969,6 +969,11 @@ button.danger.leave {
   font-size: 1rem;
 }
 
+/* Abstand zwischen Meldung und Knopf darunter, z. B. „Carla hat schon bestätigt.“ (#8). */
+.cell-dialog .message + button {
+  margin-top: var(--space-m);
+}
+
 /* Wie die übrigen Felder; mindestens 16 px Schrift, sonst vergrößert Safari die Seite beim Tippen. */
 textarea {
   width: 100%;

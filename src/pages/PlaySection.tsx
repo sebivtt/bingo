@@ -107,11 +107,13 @@ function PlayCell({ cell, size, task, free, checked, waiting, bingo, onTap }: Ce
           ✓
         </span>
       )}
-      {task && <ProofIcons types={task.proofTypes} />}
-      {waiting && (
+      {/* „wartet“ statt des Zeichens für die Bestätigung: Bei 7×7 ist für beides neben dem Text kein Platz. */}
+      {waiting ? (
         <span className="cell-waiting" aria-hidden="true">
           wartet
         </span>
+      ) : (
+        task && <ProofIcons types={task.proofTypes} />
       )}
     </button>
   );
