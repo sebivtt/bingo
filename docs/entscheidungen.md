@@ -293,6 +293,21 @@ Auftrag von Sebastian (22.12.2026, wörtlich aus dem Chat): „Im Anschluss wirs
 4. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger.
 5. **Befunde der unabhängigen Prüfung:** Befund 3 (mittel): Wer schon mit einem Passwort angemeldet war, blieb es auch nach dem Leeren. Eine zweite Migration (`20261229130000_end_password_sessions.sql`) beendet diese Anmeldungen; solche mit Code oder Link bleiben. Befund 2 (gering): Nr. 3 versprach zu viel und ist jetzt auf Passwörter beschränkt. Befund 1 betrifft diese Änderung nicht und hat ein eigenes Issue.
 
+## 2026-12-29 Ändern der Mail-Adresse ablehnen (#92)
+
+**Von Sebastian entschieden:** „Soll ich #92 mit dieser zweiten Regel klären und noch vor #7 umsetzen lassen?“ – „Ja, #92 zuerst“ (29.12.2026, Chat der Steuerungssession). Klärung und Szenarien im Issue #92.
+
+### Von der KI entschieden (technisch)
+
+1. **Zweiter Trigger auf `auth.users`** (eine Regel, die die Datenbank beim Speichern selbst ausführt; Migration `20261229140000_reject_email_change.sql`): Die App bietet das Ändern der Mail-Adresse nicht an, der Anmeldedienst nimmt es an der App vorbei aber an. Die Datenbank lehnt es jetzt mit einem Fehler ab, lokal und online gleich. Das gilt für alle Angemeldeten; die Verwaltung mit dem geheimen Schlüssel kann eine Adresse weiterhin ändern.
+2. **Ablehnen statt still verwerfen:** Ein Fehler ist eindeutig, und beim Spielen sieht ihn niemand.
+3. **Begonnene, noch nicht bestätigte Änderungen verfallen** beim Veröffentlichen. Wer angemeldet ist, bleibt es.
+4. **#28 muss die Regel durch eine sichere Fassung ersetzen,** nicht nur entfernen: Die Bestätigung per Mail, wie der Dienst sie mitbringt, reicht als Schutz der Konten nicht aus.
+5. **Bekannte Einschränkung:** Der Dienst verschickt trotz der Ablehnung noch seine englische Mail „Confirm your new email address“; der Link darin ist ungültig.
+6. **Risiko wie bei #56:** Die Tabelle gehört Supabase; ändert Supabase sie, könnte der Trigger das Anmelden stören. `docs/betrieb.md`, „Wenn etwas schiefgeht“, nennt den Befehl zum Abschalten.
+7. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger.
+8. **Befunde der unabhängigen Prüfung,** alle gering: Zwei Erwartungen in den Tests waren zu ungenau und sind geschärft, und Nr. 1 nennt jetzt die Ausnahme für die Verwaltung. Eine Nebenwirkung bei den Mail-Grenzen bleibt bis #28 bestehen, die Stundengrenze gilt weiter.
+
 ## 2026-12-29 Bingo, Gewinner, Rangliste und Spielende (#7)
 
 SPL-03 und SPL-05 bekommen in `docs/anforderungen.md` die Sätze aus dem Issue #7 (von Sebastian am 04.12.2026 freigegeben, Frage 7 im „Protokoll der Klärung (04.12.2026)“ in #7). Klärung und Szenarien im Issue. Glossar um „Gewinner“, „Beenden“ und „Nachfrist“ ergänzt.
