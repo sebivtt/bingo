@@ -35,12 +35,19 @@ jobs:
           persist-credentials: false
       # Enden die Prüfungen zweier Übernahmen in anderer Reihenfolge, oder startet jemand einen alten Lauf neu,
       # darf der ältere Stand den neueren nicht überschreiben. Dann endet der Lauf ohne Fehler und ohne Änderung.
+      # Lässt sich der neueste Stand nicht feststellen, endet der Lauf rot (Issue #62): Ein stilles Überspringen
+      # sähe aus wie eine gelungene Veröffentlichung. `shell: bash` schaltet pipefail ein; sonst verschluckt
+      # die Pipe einen Fehler von git.
       - name: Ist das noch der neueste Stand von main?
         id: current
+        shell: bash
         env:
           CHECKED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          latest_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if ! latest_sha="$(git ls-remote origin refs/heads/main | cut -f1)" || [ -z "$latest_sha" ]; then
+            echo "::error::Nicht veröffentlicht: Der neueste Stand von main ließ sich nicht abfragen. Bitte diesen Lauf neu starten."
+            exit 1
+          fi
           if [ "$latest_sha" = "$CHECKED_SHA" ]; then
             echo "latest=true" >> "$GITHUB_OUTPUT"
           else
