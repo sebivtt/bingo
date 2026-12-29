@@ -2,19 +2,9 @@
 // seine Schnittstelle auch Passwörter an. Die Datenbank speichert sie deshalb nie, und „Confirm email“
 // (`enable_confirmations`) verlangt, dass die Mail-Adresse bestätigt wird.
 // Szenarien: Issue #56, Kommentar „Szenarien (29.12.2026, gültige Fassung)“ mit Anna und Dana.
-import { readFileSync } from 'node:fs';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import pg from 'pg';
 import { describe, expect, it } from 'vitest';
-import {
-  anonymousClient,
-  createAccount,
-  latestMail,
-  localSupabase,
-  mailsTo,
-  signedInClient,
-  uniqueEmail,
-} from '../support/local-supabase';
+import { anonymousClient, createAccount, latestMail, signedInClient, uniqueEmail } from '../support/local-supabase';
+import { cleanupFrom, runSql, signInByMail, signInWithMail } from '../support/sign-in';
 
 const DANAS_PASSWORD = 'erfundenes-passwort-von-dana';
 
@@ -31,66 +21,21 @@ async function danaSignsIn(email: string) {
   return { session: data.session, code: error?.code };
 }
 
-/** Fordert wie die App einen Code an und liefert die neue Mail; wartet, falls gerade schon eine Mail rausging. */
-async function requestCode(client: SupabaseClient, email: string) {
-  const before = (await mailsTo(email)).length;
-  await expect
-    .poll(async () => (await client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })).error, {
-      timeout: 5000,
-      interval: 500,
-    })
-    .toBeNull();
-  return latestMail(email, before + 1);
-}
-
-type Mail = Awaited<ReturnType<typeof latestMail>>;
-
-/** Öffnet eine Mail und meldet sich damit an, mit dem Code oder über den Link, wie in der App. */
-async function signInWithMail(email: string, mail: Mail, way: 'Code' | 'Link') {
-  const client = anonymousClient();
-  const tokenHash = new URL(mail.link).searchParams.get('token_hash') ?? '';
-  const { data, error } = await client.auth.verifyOtp(
-    way === 'Code' ? { email, token: mail.code, type: 'email' } : { token_hash: tokenHash, type: 'email' },
-  );
-  expect(error).toBeNull();
-  expect(data.session).not.toBeNull();
-  return { client, userId: data.user?.id };
-}
-
-/** Anna fordert eine Mail an und meldet sich damit an. */
-async function annaSignsIn(email: string, way: 'Code' | 'Link' = 'Code') {
-  return signInWithMail(email, await requestCode(anonymousClient(), email), way);
-}
-
-/** Führt SQL direkt in der lokalen Datenbank aus, auf Wunsch an den Triggern vorbei. */
-async function runSql(sql: string, values: unknown[] = [], { skipTriggers = false } = {}) {
-  const db = new pg.Client({ connectionString: localSupabase().DB_URL });
-  await db.connect();
-  try {
-    await db.query('begin');
-    if (skipTriggers) await db.query('set local session_replication_role = replica');
-    await db.query(sql, values);
-    await db.query('commit');
-  } finally {
-    await db.end();
-  }
-}
-
 const REJECTED = { session: null, code: 'invalid_credentials' };
 
 describe('Anmelden mit der Mail geht wie bisher', () => {
   it('S1, S2 beim ersten Mal entsteht ein Konto, später ist es dasselbe', async () => {
     const email = uniqueEmail('anna');
-    const first = await annaSignsIn(email);
+    const first = await signInByMail(email);
     expect(first.userId).toBeTruthy();
-    expect((await annaSignsIn(email, 'Code')).userId).toBe(first.userId);
-    expect((await annaSignsIn(email, 'Link')).userId).toBe(first.userId);
+    expect((await signInByMail(email, 'Code')).userId).toBe(first.userId);
+    expect((await signInByMail(email, 'Link')).userId).toBe(first.userId);
   });
 
   it('S3 Anna kommt normal hinein, auch wenn Dana ihre Adresse vorher mit einem Passwort registriert hat', async () => {
     const email = uniqueEmail('anna');
     await danaRegisters(email);
-    const { client } = await annaSignsIn(email);
+    const { client } = await signInByMail(email);
     const { data } = await client.auth.getUser();
     expect(data.user?.email).toBe(email);
   });
@@ -117,14 +62,14 @@ describe('Mit einem Passwort kommt niemand in ein fremdes Konto', () => {
   ] as const)('V3 das Passwort wird auch abgelehnt, nachdem Anna sich angemeldet hat (Fall $nr)', async ({ ownRequest, way }) => {
     const email = uniqueEmail('anna');
     await danaRegisters(email);
-    if (ownRequest) await annaSignsIn(email, way);
+    if (ownRequest) await signInByMail(email, way);
     else await signInWithMail(email, await latestMail(email), way);
     expect(await danaSignsIn(email)).toEqual(REJECTED);
   });
 
   it('V4 auch mit einem selbst gesetzten Passwort kann sich niemand anmelden', async () => {
     const email = uniqueEmail('dana');
-    const { client } = await annaSignsIn(email);
+    const { client } = await signInByMail(email);
     await client.auth.updateUser({ password: DANAS_PASSWORD });
     expect(await danaSignsIn(email)).toEqual(REJECTED);
   });
@@ -144,17 +89,9 @@ describe('Mit einem Passwort kommt niemand in ein fremdes Konto', () => {
 });
 
 describe('Beim Veröffentlichen', () => {
-  /** Die Aufräum-Anweisung einer Migration, damit der Test genau das ausführt, was veröffentlicht wird. */
-  function cleanupFrom(migration: string, statement: RegExp): string {
-    const sql = readFileSync(new URL(`../../supabase/migrations/${migration}`, import.meta.url), 'utf8');
-    const found = statement.exec(sql)?.[0];
-    if (!found) throw new Error(`Keine Aufräum-Anweisung in ${migration}`);
-    return found;
-  }
-
   it('S4, G2, G3 Passwörter und Anmeldungen damit gelten danach nicht mehr, und Anna bleibt angemeldet', async () => {
     const email = uniqueEmail('anna');
-    const { client, userId } = await annaSignsIn(email);
+    const { client, userId } = await signInByMail(email);
     await runSql(
       "update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf')) where id = $1",
       [userId, DANAS_PASSWORD],
