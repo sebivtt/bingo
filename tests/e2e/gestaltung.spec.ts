@@ -12,6 +12,7 @@ import {
   latestMail,
   localSupabase,
   startGame,
+  signedInClient,
   uniqueEmail,
 } from '../support/local-supabase';
 
@@ -449,6 +450,77 @@ test.describe('Rangliste und Endstand (#7)', () => {
       const id = await signIn(page, 'Anna');
       await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
       await visitRanking(page, id, (where) => expectNothingEscapes(page, where));
+    });
+  }
+});
+
+/**
+ * Bestätigung (#8) mit langen Namen und Texten: Startseite mit „Bitte bestätigen“ (auch mit offenem Grund) und „Neu seit
+ * deinem letzten Besuch“, wartendes Feld auf einem 7×7, die Karte beim Anfragen und mit Ablehnung. `check` prüft alles.
+ */
+async function visitConfirmations(page: Page, userId: string, check: (where: string) => Promise<void>) {
+  const name = 'WWWWWWWWWWWWWWWWWWWW';
+  const text = 'Einmal mit dem allerletzten Sessellift ganz nach oben fahren und dort ein Gipfelfoto machen, mit Brille';
+  const email = uniqueEmail('lang');
+  const creatorId = await createAccount(email, name);
+  const gameId = await createGameFor(creatorId, { title: 'Skiurlaub am Arlberg mit einem recht langen Titel zum Prüfen', size: 7, shuffle_per_player: false });
+  await addTasks(gameId, fullBoard(7).map((task) => ({ ...task, text, proof_types: ['confirmation'] })));
+  await addPlayer(gameId, userId);
+  await startGame(gameId);
+  const other = await signedInClient(email);
+  const { data } = await adminClient().from('tasks').select('id').eq('game_id', gameId).order('row_index').order('column_index');
+  const taskIds = (data as { id: string }[]).map((row) => row.id);
+  await other.rpc('request_confirmation', { task: taskIds[8], witness: userId });
+  // Nach dem ersten Besuch ein Bingo der anderen Person.
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Bitte bestätigen' })).toBeVisible();
+  await expect
+    .poll(async () => (await adminClient().from('last_visits').select('user_id').eq('user_id', userId)).data?.length)
+    .toBe(1);
+  const now = new Date().toISOString();
+  await adminClient().from('board_cells').update({ checked_at: now, arrived_at: now }).eq('game_id', gameId).eq('user_id', creatorId).eq('row_index', 0);
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Neu seit deinem letzten Besuch' })).toBeVisible();
+  await check('Startseite mit Anfrage und neuem Bingo');
+  await page.getByRole('button', { name: 'Ablehnen' }).click();
+  await page.getByLabel('Grund (freiwillig)').fill('x'.repeat(121));
+  await page.getByRole('button', { name: 'Ablehnen' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await check('Ablehnen mit Meldung');
+  await page.getByRole('button', { name: /^Skiurlaub am Arlberg/ }).click();
+  await page.getByRole('button', { name: /^Feld 1:/ }).click();
+  await check('Karte zum Anfragen');
+  await page.getByRole('button', { name: 'Um Bestätigung bitten' }).click();
+  await expect(page.getByText('wartet', { exact: true })).toBeVisible();
+  await check('Brett mit wartendem Feld');
+  const { data: asked } = await adminClient().from('confirmation_requests').select('id').eq('game_id', gameId).eq('user_id', userId).single();
+  await other.rpc('answer_request', { request: (asked as { id: string }).id, confirm: false, rejection_reason: 'W'.repeat(120) });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText('wartet', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Feld 1:/ }).click();
+  await expect(page.getByText(/hat abgelehnt: W+/)).toBeVisible();
+  await check('Karte mit Ablehnung');
+}
+
+test.describe('Bestätigung (#8)', () => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(colorScheme === 'light' ? 'hell' : 'dunkel', () => {
+      test.use({ colorScheme });
+
+      test('V1 kein Text unter der Mindest-Lesbarkeit', async ({ page }) => {
+        const id = await signIn(page, 'Anna');
+        await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+        await visitConfirmations(page, id, async (where) => expect(await contrastProblems(page), where).toEqual([]));
+      });
+    });
+  }
+
+  for (const viewport of [{ width: 390, height: 844 }, devices['iPhone SE'].viewport]) {
+    test(`G2 große Schrift bricht nicht aus, ${viewport.width} Punkte breit`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const id = await signIn(page, 'Anna');
+      await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+      await visitConfirmations(page, id, (where) => expectNothingEscapes(page, where));
     });
   }
 });
