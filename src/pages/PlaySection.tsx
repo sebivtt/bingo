@@ -75,8 +75,8 @@ function cellLook(free: boolean, checked: boolean, bingo: boolean): string {
 }
 
 /**
- * Ein Feld nach dem Start; vorgelesen z. B. „Feld 7: Glühwein getrunken, erledigt“, in einer vollen Reihe mit „Bingo“. Das Freifeld ist immer erledigt und
- * lässt sich antippen, damit die Karte sagt, warum (G9).
+ * Ein Feld nach dem Start; vorgelesen z. B. „Feld 7: Glühwein getrunken, erledigt“, in einer vollen Reihe dazu
+ * „Bingo“. Das Freifeld ist immer erledigt und lässt sich antippen, damit die Karte sagt, warum (G9).
  */
 function PlayCell({ cell, size, task, free, checked, bingo, onTap }: CellProps) {
   const label = cellLabel(task, size, free);

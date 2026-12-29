@@ -12,6 +12,7 @@ import {
   isEndDateValid,
   type Game,
   type GameSettings,
+  type GameStatus,
 } from '../lib/gameRules';
 import { loadInviteCode } from '../lib/invites';
 import { loadPlayers, type ListedPlayer } from '../lib/players';
@@ -287,22 +288,26 @@ function GameScreen(props: CardProps) {
 }
 
 /**
- * Hat jemand das Spiel offen und kehrt in die App zurück, nachdem der Ersteller es gestartet oder beendet hat, lädt die
- * Seite neu, damit das eigene Brett (unabhängige Prüfung zu #6, B-4) bzw. das Ende (#7) erscheint. Sonst halten Brett und
- * Mitspielerliste ihren Stand selbst. Scheitert das Nachsehen ohne Netz, bleibt die Seite, wie sie ist; das nächste
- * Zurückkehren sieht wieder nach. Eine Meldung gäbe es hier nur für etwas, das man gar nicht angetippt hat.
+ * Hat jemand das Spiel offen und kehrt in die App zurück, nachdem es gestartet wurde oder zu Ende ist, lädt die Seite
+ * neu, damit das eigene Brett (unabhängige Prüfung zu #6, B-4) bzw. das Ende (#7) erscheint; auch wenn nur das Enddatum
+ * verstrichen ist (Prüfung zu #7, Befund 2). Sonst halten Brett, Rangliste und Mitspielerliste ihren Stand selbst.
+ * Scheitert das Nachsehen ohne Netz, bleibt die Seite, wie sie ist; das nächste Zurückkehren sieht wieder nach. Eine
+ * Meldung gäbe es hier nur für etwas, das man gar nicht angetippt hat.
  */
 function useStatusWhileAway(gameId: string, game: Game | null, onChanged: () => void) {
-  // Ist das Spiel von Hand beendet, ändert sich daran nichts mehr.
-  const waiting = game !== null && !game.endedAt;
-  const started = game !== null && game.startedAt !== null;
+  // Der Zustand, als die Seite dieses Spiel bekam; mit der Uhr allein ändert er sich hier nicht.
+  const shown = useRef<GameStatus | null>(null);
   useEffect(() => {
-    if (!waiting) return;
+    shown.current = game && gameStatus(game, new Date());
+  }, [game]);
+
+  useEffect(() => {
     let active = true;
     const check = () => {
-      if (document.visibilityState !== 'visible') return;
+      // Ein beendetes Spiel ändert seinen Zustand nicht mehr.
+      if (document.visibilityState !== 'visible' || !shown.current || shown.current === 'ended') return;
       void loadGame(gameId).then(({ game: stored }) => {
-        if (active && stored && (stored.endedAt || (stored.startedAt && !started))) onChanged();
+        if (active && stored && gameStatus(stored, new Date()) !== shown.current) onChanged();
       });
     };
     document.addEventListener('visibilitychange', check);
@@ -312,7 +317,7 @@ function useStatusWhileAway(gameId: string, game: Game | null, onChanged: () => 
     };
     // onChanged ändert sich bei jedem Zeichnen, tut aber immer dasselbe.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sonst meldete sich der Baustein bei jedem Zeichnen neu an
-  }, [gameId, waiting, started]);
+  }, [gameId]);
 }
 
 /** Lädt alles für die Spielseite; `reload` lädt neu, `onMissing` folgt, wenn man das Spiel nicht (mehr) sehen darf. */

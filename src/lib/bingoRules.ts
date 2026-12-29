@@ -3,7 +3,7 @@ import { berlinToday, dayAfter, gameStatus, type EndState, type Game } from './g
 import type { BoardCell } from './playRules';
 
 // Regeln zu Bingo, Rangliste und Spielende, die ohne Datenbank gelten (Issue #7). Wer gewonnen hat und wer auf welchem
-// Platz steht, rechnet die Datenbank aus (supabase/migrations/20261229120000_bingo.sql); hier stehen der Wortlaut, die
+// Platz steht, rechnet die Datenbank aus (supabase/migrations/20261229140000_bingo.sql); hier stehen der Wortlaut, die
 // Nachfrist und die vollen Reihen zum Hervorheben. Dass beide dieselben Reihen zählen, prüft tests/db/bingo.test.ts.
 
 /** Ein Mitspieler in der Rangliste. */

@@ -20,18 +20,30 @@ type GamesState =
   | { status: 'error'; message: string }
   | { status: 'loaded'; games: Game[]; winners: Map<string, GameWinner> };
 
-/** Lädt die Spiele, in denen man mitspielt, und die Gewinner der beendeten (#7); `retry` lädt nach einer Meldung neu. */
+/**
+ * Lädt die Spiele, in denen man mitspielt, und die Gewinner der beendeten (#7); `retry` lädt nach einer Meldung neu.
+ * Beim Zurückkehren in die App lädt es neu (Prüfung zu #7, Befund 4). Scheitert das, bleibt die Liste ohne Meldung
+ * stehen: Angetippt hat man nichts, und das nächste Zurückkehren versucht es wieder.
+ */
 function useMyGames(): { state: GamesState; retry: () => void } {
   const [state, setState] = useState<GamesState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    void Promise.all([listGames(), loadWinners()]).then(([{ games, error }, { winners, error: winnersError }]) => {
-      const message = error ?? winnersError;
-      if (active) setState(message ? { status: 'error', message } : { status: 'loaded', games, winners });
-    });
+    const load = (background: boolean) =>
+      void Promise.all([listGames(), loadWinners()]).then(([{ games, error }, { winners, error: winnersError }]) => {
+        const message = error ?? winnersError;
+        if (!active || (message && background)) return;
+        setState(message ? { status: 'error', message } : { status: 'loaded', games, winners });
+      });
+    const returned = () => {
+      if (document.visibilityState === 'visible') load(true);
+    };
+    load(false);
+    document.addEventListener('visibilitychange', returned);
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', returned);
     };
   }, [attempt]);
   return {
