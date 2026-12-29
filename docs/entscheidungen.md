@@ -281,6 +281,18 @@ Auftrag von Sebastian (22.12.2026, wörtlich aus dem Chat): „Im Anschluss wirs
 4. **Pull Requests übernimmt weiter nur Sebastian.** Das hat er nicht freigegeben, und es ist die letzte Stelle, an der ein Mensch prüft, bevor etwas online geht.
 5. **Eine Steuerungssession** klärt und startet die Umsetzungen. Das ersetzt aus 2026-12-03 „Vorklärung des Projekts“, Abschnitt „Arbeitsweise“, den Verzicht darauf.
 
+## 2026-12-29 Passwörter verwerfen (#56)
+
+**Von Sebastian entschieden:** „Soll die Datenbank Passwörter grundsätzlich verwerfen?“ – „Ja, verwerfen“ (29.12.2026, Chat der Umsetzung). Klärung und Szenarien im Issue #56, jeweils „gültige Fassung“.
+
+### Von der KI entschieden (technisch)
+
+1. **Trigger auf `auth.users`** (eine Regel, die die Datenbank beim Speichern selbst ausführt; Migration `20261229120000_never_store_passwords.sql`): Er leert das Passwortfeld, bevor gespeichert wird. Der Anmeldedienst nimmt eine Registrierung mit Passwort weiter an, aber jede Anmeldung damit scheitert, auch fürs eigene Konto. Das gilt lokal und online gleich und braucht keine Einstellung bei Supabase; einen Schalter nur für Passwörter gibt es in den lokalen Einstellungen nicht.
+2. **Risiko:** Die Tabelle gehört Supabase; ändert Supabase sie, könnte der Trigger das Anmelden stören. Deshalb ist er so klein wie möglich, und `docs/betrieb.md`, „Wenn etwas schiefgeht“, nennt den Befehl zum Abschalten.
+3. **„Confirm email“ bleibt trotzdem eingeschaltet, jetzt auch lokal:** Ohne den Schalter gäbe die Registrierung selbst schon eine Anmeldung, ganz ohne Passwortprüfung; das verhindert der Trigger nicht. Darauf stützt sich auch „jedes weitere Konto braucht eine eigene Mail-Adresse“ (2026-12-05, „Einladen und Beitreten (#36)“, Nr. 5). Beides zusammen verhindert, dass jemand über eine Registrierung mit Passwort in ein fremdes Konto kommt; über andere Wege sagt das nichts. Ein Test vergleicht Anleitung und lokale Einstellung; ob der Schalter online an ist, kann er nicht sehen.
+4. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger.
+5. **Befunde der unabhängigen Prüfung:** Befund 3 (mittel): Wer schon mit einem Passwort angemeldet war, blieb es auch nach dem Leeren. Eine zweite Migration (`20261229130000_end_password_sessions.sql`) beendet diese Anmeldungen; solche mit Code oder Link bleiben. Befund 2 (gering): Nr. 3 versprach zu viel und ist jetzt auf Passwörter beschränkt. Befund 1 betrifft diese Änderung nicht und hat ein eigenes Issue.
+
 ## 2026-12-29 Bingo, Gewinner, Rangliste und Spielende (#7)
 
 SPL-03 und SPL-05 bekommen in `docs/anforderungen.md` die Sätze aus dem Issue #7 (von Sebastian am 04.12.2026 freigegeben, Frage 7 im „Protokoll der Klärung (04.12.2026)“ in #7). Klärung und Szenarien im Issue. Glossar um „Gewinner“, „Beenden“ und „Nachfrist“ ergänzt.
