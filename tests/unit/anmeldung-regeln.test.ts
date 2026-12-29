@@ -50,6 +50,12 @@ describe('Anmelde-Mail (lokale Einstellungen wie im Betrieb)', () => {
     expect(config).toMatch(/"otp_expiry": 3600,/);
   });
 
+  // Nur im Abschnitt „email“ von „auth“; „sms“ hat einen gleichnamigen Schalter.
+  it('#56 eine Mail-Adresse muss bestätigt werden, bevor sie zur Anmeldung taugt', () => {
+    const emailSection = config.slice(config.indexOf('"email": {'), config.indexOf('"sms": {'));
+    expect(emailSection).toMatch(/^\s*"enable_confirmations": true,$/m);
+  });
+
   it('neue und bestehende Konten bekommen dieselbe Mail', () => {
     expect(config.match(/"subject": "Dein Pisten-Bingo-Code: \{\{ \.Token \}\}"/g)).toHaveLength(2);
     expect(config.match(/"content_path": "\.\/supabase\/templates\/anmelde-code\.html"/g)).toHaveLength(2);
@@ -66,6 +72,7 @@ describe('Anmelde-Mail (lokale Einstellungen wie im Betrieb)', () => {
     expect(operations).toContain('`Dein Pisten-Bingo-Code: {{ .Token }}`');
     expect(operations).toMatch(/Email OTP Expiration.*`3600`/);
     expect(operations).toMatch(/Email OTP Length.*`6`/);
+    expect(operations).toMatch(/„Confirm email“ \*\*eingeschaltet\*\*/);
   });
 
   it('die Mail enthält Code und Link in die App', () => {
