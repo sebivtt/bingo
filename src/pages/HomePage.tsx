@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { winnerSummary, type GameWinner } from '../lib/bingoRules';
 import { listGames } from '../lib/games';
 import { sortGames, summaryLine, type Game } from '../lib/gameRules';
+import { loadWinners } from '../lib/standings';
 import { Eyebrow, WorkScreen } from './Layout';
 
 type Props = {
@@ -13,16 +15,20 @@ type Props = {
   onSignOut: () => void;
 };
 
-type GamesState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'loaded'; games: Game[] };
+type GamesState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'loaded'; games: Game[]; winners: Map<string, GameWinner> };
 
-/** Lädt die Spiele, in denen man mitspielt; `retry` lädt nach einer Meldung neu. */
+/** Lädt die Spiele, in denen man mitspielt, und die Gewinner der beendeten (#7); `retry` lädt nach einer Meldung neu. */
 function useMyGames(): { state: GamesState; retry: () => void } {
   const [state, setState] = useState<GamesState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    void listGames().then(({ games, error }) => {
-      if (active) setState(error ? { status: 'error', message: error } : { status: 'loaded', games });
+    void Promise.all([listGames(), loadWinners()]).then(([{ games, error }, { winners, error: winnersError }]) => {
+      const message = error ?? winnersError;
+      if (active) setState(message ? { status: 'error', message } : { status: 'loaded', games, winners });
     });
     return () => {
       active = false;
@@ -37,8 +43,18 @@ function useMyGames(): { state: GamesState; retry: () => void } {
   };
 }
 
-/** Liste „Meine Spiele“ (Issue #32): Titel und eine Zeile mit Zustand, Größe und „Du leitest“, sortiert nach A8. */
-function GameList({ games, userId, onOpenGame }: { games: Game[]; userId: string; onOpenGame: (id: string) => void }) {
+type ListProps = {
+  games: Game[];
+  winners: Map<string, GameWinner>;
+  userId: string;
+  onOpenGame: (id: string) => void;
+};
+
+/**
+ * Liste „Meine Spiele“ (Issue #32): Titel und eine Zeile mit Zustand, bei beendeten dem Gewinner (#7), Größe und „Du
+ * leitest“, sortiert nach A8.
+ */
+function GameList({ games, winners, userId, onOpenGame }: ListProps) {
   const now = new Date();
   if (games.length === 0) {
     return (
@@ -53,7 +69,9 @@ function GameList({ games, userId, onOpenGame }: { games: Game[]; userId: string
         <li key={game.id}>
           <button type="button" className="game-entry" onClick={() => onOpenGame(game.id)}>
             <span className="game-title">{game.title}</span>
-            <span className="game-summary">{summaryLine(game, userId, now)}</span>
+            <span className="game-summary">
+              {summaryLine(game, userId, now, winnerSummary(game, winners.get(game.id), now))}
+            </span>
           </button>
         </li>
       ))}
@@ -90,7 +108,9 @@ export function HomePage({ name, userId, onNewGame, onJoinGame, onOpenGame, onCh
           </button>
         </section>
       )}
-      {state.status === 'loaded' && <GameList games={state.games} userId={userId} onOpenGame={onOpenGame} />}
+      {state.status === 'loaded' && (
+        <GameList games={state.games} winners={state.winners} userId={userId} onOpenGame={onOpenGame} />
+      )}
       <button type="button" className="secondary" onClick={onChangeName}>
         Name ändern
       </button>

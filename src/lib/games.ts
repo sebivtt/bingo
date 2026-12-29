@@ -16,11 +16,12 @@ type GameRow = {
   default_proof_types: ProofType[];
   ends_on: string | null;
   started_at: string | null;
+  ended_at: string | null;
   created_at: string;
 };
 
 const COLUMNS =
-  'id, creator_id, title, size, free_cell, shuffle_per_player, tasks_visible_before_start, default_proof_types, ends_on, started_at, created_at';
+  'id, creator_id, title, size, free_cell, shuffle_per_player, tasks_visible_before_start, default_proof_types, ends_on, started_at, ended_at, created_at';
 
 function fromRow(row: GameRow): Game {
   return {
@@ -34,6 +35,7 @@ function fromRow(row: GameRow): Game {
     defaultProofTypes: row.default_proof_types,
     endsOn: row.ends_on,
     startedAt: row.started_at,
+    endedAt: row.ended_at,
     createdAt: row.created_at,
   };
 }

@@ -53,9 +53,12 @@ export async function startGame(gameId: string): Promise<ActionResult> {
   return (await call('start_game', { game: gameId })).error;
 }
 
-/** „Erledigt“: hakt die Aufgabe auf dem eigenen Brett ab und liefert den gespeicherten Zeitpunkt. */
+/**
+ * „Erledigt“: hakt die Aufgabe auf dem eigenen Brett ab und liefert den gespeicherten Zeitpunkt. Für Bingo und Rangliste
+ * zählt der Zeitpunkt auf dem Handy (SPL-03); unplausible ersetzt die Datenbank durch die Ankunft (#7, V24).
+ */
 export async function checkCell(taskId: string): Promise<{ checkedAt: string | null; error: ActionResult }> {
-  const { data, error } = await call<string>('check_cell', { task: taskId });
+  const { data, error } = await call<string>('check_cell', { task: taskId, phone_time: new Date().toISOString() });
   if (error) return { checkedAt: null, error };
   return data ? { checkedAt: data, error: null } : { checkedAt: null, error: MESSAGES.failed };
 }

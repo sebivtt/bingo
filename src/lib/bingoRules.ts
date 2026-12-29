@@ -1,9 +1,10 @@
 import type { Cell } from './boardRules';
-import type { Game } from './gameRules';
+import { berlinToday, dayAfter, gameStatus, type EndState, type Game } from './gameRules';
 import type { BoardCell } from './playRules';
 
-// Regeln zu Bingo, Rangliste und Spielende, die ohne Datenbank gelten (Issue #7).
-// Gerüst: Die Tests stehen vor dem Code (CONTRIBUTING.md, Abschnitt 3).
+// Regeln zu Bingo, Rangliste und Spielende, die ohne Datenbank gelten (Issue #7). Wer gewonnen hat und wer auf welchem
+// Platz steht, rechnet die Datenbank aus (supabase/migrations/20261229120000_bingo.sql); hier stehen der Wortlaut, die
+// Nachfrist und die vollen Reihen zum Hervorheben. Dass beide dieselben Reihen zählen, prüft tests/db/bingo.test.ts.
 
 /** Ein Mitspieler in der Rangliste. */
 export type Standing = {
@@ -20,42 +21,82 @@ export type Standing = {
 /** Gewinner eines beendeten Spiels für „Meine Spiele“; mehrere nur bei Gleichstand nach Punkten. */
 export type GameWinner = { names: string[]; byPoints: boolean };
 
-/** Die vollen Reihen eines Bretts. */
-export function fullLines(_cells: BoardCell[], _size: number, _freeCell: boolean): Cell[][] {
-  return [];
+/** Die vollen Reihen eines Bretts: Zeilen, Spalten, Diagonalen; das Freifeld zählt mit (S14, S15). */
+export function fullLines(cells: BoardCell[], size: number, freeCell: boolean): Cell[][] {
+  const middle = Math.floor(size / 2);
+  const done = new Set(cells.filter((cell) => cell.checkedAt !== null).map((cell) => cell.row * size + cell.column));
+  if (freeCell) done.add(middle * size + middle);
+  const steps = Array.from({ length: size }, (_, index) => index);
+  const lines: Cell[][] = [
+    ...steps.map((row) => steps.map((column) => ({ row, column }))),
+    ...steps.map((column) => steps.map((row) => ({ row, column }))),
+    steps.map((step) => ({ row: step, column: step })),
+    steps.map((step) => ({ row: step, column: size - 1 - step })),
+  ];
+  return lines.filter((line) => line.every((cell) => done.has(cell.row * size + cell.column)));
 }
 
-/** Die Angaben hinter dem Namen in der Rangliste. */
-export function standingDetails(_standing: Standing): string {
-  return '';
+const count = (amount: number, one: string, many: string) => `${amount} ${amount === 1 ? one : many}`;
+
+/** Die Angaben hinter dem Namen in der Rangliste, z. B. „2 Bingos · 14 Felder“. */
+export function standingDetails({ bingos, done }: Standing): string {
+  return `${count(bingos, 'Bingo', 'Bingos')} · ${count(done, 'Feld', 'Felder')}`;
 }
 
-/** Zeile oben im Spiel, sobald es ein Bingo gibt. */
-export function winnerLine(_standings: Standing[]): string | null {
-  return null;
+/** „Anna hat gewonnen!“, sobald es ein Bingo gibt; vorher `null`. */
+export function winnerLine(standings: Standing[]): string | null {
+  const winner = standings.find((standing) => standing.won);
+  return winner ? `${winner.name} hat gewonnen!` : null;
 }
 
-/** Zeile im „Endstand“. */
-export function finalLine(_standings: Standing[]): string {
-  return '';
+/** „Anna, Ben und Tom“. */
+const listNames = (names: string[]) => new Intl.ListFormat('de').format(names);
+
+/** Zeile im „Endstand“; ohne Bingo der Sieger nach Punkten, bei völligem Gleichstand alle auf Platz 1 (S18). */
+export function finalLine(standings: Standing[]): string {
+  const first = standings.filter((standing) => standing.place === 1).map((standing) => standing.name);
+  return winnerLine(standings) ?? `Kein Bingo – Sieger nach Punkten: ${listNames(first)}`;
 }
 
-/** Ob ein beendetes Spiel noch in der Nachfrist ist. */
-export function isProvisional(_game: Pick<Game, 'startedAt' | 'endsOn' | 'endedAt'>, _now: Date): boolean {
-  return false;
+/** Der Tag nach dem Spielende; an ihm endet um 12:00 Uhr deutscher Zeit die Nachfrist (SPL-05). */
+function graceDay(game: EndState): string | null {
+  const lastDay = game.endedAt ? berlinToday(new Date(game.endedAt)) : game.endsOn;
+  return lastDay === null ? null : dayAfter(lastDay);
 }
 
-/** Hinweis während der Nachfrist. */
-export function graceNotice(_game: Pick<Game, 'startedAt' | 'endsOn' | 'endedAt'>, _now: Date): string {
-  return '';
+/** Ob ein beendetes Spiel noch in der Nachfrist ist, in der Haken vom Berg eintreffen können (S16, S17). */
+export function isProvisional(game: EndState, now: Date): boolean {
+  const lastDay = graceDay(game);
+  if (gameStatus(game, now) !== 'ended' || lastDay === null) return false;
+  const today = berlinToday(now);
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit' }).format(now));
+  return today < lastDay || (today === lastDay && hour < 12);
+}
+
+/**
+ * Hinweis während der Nachfrist. Endet das Spiel am Enddatum, beginnt sie erst um Mitternacht; dann heißt es „Bis
+ * heute“, weil „morgen“ einen Tag zu spät wäre.
+ */
+export function graceNotice(game: EndState, now: Date): string {
+  const day = graceDay(game) === berlinToday(now) ? 'heute' : 'morgen';
+  return `Spiel beendet. Bis ${day} 12:00 Uhr können noch Haken vom Berg eintreffen; die Rangliste ist so lange vorläufig.`;
+}
+
+/** „Spiel beenden“ gibt es nur für den Ersteller und nur, solange das Spiel läuft (V20); die Datenbank prüft es selbst. */
+export function canEnd(game: EndState & Pick<Game, 'creatorId'>, userId: string, now: Date): boolean {
+  return game.creatorId === userId && gameStatus(game, now) === 'running';
 }
 
 /** Rückfrage vor „Spiel beenden“. */
-export function endQuestion(_title: string): string {
-  return '';
+export function endQuestion(title: string): string {
+  return `‚${title}‘ jetzt beenden? Danach lässt sich nichts mehr abhaken.`;
 }
 
-/** Zusatz in „Meine Spiele“ bei einem beendeten Spiel. */
-export function winnerSummary(_game: Pick<Game, 'startedAt' | 'endsOn' | 'endedAt'>, _winner: GameWinner | undefined, _now: Date): string | null {
-  return null;
+/**
+ * Zusatz in „Meine Spiele“, z. B. „Gewonnen: Anna“ (S20). Den Sieger nach Punkten gibt es erst nach der Nachfrist: Bis
+ * dahin kann noch ein Bingo eintreffen, und auch die Spielseite nennt ihn erst im „Endstand“.
+ */
+export function winnerSummary(game: EndState, winner: GameWinner | undefined, now: Date): string | null {
+  if (!winner || (winner.byPoints && isProvisional(game, now))) return null;
+  return `${winner.byPoints ? 'Sieger nach Punkten' : 'Gewonnen'}: ${listNames(winner.names)}`;
 }

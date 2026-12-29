@@ -17,7 +17,7 @@ import { tasksNeeded, type Game } from '../lib/gameRules';
 import { loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
 import { CellDialog, type DialogMode } from './CellDialog';
 import { Eyebrow } from './Layout';
-import { OwnBoard, type PlayState } from './PlaySection';
+import { OwnBoard, type PlayState, type RankingSync } from './PlaySection';
 import { ProofIcons } from './ProofIcons';
 import { StartGame } from './StartGame';
 
@@ -31,6 +31,7 @@ type Props = {
   freeCell: boolean;
   /** Nach „Spiel starten“ lädt die Spielseite neu (#6). */
   onStarted: () => void;
+  ranking: RankingSync;
 };
 
 /**
@@ -120,7 +121,7 @@ function useSwap(gameId: string, onDone: (error: string | null) => void) {
  */
 export function BoardSection(props: Props) {
   if (props.game.startedAt !== null)
-    return <OwnBoard game={props.game} userId={props.userId} initial={props.initial} />;
+    return <OwnBoard game={props.game} userId={props.userId} initial={props.initial} ranking={props.ranking} />;
   return <PreparationBoard {...props} />;
 }
 
