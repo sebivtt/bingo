@@ -362,3 +362,12 @@ Klärung im Issue #62.
 1. **Lässt sich der neueste Stand von `main` nicht feststellen, endet „Veröffentlichen“ rot.** Übersprungen wird nur, wenn `main` nachweislich weiter ist. Ein grüner Lauf ohne Veröffentlichung sähe aus wie eine gelungene.
 2. **Kein automatischer zweiter Versuch:** Der Fall ist selten; ein Neustart von Hand genügt (`docs/betrieb.md`, „Wenn etwas schiefgeht“).
 3. **Der Test führt den Schritt aus,** mit nachgestelltem `git` und derselben Shell-Einstellung wie auf GitHub. Eine Suche nach Text in der Datei hätte den Fehler nicht gefunden.
+
+## 2026-12-29 Kernabläufe auch mit Chromium prüfen (#90)
+
+Klärung und Szenarien im Issue #90. Ergänzt 2026-12-03 „Vorklärung des Projekts“, „Technik“, Nr. 5.
+
+### Von der KI entschieden (technisch)
+
+1. **Wenige Rauchtests laufen zusätzlich mit Chromium** (der Browser-Technik von Chrome) in Android-Größe: anmelden, Spiel öffnen, abhaken und „Zurück“ vom Brett eines anderen. Ein Absturz, der nur in Chrome auftrat, war den Prüfungen entgangen. Alle anderen bleiben bei WebKit, weil Safari der Maßstab ist (NFA-01) und doppelte Läufe jede Prüfung deutlich verlängern würden.
+2. **Welche das sind, steht am Test selbst,** mit der Markierung `@chromium`.
