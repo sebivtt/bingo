@@ -159,10 +159,16 @@ function GameSections({
 }: SectionsProps) {
   const { standings, error, refresh } = useStandings(game.id, loaded.standings);
   const open = useOpenRequests(game.id, loaded.requests);
+  // Für „Wer war dabei?“; die Mitspielerliste unten hält ihren Stand selbst.
+  const [players, setPlayers] = useState(loaded.players);
   const started = game.startedAt !== null;
   const refreshAll = () => {
     void refresh();
     void open.refresh();
+    // Scheitert das, bleibt der letzte Stand; wer nicht mehr dabei ist, den lehnt die Datenbank ab (V31).
+    void loadPlayers(game.id).then((result) => {
+      if (!result.error) setPlayers(result.players);
+    });
   };
   return (
     <>
@@ -170,10 +176,7 @@ function GameSections({
       <ConfirmationRequests
         requests={open.requests}
         showGame={false}
-        onDone={(id) => {
-          open.remove(id);
-          void refresh();
-        }}
+        onDone={() => void refresh()}
       />
       {/* Einladen nur der Ersteller und nur, solange man noch beitreten kann (Issue #36). */}
       {loaded.inviteCode && !ended && (
@@ -187,7 +190,7 @@ function GameSections({
         freeCell={draft.freeCell}
         onStarted={onStatusChanged}
         ranking={{ refresh: refreshAll, error: error ?? open.error }}
-        witnesses={loaded.players.filter((player) => !player.removed && player.userId !== userId)}
+        witnesses={players.filter((player) => !player.removed && player.userId !== userId)}
       />
       {started && <RankingSection standings={standings} userId={userId} onShowBoard={onShowBoard} />}
       <PlayersSection

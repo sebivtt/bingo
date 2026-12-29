@@ -12,7 +12,7 @@ export type CellConfirmation = {
   requestId: string;
   status: ConfirmationStatus;
   witness: string | null;
-  /** Wer bestätigt oder abgelehnt hat; fehlt, wenn es das Konto nicht mehr gibt. */
+  /** Wer bestätigt oder abgelehnt hat; fehlt, wenn die Person nicht mehr mitspielt oder ihr Konto gelöscht ist. */
   answeredBy: string | null;
   reason: string | null;
 };
@@ -55,7 +55,7 @@ export function waitingLabel(witness: string | null): string {
   return witness ? `Wartet auf Bestätigung · ${witness} war dabei` : 'Wartet auf Bestätigung';
 }
 
-/** „Bestätigt von Carla“ (S22); ohne Namen, wenn es ihr Konto nicht mehr gibt. */
+/** „Bestätigt von Carla“ (S22); ohne Namen, wenn sie nicht mehr mitspielt. */
 export function confirmedLabel(name: string | null): string {
   return name ? `Bestätigt von ${name}` : 'Bestätigt';
 }

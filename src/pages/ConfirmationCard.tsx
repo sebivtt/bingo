@@ -77,7 +77,9 @@ type AskProps = { again: boolean; witnesses: Witness[]; busy: boolean; onAsk: (w
 
 /** „Wer war dabei?“ und „Um Bestätigung bitten“ (S21); wer allein im Spiel ist, hat niemanden zur Auswahl. */
 function AskForm({ again, witnesses, busy, onAsk }: AskProps) {
-  const [witnessId, setWitnessId] = useState('');
+  const [chosen, setChosen] = useState('');
+  // Ist die gewählte Person inzwischen nicht mehr dabei, gilt wieder „Keine Angabe“.
+  const witnessId = witnesses.some((witness) => witness.userId === chosen) ? chosen : '';
   const fieldId = useId();
   return (
     <form
@@ -89,7 +91,7 @@ function AskForm({ again, witnesses, busy, onAsk }: AskProps) {
       {witnesses.length > 0 && (
         <>
           <label htmlFor={fieldId}>Wer war dabei? (freiwillig)</label>
-          <select id={fieldId} value={witnessId} onChange={(event) => setWitnessId(event.target.value)}>
+          <select id={fieldId} value={witnessId} onChange={(event) => setChosen(event.target.value)}>
             <option value="">Keine Angabe</option>
             {witnesses.map((witness) => (
               <option key={witness.userId} value={witness.userId}>

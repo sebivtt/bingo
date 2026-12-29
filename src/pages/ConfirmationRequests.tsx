@@ -23,26 +23,29 @@ export function useOpenRequests(gameId: string, initial: OpenRequest[]) {
     if (!result.error) setRequests(result.requests);
   }
 
-  const remove = (id: string) => setRequests((current) => current.filter((request) => request.id !== id));
-  return { requests, error, refresh, remove };
+  return { requests, error, refresh };
 }
 
 type Props = {
   requests: OpenRequest[];
   /** Auf der Startseite steht der Titel des Spiels dabei, im Spiel selbst nicht. */
   showGame: boolean;
-  /** Die Anfrage ist erledigt: beantwortet, oder jemand anderes war schneller. */
-  onDone: (id: string) => void;
+  /** Eine Anfrage ist erledigt: beantwortet, oder jemand anderes war schneller. */
+  onDone?: () => void;
 };
 
 /**
  * Abschnitt „Bitte bestätigen“ (Issue #8, OFF-02) auf der Startseite und im Spiel. War jemand schneller oder ist die
- * Anfrage zurückgezogen, verschwindet sie, und die Meldung bleibt bis zur nächsten Antwort (G15, G16).
+ * Anfrage zurückgezogen, verschwindet sie, und die Meldung bleibt bis zur nächsten Antwort (G15, G16). Eine erledigte
+ * kommt nie wieder; deshalb merkt sich der Baustein sie, falls eine ältere Liste erst danach eintrifft (Prüfung zu #8,
+ * Befund 3).
  */
 export function ConfirmationRequests({ requests, showGame, onDone }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
+  const [done, setDone] = useState<string[]>([]);
   const titleId = useId();
-  if (requests.length === 0 && !notice) return null;
+  const open = requests.filter((request) => !done.includes(request.id));
+  if (open.length === 0 && !notice) return null;
   return (
     <section aria-labelledby={titleId}>
       <Eyebrow>
@@ -50,14 +53,15 @@ export function ConfirmationRequests({ requests, showGame, onDone }: Props) {
       </Eyebrow>
       <ActionMessage message={notice} />
       <ul className="request-list">
-        {requests.map((request) => (
+        {open.map((request) => (
           <RequestEntry
             key={request.id}
             request={request}
             showGame={showGame}
             onDone={(message) => {
               setNotice(message);
-              onDone(request.id);
+              setDone((current) => [...current, request.id]);
+              onDone?.();
             }}
           />
         ))}

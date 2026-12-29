@@ -43,16 +43,23 @@ function useMyGames(visit: VisitMemory) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    const load = (background: boolean) =>
+    // Überholen sich zwei Ladevorgänge, zählt der zuletzt begonnene (Prüfung zu #8, Befund 3).
+    let begun = 0;
+    let shown = 0;
+    const load = (background: boolean) => {
+      begun += 1;
+      const current = begun;
       void Promise.all([listGames(), loadWinners(), loadOpenRequests(), loadNewBingos(visit.since())]).then((parts) => {
         const message = parts.find((part) => part.error)?.error;
-        if (!active || (message && background)) return;
+        if (!active || current < shown || (message && background)) return;
+        shown = current;
         if (message) return setState({ status: 'error', message });
         const [{ games }, { winners }, { requests }, { visit: found }] = parts;
         setState({ status: 'loaded', games, winners, requests, bingos: found.bingos });
         visit.setSince(found.since);
         if (found.until) void markVisit(found.until);
       });
+    };
     const returned = () => {
       if (document.visibilityState !== 'visible') return;
       // Zurückkehren ist ein neuer Besuch.
@@ -70,13 +77,6 @@ function useMyGames(visit: VisitMemory) {
   }, [attempt]);
   return {
     state,
-    /** Nimmt eine erledigte Anfrage aus der Liste, ohne alles neu zu laden. */
-    removeRequest: (id: string) =>
-      setState((current) =>
-        current.status === 'loaded'
-          ? { ...current, requests: current.requests.filter((request) => request.id !== id) }
-          : current,
-      ),
     retry: () => {
       setState({ status: 'loading' });
       setAttempt((count) => count + 1);
@@ -144,13 +144,13 @@ function NewBingos({ bingos }: { bingos: NewBingo[] }) {
  */
 export function HomePage(props: Props) {
   const { name, userId, visit, onNewGame, onJoinGame, onOpenGame, onChangeName, onSignOut } = props;
-  const { state, removeRequest, retry } = useMyGames(visit);
+  const { state, retry } = useMyGames(visit);
   return (
     <WorkScreen>
       <h1>Hallo {name}</h1>
       {state.status === 'loaded' && (
         <>
-          <ConfirmationRequests requests={state.requests} showGame onDone={removeRequest} />
+          <ConfirmationRequests requests={state.requests} showGame />
           <NewBingos bingos={state.bingos} />
         </>
       )}

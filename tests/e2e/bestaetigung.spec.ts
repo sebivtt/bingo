@@ -238,6 +238,21 @@ test.describe('Anna fragt', () => {
     await askButton(page).click();
     await expect(card(page).getByRole('alert')).toHaveText('Diese Person spielt nicht mehr mit.');
     expect(await requestOf(gameId, people.Anna)).toBeNull();
+    // Danach steht Ben nicht mehr zur Auswahl, und fragen geht.
+    await expect(card(page).getByRole('option')).toHaveText(['Keine Angabe', 'Tom', 'Carla']);
+    await askButton(page).click();
+    await expect(card(page)).toHaveCount(0);
+    expect(await requestOf(gameId, people.Anna)).toMatchObject({ status: 'open', witness_id: null });
+  });
+
+  test('Tom entfernt Ben und öffnet dann ein Feld: Ben steht nicht mehr zur Auswahl', async ({ page }) => {
+    await runningGame(page, 'Tom');
+    await openGame(page);
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.getByRole('button', { name: 'Ben entfernen' }).click();
+    await expect(page.getByRole('button', { name: 'Ben wieder zulassen' })).toBeVisible();
+    await lift(page).click();
+    await expect(card(page).getByRole('option')).toHaveText(['Keine Angabe', 'Anna', 'Carla']);
   });
 
   test('V32 ein Feld mit „Foto oder Bestätigung“ lässt sich hier noch nicht anfragen (#50)', async ({ page }) => {
@@ -379,6 +394,47 @@ test.describe('Bitte bestätigen', () => {
     await expect(page.getByRole('list', { name: 'Rangliste' }).getByRole('listitem').first()).toHaveText('1. Anna · 0 Bingos · 1 Feld');
     await expect(toConfirm(page).getByRole('listitem')).toHaveCount(1);
   });
+});
+
+test.describe('Bitte bestätigen bei langsamem Netz', () => {
+  // Am Service Worker vorbei; sonst sieht `page.route` die Anfragen nach dem Neuladen nicht.
+  test.use({ serviceWorkers: 'block' });
+
+  for (const place of ['auf der Startseite', 'im Spiel']) {
+    test(`${place} taucht eine beantwortete Anfrage nicht wieder auf, wenn eine ältere Antwort erst danach eintrifft`, async ({ page }) => {
+      const { gameId, people } = await runningGame(page, 'Ben');
+      await askAs(people.Anna, gameId);
+      if (place === 'im Spiel') await openGame(page);
+      else await page.reload();
+      await expect(toConfirm(page).getByRole('listitem')).toHaveCount(1);
+      // Langsames Netz: Das Neuladen beim Zurückkehren hat die Anfrage noch dabei und kommt erst nach dem Bestätigen an.
+      let release = () => {};
+      const answered = new Promise<void>((resolve) => (release = resolve));
+      let fetched = () => {};
+      const loaded = new Promise<void>((resolve) => (fetched = resolve));
+      let delivered = () => {};
+      const arrived = new Promise<void>((resolve) => (delivered = resolve));
+      let held = false;
+      await page.route(/\/rpc\/open_requests/, async (route) => {
+        if (held) return route.continue();
+        held = true;
+        const response = await route.fetch();
+        fetched();
+        await answered;
+        await route.fulfill({ response });
+        delivered();
+      });
+      await returnToApp(page);
+      await loaded;
+      await toConfirm(page).getByRole('button', { name: 'Bestätigen' }).click();
+      await expect(toConfirm(page)).toHaveCount(0);
+      release();
+      await arrived;
+      // Kurz warten, damit die späte Antwort gezeichnet wäre; auf etwas, das nicht erscheint, lässt sich nicht warten.
+      await page.waitForTimeout(500);
+      await expect(toConfirm(page)).toHaveCount(0);
+    });
+  }
 });
 
 test.describe('Neu seit deinem letzten Besuch', () => {

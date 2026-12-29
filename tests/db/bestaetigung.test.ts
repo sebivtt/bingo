@@ -255,12 +255,32 @@ describe('anfragen und antworten', () => {
     expect(await winner(gameId)).toBe('Anna');
   });
 
-  it('S29 Ben hat bestätigt und wird entfernt: Annas Feld bleibt erledigt, mit seinem Namen', async () => {
-    const gameId = await runningGame();
-    await confirm(people.Ben, await ask(people.Anna, gameId));
-    expect((await people.Tom.client.rpc('remove_player', { game: gameId, player: people.Ben.id })).error).toBeNull();
-    expect(await isDone(gameId, people.Anna)).toBe(true);
-    expect(await onBoard(people.Anna, gameId)).toMatchObject([{ status: 'confirmed', answered_by_name: 'Ben' }]);
+  it('S29 Ben hat bestätigt und wird entfernt oder tritt aus: Annas Feld bleibt erledigt, aber ohne seinen Namen', async () => {
+    const ways = [
+      (gameId: string) => people.Tom.client.rpc('remove_player', { game: gameId, player: people.Ben.id }),
+      (gameId: string) => people.Ben.client.rpc('leave_game', { game: gameId }),
+    ];
+    for (const goes of ways) {
+      const gameId = await runningGame();
+      const own = await ask(people.Anna, gameId, 1);
+      await confirm(people.Ben, own);
+      await confirm(people.Carla, await ask(people.Anna, gameId, 2));
+      const names = async () =>
+        Object.fromEntries((await onBoard(people.Anna, gameId)).map((row) => [row.request_id === own ? 'von Ben' : 'von Carla', row.answered_by_name]));
+      // Gegenprobe: Solange Ben mitspielt, steht sein Name da.
+      expect(await names()).toEqual({ 'von Ben': 'Ben', 'von Carla': 'Carla' });
+      expect((await goes(gameId)).error).toBeNull();
+      expect(await isDone(gameId, people.Anna)).toBe(true);
+      expect(await names()).toEqual({ 'von Ben': null, 'von Carla': 'Carla' });
+      // Auch die Meldung bei einer erneuten Anfrage nennt ihn nicht, und gespeichert ist er dort nicht mehr.
+      expect((await tryAsk(people.Anna, gameId)).error).toMatchObject({ message: 'already_confirmed', details: '' });
+      const { data } = await adminClient().from('confirmation_requests').select('answered_by').eq('id', own).single();
+      expect(data).toEqual({ answered_by: null });
+      // Spielt er wieder mit, kommt der Name nicht zurück.
+      await db.query('delete from public.removed_players where game_id = $1', [gameId]);
+      await addPlayer(gameId, people.Ben.id);
+      expect((await names())['von Ben']).toBeNull();
+    }
   });
 
   it('S29 löscht jemand sein Konto, bleibt das von ihm bestätigte Feld erledigt, ohne Namen', async () => {
@@ -598,6 +618,37 @@ describe('Neu seit deinem letzten Besuch', () => {
     const request = await ask(own.Anna, gameId, 1, { phoneTime: ago(480) });
     await mark(own.Ben, (await visit(own.Ben)).until);
     await confirm(own.Carla, request);
+    expect(lines(await visit(own.Ben))).toEqual(['Anna · Skiurlaub 2027']);
+  });
+
+  it('ein Haken, der auf eine Sperre wartet, während Ben die Startseite öffnet, fehlt ihm danach nicht', async () => {
+    const own = await newPeople();
+    const gameId = await runningGame(own);
+    await checked(gameId, own.Anna, [7, 8], 60);
+    await mark(own.Ben, (await visit(own.Ben)).until);
+    const task = await taskId(gameId, 9);
+    const holding = new pg.Client({ connectionString: localSupabase().DB_URL });
+    await holding.connect();
+    try {
+      await holding.query('begin');
+      await holding.query('select 1 from public.games where id = $1 for update', [gameId]);
+      const checking = Promise.resolve(own.Anna.client.rpc('check_cell', { task }).then((result) => result));
+      await expect
+        .poll(async () => {
+          const { rows } = await db.query(
+            "select 1 from pg_stat_activity where wait_event_type = 'Lock' and query ilike '%check_cell%'",
+          );
+          return rows.length;
+        })
+        .toBeGreaterThan(0);
+      const during = await visit(own.Ben);
+      expect(during.bingos).toEqual([]);
+      await mark(own.Ben, during.until);
+      await holding.query('commit');
+      expect((await checking).error).toBeNull();
+    } finally {
+      await holding.end();
+    }
     expect(lines(await visit(own.Ben))).toEqual(['Anna · Skiurlaub 2027']);
   });
 
