@@ -371,3 +371,18 @@ Klärung und Szenarien im Issue #90. Ergänzt 2026-12-03 „Vorklärung des Proj
 
 1. **Wenige Rauchtests laufen zusätzlich mit Chromium** (der Browser-Technik von Chrome) in Android-Größe: anmelden, Spiel öffnen, abhaken und „Zurück“ vom Brett eines anderen. Ein Absturz, der nur in Chrome auftrat, war den Prüfungen entgangen. Alle anderen bleiben bei WebKit, weil Safari der Maßstab ist (NFA-01) und doppelte Läufe jede Prüfung deutlich verlängern würden.
 2. **Welche das sind, steht am Test selbst,** mit der Markierung `@chromium`.
+
+## 2026-12-29 Anleitung für den Urlaub (#69)
+
+Klärung im Issue #69, das #71 (Datenvolumen) und die Prüfliste aus #68 aufgenommen hat. Umgesetzt in `docs/betrieb.md`.
+
+**Von Sebastian entschieden** (29.12.2026, Protokoll in #69): „Bezahlte Stufe fest“. Die Stufe „Pro“ von Supabase ist damit für etwa zwei Monate fest eingeplant, zusammen rund 50 $, ohne Umbau an der App. Das ersetzt für diesen Urlaub „nur im Urlaubsmonat bei Bedarf“ aus 2026-12-03 „Vorklärung des Projekts“, Nr. 5. NFA-02 bleibt im Wortlaut unverändert. Zwei Monate werden es, weil Fotos und Videos erst 30 Tage nach Spielende gelöscht werden (dort Nr. 16). Termine und Handgriffe: `docs/betrieb.md`, „Bezahlte Stufe im Urlaubsmonat“.
+
+### Von der KI entschieden
+
+1. **Meldung zu einem fremden Paket:** Blockiert `npm audit` eine Fehlerbehebung, darf sie das betroffene Paket im selben Pull Request anheben oder auf eine behobene Fassung festlegen, mit Hinweis in der Beschreibung. Das ist eine Ausnahme von „ein Issue, ein Pull Request“. Die Prüfung selbst bleibt so streng wie bisher.
+2. **Gibt es noch keine behobene Fassung,** legt die KI Sebastian den Einzelfall vor: Betrifft die Lücke die ausgelieferte App oder nur ein Werkzeug, und welche Möglichkeiten gibt es? Nur er entscheidet, in seinen Worten im Pull Request.
+3. **Die Ausgabengrenze („Spend Cap“) bleibt eingeschaltet,** damit Datenvolumen und Speicher nichts über den festen Preis hinaus kosten. Dafür sperrt Supabase die App, wenn die Grenzen von „Pro“ dauerhaft überschritten sind; nach der Schätzung wird davon nur ein Bruchteil gebraucht.
+4. **Zurücknehmen über „Revert“ auf GitHub** statt über Cloudflare: Es geht vom iPhone aus und läuft durch dieselben Prüfungen. Bei Cloudflare stehen auch die Vorschauen in der Liste der Fassungen; wer dort die falsche wählt, verbindet die echte App mit der Testdatenbank. Hat der Pull Request die Datenbank geändert, geht „Revert“ nicht, weil dann die schon eingespielte Migration fehlt.
+5. **Bewusst nicht gebaut** (aus #71): kleine Vorschaubilder für Fotos im Verlauf und das Merken geladener Fotos auf dem Handy. Das Ansehen kostet deshalb auch mobiles Datenvolumen der Mitspieler, grob 0,4 MB je Foto.
+6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Dienst, Ort und Frist bleiben gleich.

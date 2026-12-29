@@ -13,7 +13,7 @@ Vorklärung abgeschlossen (03.12.2026). Technisches Grundgerüst steht (#1): lee
 - `docs/anforderungen.md`: was die App können muss
 - `docs/entscheidungen.md`: was warum entschieden ist
 - `docs/gestaltung.md`: Farben, Schriften, Formen, Lesbarkeit
-- `docs/betrieb.md`: wo die App läuft, Schlüssel, Einrichten, Mailversand, Wecken, bezahlte Stufe
+- `docs/betrieb.md`: Notfall im Urlaub, wo die App läuft, Schlüssel, Einrichten, Mailversand, Wecken, bezahlte Stufe, Generalprobe
 - `CLAUDE.md` und `CONTRIBUTING.md`: Arbeitsregeln
 - `.claude/skills/`: Handgriffe für Claude Code (`grill-me`, `issue-anlegen`, `vorschau`)
 
