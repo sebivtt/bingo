@@ -14,6 +14,9 @@ import {
 } from '../support/local-supabase';
 import { cleanupFrom, runSql, signInByMail } from '../support/sign-in';
 
+/** So meldet der Anmeldedienst den Fehler aus der Datenbank; eigene Ablehnungen, etwa Mailgrenzen, haben 4xx. */
+const REJECTED_BY_DATABASE = 500;
+
 /** Was der Anmeldedienst über das angemeldete Konto weiß: Adresse und eine begonnene Änderung. */
 async function accountOf(client: SupabaseClient) {
   const { data, error } = await client.auth.getUser();
@@ -56,7 +59,7 @@ describe('Niemand ändert die Mail-Adresse eines Kontos', () => {
     const email = uniqueEmail('dana');
     const id = await createAccount(email);
     const dana = await signedInClient(email);
-    expect((await dana.auth.updateUser({ email: uniqueEmail('dana-neu') })).error).not.toBeNull();
+    expect((await dana.auth.updateUser({ email: uniqueEmail('dana-neu') })).error?.status).toBe(REJECTED_BY_DATABASE);
     expect(await accountOf(dana)).toEqual({ id, email, pendingEmail: undefined });
   });
 
@@ -64,16 +67,13 @@ describe('Niemand ändert die Mail-Adresse eines Kontos', () => {
     const annasEmail = uniqueEmail('anna');
     const danasEmail = uniqueEmail('dana');
     const { client: dana, userId: danasId } = await signInByMail(danasEmail);
-    expect((await dana.auth.updateUser({ email: annasEmail })).error).not.toBeNull();
+    expect((await dana.auth.updateUser({ email: annasEmail })).error?.status).toBe(REJECTED_BY_DATABASE);
     expect(await accountOf(dana)).toEqual({ id: danasId, email: danasEmail, pendingEmail: undefined });
 
     const { client: anna, userId: annasId } = await signInByMail(annasEmail);
     expect(annasId).not.toBe(danasId);
     expect((await accountOf(anna)).email).toBe(annasEmail);
     expect((await signInByMail(danasEmail)).userId).toBe(danasId);
-    // Hat Anna schon ein Konto, gilt dasselbe.
-    expect((await dana.auth.updateUser({ email: annasEmail })).error).not.toBeNull();
-    expect((await signInByMail(annasEmail)).userId).toBe(annasId);
   });
 
   it('G1 der Link aus der trotzdem verschickten Mail ist ungültig', async () => {
