@@ -328,7 +328,7 @@ SPL-03 und SPL-05 bekommen in `docs/anforderungen.md` die Sätze aus dem Issue #
 
 NAW-04 und SPL-05 bekommen in `docs/anforderungen.md` die Sätze aus dem Issue #8 (von Sebastian am 04.12.2026 freigegeben, Frage 8 im „Protokoll der Klärung (04.12.2026)“ in #8). Klärung und Szenarien im Issue. Glossar um „Anfrage“, „Zeuge“, „Ablehnen“, „Zurückziehen“ und „Letzter Besuch“ ergänzt.
 
-**Von Sebastian entschieden** (29.12.2026, Protokoll in #8): Den Zeitpunkt des letzten Besuchs sieht kein Mitspieler, und er wird mit dem Konto gelöscht. Den Ablehnungsgrund sieht nur, wer gefragt hat.
+**Von Sebastian entschieden** (29.12.2026, Protokoll in #8): Den Zeitpunkt des letzten Besuchs sieht kein Mitspieler, und er wird mit dem Konto gelöscht. Den Ablehnungsgrund sieht nur, wer gefragt hat. Wird jemand entfernt oder tritt er aus, verschwindet sein Name: Von ihm bestätigte Felder bleiben erledigt („Feld bleibt, Name weg“, Frage 4 im Protokoll von `sebivtt/scpp-homepage#106`), bei von ihm abgelehnten bleibt der Grund, bis neu gefragt wird, und Anfragen, in denen er als Zeuge genannt ist, laufen weiter (Protokoll in #8, „Ergänzung 2“).
 
 ### Von der KI entschieden
 
@@ -336,8 +336,9 @@ NAW-04 und SPL-05 bekommen in `docs/anforderungen.md` die Sätze aus dem Issue #
 2. **Kein direkter Zugriff auf die Tabelle, nur Funktionen:** Zugriffsregeln gelten je Zeile und könnten den Grund nicht einzeln verbergen. Auf fremden Brettern sieht man nur, dass ein Feld wartet, nicht Zeuge, Namen oder eine Ablehnung.
 3. **Bestätigt heißt abgehakt:** Beim Bestätigen bekommt das Feld Zeitpunkt und Ankunft der Anfrage. Rangliste und Gewinner rechnen dadurch unverändert weiter.
 4. **Zweimal dasselbe ist kein Fehler:** Eine zweite Anfrage (Doppeltipp, zwei Geräte) behält den ersten Zeitpunkt, nur der Zeuge ist der zuletzt gewählte. Dieselbe Antwort derselben Person noch einmal ändert nichts.
-5. **„Feld bleibt, Name weg“** (von Sebastian am 29.12.2026 entschieden, Frage 4 im Protokoll von `sebivtt/scpp-homepage#106`): Wird Ben entfernt oder tritt er aus, bleiben von ihm bestätigte Felder erledigt, dort steht aber nur noch „Bestätigt“. Der Name wird gelöscht und kommt auch nach einem Wiederbeitritt nicht zurück.
+5. **Namen werden gelöscht, nicht nur verborgen,** wenn jemand entfernt wird oder austritt; sie kommen auch nach einem Wiederbeitritt nicht zurück.
 6. **„Letzter Besuch“ ist das letzte Mal, dass die Startseite zu sehen war.** Öffnen und Zurückkehren in die App zählen als neuer Besuch; nach einem Blick ins Spiel stehen die Bingos noch da. Vermerkt wird er erst, wenn die Seite geladen ist, damit im Funkloch kein Bingo verloren geht. Beim allerersten Besuch steht nichts da. Mehrere neue Bingos einer Person in einem Spiel sind eine Zeile. Neu ist ein Bingo, wenn es seitdem entstanden ist, auch wenn es rückwirkend zählt (S26).
 7. **Anfrage zurückziehen geht auch in der Nachfrist,** solange niemand geantwortet hat; „Doch nicht erledigt“ dagegen nur, solange das Spiel läuft (SPL-02).
 8. **Zusätzlicher Wortlaut:** „Wer war dabei? (freiwillig)“ mit „Keine Angabe“, „Diese Person spielt nicht mehr mit.“ (der gewählte Zeuge ist inzwischen weg) und „Abbrechen“ beim Ablehnen.
 9. **Datenschutzerklärung der Vereinsseite betroffen:** neu ist der Zeitpunkt des letzten Besuchs; `sebivtt/scpp-homepage#106` zieht das nach und prüft auch Anfragen und Gründe.
+10. **Befunde der unabhängigen Prüfung:** Befund 1 (mittel): Der Name blieb nach dem Austritt stehen, siehe oben. Befund 2 (gering): Wartete ein Haken auf eine Sperre, konnte sein Bingo bei „Neu seit deinem letzten Besuch“ fehlen; seine Ankunft zählt jetzt ab dem Ende des Wartens. Befund 3 (gering): Eine beantwortete Anfrage konnte bei langsamem Netz wieder auftauchen. Befund 4 (gering): Entfernte standen noch bei „Wer war dabei?“ zur Auswahl.

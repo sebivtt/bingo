@@ -1,4 +1,4 @@
-// Bestätigung durch einen Mitspieler über die Datenbank-Schnittstelle (Issue #8, Szenarien S21–S31, V26–V34, G15–G19).
+// Bestätigung durch einen Mitspieler über die Datenbank-Schnittstelle (Issue #8, Szenarien S21–S34, V26–V35, G15–G20).
 // Läuft gegen die lokale Supabase (`npm run db:start`); Tom (Ersteller), Anna, Ben, Carla, Dana (nicht im Spiel) und
 // alle Adressen sind erfunden. 3×3 ohne eigene Anordnung: „Aufgabe 1“ bis „Aufgabe 3“ sind die erste Zeile.
 // „Aufgabe 1“ bis „Aufgabe 3“ verlangen eine Bestätigung, 4 ein Foto, 5 ein Video, 6 Foto oder Bestätigung, der Rest nichts.
@@ -255,7 +255,7 @@ describe('anfragen und antworten', () => {
     expect(await winner(gameId)).toBe('Anna');
   });
 
-  it('S29 Ben hat bestätigt und wird entfernt oder tritt aus: Annas Feld bleibt erledigt, aber ohne seinen Namen', async () => {
+  it('S29, S32, G20 Ben hat bestätigt und wird entfernt oder tritt aus: Annas Feld bleibt erledigt, aber ohne seinen Namen', async () => {
     const ways = [
       (gameId: string) => people.Tom.client.rpc('remove_player', { game: gameId, player: people.Ben.id }),
       (gameId: string) => people.Ben.client.rpc('leave_game', { game: gameId }),
@@ -280,6 +280,39 @@ describe('anfragen und antworten', () => {
       await db.query('delete from public.removed_players where game_id = $1', [gameId]);
       await addPlayer(gameId, people.Ben.id);
       expect((await names())['von Ben']).toBeNull();
+    }
+  });
+
+  it('S33, S34, G20, V35 Ben hat abgelehnt oder ist Zeuge und geht: sein Name ist weg, der Grund bleibt für Anna, die Anfrage läuft weiter', async () => {
+    const ways = [
+      (gameId: string) => people.Tom.client.rpc('remove_player', { game: gameId, player: people.Ben.id }),
+      (gameId: string) => people.Ben.client.rpc('leave_game', { game: gameId }),
+    ];
+    for (const goes of ways) {
+      const gameId = await runningGame();
+      await reject(people.Ben, await ask(people.Anna, gameId, 1, { witness: people.Carla.id }), 'zweiter am Lift');
+      const waiting = await ask(people.Anna, gameId, 2, { witness: people.Ben.id });
+      const rows = async () => (await onBoard(people.Anna, gameId)).sort((a, b) => b.status.localeCompare(a.status));
+      // Gegenprobe: Solange Ben mitspielt, steht sein Name da.
+      expect(await rows()).toMatchObject([
+        { status: 'rejected', answered_by_name: 'Ben', witness_name: 'Carla', reason: 'zweiter am Lift' },
+        { status: 'open', witness_name: 'Ben' },
+      ]);
+      expect((await goes(gameId)).error).toBeNull();
+      const without = [
+        { status: 'rejected', answered_by_name: null, witness_name: 'Carla', reason: 'zweiter am Lift' },
+        { status: 'open', witness_name: null },
+      ];
+      expect(await rows()).toMatchObject(without);
+      const { data } = await adminClient().from('confirmation_requests').select('id').eq('game_id', gameId)
+        .or(`answered_by.eq.${people.Ben.id},witness_id.eq.${people.Ben.id}`);
+      expect(data).toEqual([]);
+      expect((await onBoard(people.Carla, gameId, people.Anna)).map((row) => row.reason)).toEqual([null]);
+      await db.query('delete from public.removed_players where game_id = $1', [gameId]);
+      await addPlayer(gameId, people.Ben.id);
+      expect(await rows()).toMatchObject(without);
+      expect((await confirm(people.Carla, waiting)).error).toBeNull();
+      expect(await isDone(gameId, people.Anna, 2)).toBe(true);
     }
   });
 
