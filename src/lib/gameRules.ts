@@ -28,7 +28,14 @@ export type GameSettings = {
 };
 
 /** Ein Spiel, wie die App es aus der Datenbank liest. */
-export type Game = GameSettings & { id: string; creatorId: string; startedAt: string | null; createdAt: string };
+export type Game = GameSettings & {
+  id: string;
+  creatorId: string;
+  startedAt: string | null;
+  /** Nur wenn der Ersteller von Hand beendet hat (#7); ein Ende am Enddatum steht hier nicht. */
+  endedAt?: string | null;
+  createdAt: string;
+};
 
 /** Zustand eines Spiels. */
 export type GameStatus = 'preparation' | 'running' | 'ended';
