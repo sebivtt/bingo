@@ -1,15 +1,18 @@
 // Bingo, Gewinner, Rangliste und Spielende (Issue #7, Szenarien S10, S12, S16, S18–S20, V20, V22, G12), in iPhone-Größe
 // mit WebKit gegen die lokale Supabase. Tom, Anna, Ben, alle Adressen und Aufgaben sind erfunden.
 import { expect, test, type Page } from '@playwright/test';
+import pg from 'pg';
 import {
   addPlayer,
   addTasks,
   adminClient,
+  berlinDate,
   createAccount,
   createGameFor,
   endGame,
   fullBoard,
   latestMail,
+  localSupabase,
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
@@ -227,5 +230,50 @@ test.describe('Spielende', () => {
     await openGame(page);
     await expect(page.getByRole('heading', { name: 'Endstand' })).toBeVisible();
     await expect(page.getByText('Kein Bingo – Sieger nach Punkten: Anna')).toBeVisible();
+  });
+});
+
+test.describe('Befunde der unabhängigen Prüfung', () => {
+  /** Setzt das Enddatum auf heute und stellt danach die Uhr des Handys auf morgen, als wäre die Nacht vergangen. */
+  async function endDateToday(gameId: string) {
+    const client = new pg.Client({ connectionString: localSupabase().DB_URL });
+    await client.connect();
+    await client.query('begin; set local session_replication_role = replica');
+    await client.query('update public.games set ends_on = $2 where id = $1', [gameId, berlinDate()]);
+    await client.query('commit');
+    await client.end();
+  }
+
+  test('Befund 2: das Enddatum vergeht bei offener App: beim Zurückkehren kein „Spiel beenden“ und kein Einladen mehr', async ({
+    page,
+  }) => {
+    const { gameId } = await runningGame(page, 'Tom');
+    await endDateToday(gameId);
+    await openGame(page);
+    await expect(page.getByRole('button', { name: 'Spiel beenden' })).toBeVisible();
+    await page.clock.setFixedTime(new Date(`${berlinDate(1)}T07:00:00Z`));
+    await returnToApp(page);
+    await expect(page.getByText(/^Spiel beendet\. Bis heute 12:00 Uhr/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Spiel beenden' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ben entfernen' })).toHaveCount(0);
+    await expect(page.getByLabel('Titel')).toBeDisabled();
+  });
+
+  test('Befund 4: beendet Tom, während Anna „Meine Spiele“ offen hat, steht beim Zurückkehren die Gewinnerin da', async ({
+    page,
+    context,
+  }) => {
+    const { gameId, annaId } = await runningGame(page, 'Anna');
+    await page.reload();
+    await expect(entry(page)).toContainText('Läuft');
+    await checkFor(gameId, annaId, [1, 2, 3]);
+    await adminClient().from('games').update({ ended_at: new Date().toISOString() }).eq('id', gameId);
+    // Ohne Netz bleibt die Liste stehen, wie sie ist.
+    await context.setOffline(true);
+    await returnToApp(page);
+    await expect(entry(page)).toContainText('Läuft');
+    await context.setOffline(false);
+    await returnToApp(page);
+    await expect(entry(page)).toContainText('Beendet · Gewonnen: Anna');
   });
 });
