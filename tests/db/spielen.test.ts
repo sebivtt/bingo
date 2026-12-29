@@ -13,10 +13,13 @@ import {
   createAccount,
   createGameFor,
   endGame,
+  finish,
   fullBoard,
   localSupabase,
+  sessionAs,
   signedInClient,
   uniqueEmail,
+  untilWaiting,
   type TaskRow,
 } from '../support/local-supabase';
 
@@ -98,49 +101,6 @@ async function setEndDate(gameId: string, endsOn: string): Promise<void> {
     await client.query('set local session_replication_role = replica');
     await client.query('update public.games set ends_on = $2 where id = $1', [gameId, endsOn]);
     await client.query('commit');
-  } finally {
-    await client.end();
-  }
-}
-
-/**
- * Eine eigene Verbindung zur Datenbank als `userId`, wie über die Schnittstelle, mit offener Transaktion. So lässt sich
- * ein Schritt anhalten, bevor er abgeschlossen ist, um zwei Geräte genau gleichzeitig zu prüfen (unabhängige Prüfung).
- */
-async function sessionAs(userId: string): Promise<pg.Client> {
-  const client = new pg.Client({ connectionString: localSupabase().DB_URL });
-  await client.connect();
-  await client.query('begin');
-  await client.query('set local role authenticated');
-  await client.query("select set_config('request.jwt.claims', $1, true)", [
-    JSON.stringify({ sub: userId, role: 'authenticated' }),
-  ]);
-  return client;
-}
-
-/** Wartet, bis die Verbindung auf eine Sperre der anderen wartet; erst dann ist der Zusammenstoß sicher hergestellt. */
-async function untilWaiting(client: pg.Client): Promise<void> {
-  const pid = (client as unknown as { processID: number }).processID;
-  for (let tries = 0; tries < 100; tries += 1) {
-    const rows = await query<{ waiting: boolean }>(
-      "select wait_event_type = 'Lock' as waiting from pg_stat_activity where pid = $1",
-      [pid],
-    );
-    if (rows[0]?.waiting) return;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  throw new Error('Die zweite Verbindung wartet nicht auf die erste.');
-}
-
-/** Führt `sql` aus und liefert den Fehler statt ihn zu werfen; danach ist die Transaktion beendet. */
-async function finish(client: pg.Client, sql: string, values: unknown[] = []): Promise<string | null> {
-  try {
-    await client.query(sql, values);
-    await client.query('commit');
-    return null;
-  } catch (error) {
-    await client.query('rollback');
-    return (error as Error).message;
   } finally {
     await client.end();
   }
@@ -389,6 +349,11 @@ describe('gleichzeitig auf zwei Geräten (unabhängige Prüfung)', () => {
     return starting;
   }
 
+  /** Die Aufgaben je Brett, für alle, die mitspielen, damit sich die Anordnungen vergleichen lassen. */
+  async function boardTexts(gameId: string, userIds: string[]): Promise<string[][]> {
+    return Promise.all(userIds.map(async (id) => textsInOrder(gameId, await boardOf(gameId, id))));
+  }
+
   it('Tom leert auf dem iPad ein Feld, während der Start vom Handy läuft: kein Loch in den Brettern', async () => {
     const gameId = await readyGame();
     const task = await taskId(gameId, 'Aufgabe 7');
@@ -416,9 +381,8 @@ describe('gleichzeitig auf zwei Geräten (unabhängige Prüfung)', () => {
     ));
     expect([placed.get('Aufgabe 1'), placed.get('Aufgabe 2')]).toEqual(['0/0', '0/1']);
     await addPlayer(gameId, carlaId);
-    expect(await textsInOrder(gameId, await boardOf(gameId, carlaId))).toEqual(
-      await textsInOrder(gameId, await boardOf(gameId, annaId)),
-    );
+    const old = fullBoard(5).map((task) => task.text);
+    expect(await boardTexts(gameId, [tomId, benId, annaId, carlaId])).toEqual([old, old, old, old]);
   });
 
   it('Tom startet, während der Tausch vom iPad noch läuft: alle Bretter haben die getauschte Anordnung', async () => {
@@ -431,10 +395,77 @@ describe('gleichzeitig auf zwei Geräten (unabhängige Prüfung)', () => {
     await Promise.race([started, untilWaiting(starting)]);
     expect(await finish(swapping, 'select 1')).toBeNull();
     expect(await started).toBeNull();
-    const anna1 = await textsInOrder(gameId, await boardOf(gameId, annaId));
-    expect(anna1.slice(0, 2)).toEqual(['Aufgabe 2', 'Aufgabe 1']);
+    // Alle Bretter, nicht nur Annas: Ohne die Sperre aus #58 bekam immer das zuerst verteilte die alte Anordnung, und
+    // wessen das ist, entscheidet die Datenbank. Deshalb war der Test früher nur manchmal rot.
+    const swapped = ['Aufgabe 2', 'Aufgabe 1', ...fullBoard(5).slice(2).map((task) => task.text)];
+    expect(await boardTexts(gameId, [tomId, benId, annaId])).toEqual([swapped, swapped, swapped]);
     await addPlayer(gameId, carlaId);
-    expect(await textsInOrder(gameId, await boardOf(gameId, carlaId))).toEqual(anna1);
+    expect(await boardTexts(gameId, [carlaId])).toEqual([swapped]);
+  });
+
+  it('S3 (#58) Tom tauscht und startet danach: alle Bretter haben die getauschte Anordnung', async () => {
+    const gameId = await readyGame({ shuffle_per_player: false });
+    const swap = { game: gameId, from_row: 0, from_column: 0, to_row: 0, to_column: 1 };
+    expect((await tom.rpc('swap_cells', swap)).error).toBeNull();
+    expect((await start(tom, gameId)).error).toBeNull();
+    const swapped = ['Aufgabe 2', 'Aufgabe 1', ...fullBoard(5).slice(2).map((task) => task.text)];
+    expect(await boardTexts(gameId, [tomId, benId, annaId])).toEqual([swapped, swapped, swapped]);
+  });
+
+  it('G10 (#58) Start und Tausch treffen sich genau in der Mitte: einer scheitert, nie entstehen verschiedene Bretter', async () => {
+    const gameId = await readyGame({ shuffle_per_player: false });
+    const swapping = await sessionAs(tomId);
+    // Der erste Schritt von swap_cells; hier angehalten, bevor der Tausch das Spiel sperrt.
+    await swapping.query('select id from public.tasks where game_id = $1 and row_index = 0 and column_index = 0 for update', [gameId]);
+    const starting = await sessionAs(tomId);
+    const started = finish(starting, 'select public.start_game($1)', [gameId]);
+    await untilWaiting(starting);
+    const swapped = finish(swapping, 'select public.swap_cells($1, 0, 0, 0, 1)', [gameId]);
+    const errors = await Promise.all([started, swapped]);
+    expect(errors.filter((error) => error === 'deadlock detected')).toHaveLength(1);
+    expect(errors.filter((error) => error === null)).toHaveLength(1);
+    if (errors[0] !== null) expect((await start(tom, gameId)).error).toBeNull();
+    const { data } = await adminClient().from('tasks').select('text').eq('game_id', gameId).order('row_index').order('column_index');
+    const order = ((data ?? []) as { text: string }[]).map((task) => task.text);
+    expect(await boardTexts(gameId, [tomId, benId, annaId])).toEqual([order, order, order]);
+  });
+
+  // G5 (#58). Zum Start ist jedes Feld gefüllt; eine neue Aufgabe geht dann nur noch ohne Feld über die Schnittstelle.
+  const lateChanges = [
+    { name: 'legt eine Aufgabe an', sql: "insert into public.tasks (game_id, text, proof_types) values ($1, 'Zu spät', array['none'])" },
+    { name: 'ändert einen Nachweis', sql: "update public.tasks set proof_types = array['photo'] where game_id = $1 and text = 'Aufgabe 7'" },
+    { name: 'leert ein Stichwort', sql: "update public.tasks set keyword = null where game_id = $1 and text = 'Aufgabe 7'" },
+  ];
+  const TASKS_OF_GAME = 'select text, keyword, proof_types, row_index, column_index from public.tasks where game_id = $1 order by text';
+
+  it.each(lateChanges)('G5 (#58) Tom $name, während der Start läuft: wird abgelehnt, die Aufgaben bleiben', async ({ sql }) => {
+    const gameId = await readyGame();
+    const before = await query(TASKS_OF_GAME, [gameId]);
+    const starting = await startHalfway(gameId);
+    const changing = await sessionAs(tomId);
+    const changed = finish(changing, sql, [gameId]);
+    await Promise.race([changed, untilWaiting(changing)]);
+    expect(await finish(starting, 'select 1')).toBeNull();
+    expect(await changed).toBe('game_started');
+    expect(await query(TASKS_OF_GAME, [gameId])).toEqual(before);
+  });
+
+  it('G5 (#58) Tom füllt das letzte Feld und startet, bevor das Speichern fertig ist: die Aufgabe ist auf allen Brettern', async () => {
+    const gameId = await readyGame({}, fullBoard(5).slice(0, 24));
+    const filling = await sessionAs(tomId);
+    await filling.query(
+      "insert into public.tasks (game_id, row_index, column_index, text, proof_types) values ($1, 4, 4, 'Aufgabe 25', array['none'])",
+      [gameId],
+    );
+    const starting = await sessionAs(tomId);
+    const started = finish(starting, 'select public.start_game($1)', [gameId]);
+    await Promise.race([started, untilWaiting(starting)]);
+    expect(await finish(filling, 'select 1')).toBeNull();
+    expect(await started).toBeNull();
+    for (const texts of await boardTexts(gameId, [tomId, annaId, benId])) {
+      expect(texts).toHaveLength(25);
+      expect(texts).toContain('Aufgabe 25');
+    }
   });
 
   it('Gegenprobe: Leert Tom ein Feld kurz vor dem Start, startet das Spiel nicht, und es fehlt nichts', async () => {

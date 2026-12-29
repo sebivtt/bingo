@@ -11,12 +11,16 @@ import {
   createAccount,
   createGameFor,
   endGame,
+  finish,
   fullBoard,
   localSupabase,
+  sessionAs,
   signedInClient,
   startGame,
   uniqueEmail,
+  untilWaiting,
 } from '../support/local-supabase';
+import { cleanupFrom, runSql } from '../support/sign-in';
 
 let tomId: string;
 let annaId: string;
@@ -383,6 +387,81 @@ describe('gleichzeitige Anfragen (CONTRIBUTING.md, Abschnitt 6)', () => {
     expect(tasks.map((task) => task.text).sort()).toEqual(['Aufgabe 1', 'Aufgabe 2', 'Aufgabe 3']);
     const cells = tasks.map((task) => `${task.row_index}/${task.column_index}`);
     expect(new Set(cells).size).toBe(3);
+  });
+});
+
+describe('Verkleinern oder Freifeld und gleichzeitig ändern (#58)', () => {
+  // Feld, das wegfällt, je nachdem, was Tom am Handy umstellt.
+  const settings = [
+    { setting: 'Verkleinern auf 4×4', sql: 'update public.games set size = 4 where id = $1', cell: [4, 4] },
+    { setting: 'Freifeld zuschalten', sql: 'update public.games set free_cell = true where id = $1', cell: [2, 2] },
+  ];
+  // Was er gleichzeitig am iPad mit diesem Feld tut; `text` ist die Aufgabe, die dorthin soll.
+  const changes = [
+    {
+      change: 'Füllen',
+      text: 'Neu',
+      change_sql: "insert into public.tasks (game_id, row_index, column_index, text, proof_types) values ($1, $2, $3, 'Neu', array['none'])",
+    },
+    { change: 'Tauschen', text: LIFT.text, change_sql: 'select public.swap_cells($1, 0, 0, $2, $3)' },
+    {
+      change: 'Zurückholen',
+      text: 'Ohne Feld',
+      change_sql: "update public.tasks set row_index = $2, column_index = $3 where game_id = $1 and text = 'Ohne Feld'",
+    },
+  ];
+  const cases = settings.flatMap((setting) => changes.map((change) => ({ ...setting, ...change })));
+
+  async function gameWithTasks(): Promise<string> {
+    const id = await tomsGame();
+    await addTasks(id, [LIFT, { row_index: null, column_index: null, text: 'Ohne Feld' }]);
+    return id;
+  }
+
+  it.each(cases)('G1, G3, G4 erst $setting, dann $change auf das wegfallende Feld: abgelehnt, alles bleibt', async (test) => {
+    const id = await gameWithTasks();
+    const before = await tasksInDatabase(id);
+    const resizing = await sessionAs(tomId);
+    await resizing.query(test.sql, [id]);
+    const changing = await sessionAs(tomId);
+    const changed = finish(changing, test.change_sql, [id, ...test.cell]);
+    await Promise.race([changed, untilWaiting(changing)]);
+    expect(await finish(resizing, 'select 1')).toBeNull();
+    expect(await changed).toBe('cell_not_on_board');
+    expect(await tasksInDatabase(id)).toEqual(before);
+  });
+
+  it.each(cases)('G2, G3, G4 erst $change auf das wegfallende Feld, dann $setting: die Aufgabe liegt unter „Nicht mehr auf dem Brett“', async (test) => {
+    const id = await gameWithTasks();
+    const changing = await sessionAs(tomId);
+    await changing.query(test.change_sql, [id, ...test.cell]);
+    const resizing = await sessionAs(tomId);
+    const resized = finish(resizing, test.sql, [id]);
+    await Promise.race([resized, untilWaiting(resizing)]);
+    expect(await finish(changing, 'select 1')).toBeNull();
+    expect(await resized).toBeNull();
+    const moved = (await tasksInDatabase(id)).find((task) => task.text === test.text);
+    expect(moved).toMatchObject({ row_index: null, column_index: null });
+  });
+
+  it('G6 schon verirrte Aufgaben kommen unter „Nicht mehr auf dem Brett“, aber nur vor dem Start', async () => {
+    const small = await tomsGame({ size: 4 });
+    const withFreeCell = await tomsGame({ free_cell: true });
+    const running = await tomsGame({ size: 4 });
+    await addTasks(small, [LIFT]);
+    await addTasks(withFreeCell, [LIFT]);
+    await startGame(running);
+    // So kam es früher durch zwei Geräte; die Prüfungen lehnen es zu Recht ab, deshalb an ihnen vorbei.
+    const stray = "insert into public.tasks (game_id, row_index, column_index, text, proof_types) values ($1, $2, $3, 'Verirrt', array['none'])";
+    await runSql(stray, [small, 4, 4], { skipTriggers: true });
+    await runSql(stray, [withFreeCell, 2, 2], { skipTriggers: true });
+    await runSql(stray, [running, 4, 4], { skipTriggers: true });
+    await runSql(cleanupFrom('20261229190000_lock_game_on_task_change.sql', /update public\.tasks t[\s\S]*?;/));
+    for (const id of [small, withFreeCell]) {
+      expect(await taskAt(id, 0, 0)).toMatchObject({ text: LIFT.text });
+      expect((await tasksInDatabase(id)).find((task) => task.text === 'Verirrt')).toMatchObject({ row_index: null, column_index: null });
+    }
+    expect(await taskAt(running, 4, 4)).toMatchObject({ text: 'Verirrt' });
   });
 });
 
