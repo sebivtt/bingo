@@ -1,5 +1,6 @@
 // Bingo, Gewinner, Rangliste und Spielende (Issue #7, Szenarien S10, S12, S16, S18–S20, V20, V22, G12), in iPhone-Größe
 // mit WebKit gegen die lokale Supabase. Tom, Anna, Ben, alle Adressen und Aufgaben sind erfunden.
+// Der mit `@chromium` markierte Test läuft zusätzlich mit Chromium in Android-Größe (Issue #90).
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import {
@@ -132,6 +133,26 @@ test.describe('Bingo und Rangliste', () => {
     await ranking(page).getByRole('button', { name: 'Ben' }).click();
     await expect(page.getByRole('heading', { name: 'Brett von Ben' })).toBeVisible();
     await expect(page.getByText('3 von 9 erledigt')).toBeVisible();
+  });
+
+  test('#90 S2, S3 „Zurück“ von Bens Brett führt zur Spielseite; danach öffnet sich Toms Brett, oben beginnend', {
+    tag: '@chromium',
+  }, async ({ page }) => {
+    await runningGame(page, 'Anna');
+    await openGame(page);
+    for (const name of ['Ben', 'Tom']) {
+      const player = ranking(page).getByRole('button', { name });
+      await expect(player).toBeVisible();
+      // Von ganz unten aus. Geprüft wird das Ergebnis, nicht die Codezeile: Hier landet der Browser auch ohne sie oben,
+      // weil das andere Brett beim Laden kurz niedriger ist.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await player.click();
+      await expect(page.getByRole('heading', { name: `Brett von ${name}` })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await page.getByRole('button', { name: 'Zurück' }).click();
+      await expect(ranking(page).first()).toBeVisible();
+    }
   });
 
   test('S19 Tom entfernt den Gewinner Ben: Rangliste und Gewinner ohne ihn', async ({ page }) => {

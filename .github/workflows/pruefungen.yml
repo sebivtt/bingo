@@ -29,9 +29,9 @@ jobs:
         run: npm run db:start
       - name: Vitest (inkl. Zugriffsregeln)
         run: npm test
-      - name: WebKit für Playwright
-        run: npx playwright install --with-deps webkit
-      - name: Rauchtests mit WebKit in iPhone-Größe
+      - name: WebKit und Chromium für Playwright
+        run: npx playwright install --with-deps webkit chromium
+      - name: Rauchtests mit WebKit in iPhone-Größe, Kernabläufe auch mit Chromium
         run: npm run test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()

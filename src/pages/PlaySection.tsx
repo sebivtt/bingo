@@ -403,7 +403,11 @@ type OtherProps = { game: Game; userId: string; player: BoardOwner; onBack: () =
 /** „Brett von Ben“ (S7): nur lesen, Stand beim Öffnen und beim Zurückkehren in die App. */
 export function OtherBoardScreen({ game, userId, player, onBack }: OtherProps) {
   const { state, setState, error, retry } = usePlay(game.id, player.userId, null);
-  useEffect(() => window.scrollTo(0, 0), []);
+  // Mit geschweiften Klammern, damit nichts zurückgegeben wird: `scrollTo` liefert in neuem Chrome einen Wert, den React
+  // beim Schließen als Aufräumfunktion aufriefe; danach war die ganze App weiß (#90).
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   return (
     <WorkScreen>
       <button type="button" className="back" onClick={onBack}>

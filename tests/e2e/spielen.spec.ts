@@ -1,5 +1,6 @@
 // Spiel starten und Felder ohne Nachweis abhaken (Issue #6, Szenarien S1, S4–S8, V14, V15, V17, G7–G9, G11), in
 // iPhone-Größe mit WebKit gegen die lokale Supabase. Tom, Anna, Ben, alle Adressen und Aufgaben sind erfunden.
+// Die mit `@chromium` markierten Tests laufen zusätzlich mit Chromium in Android-Größe (Issue #90).
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import {
@@ -172,7 +173,8 @@ test.describe('starten', () => {
 });
 
 test.describe('abhaken', () => {
-  test('S4 Anna tippt ein Feld an, dann „Erledigt“: abgehakt, „1 von 25 erledigt“', async ({ page }) => {
+  // Der kurze Durchgang der Kernabläufe mit Chromium: anmelden, Spiel öffnen, abhaken (#90, S4).
+  test('S4 Anna tippt ein Feld an, dann „Erledigt“: abgehakt, „1 von 25 erledigt“', { tag: '@chromium' }, async ({ page }) => {
     await annaInRunningGame(page);
     await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
     await cellWith(page, GLÜHWEIN).click();
@@ -273,7 +275,7 @@ test.describe('abhaken', () => {
 });
 
 test.describe('Bretter der anderen und Korrekturen', () => {
-  test('S7 Anna tippt in der Mitspielerliste auf Ben: „Brett von Ben“ mit seinen Haken, nur lesend', async ({ page }) => {
+  test('S7 Anna tippt in der Mitspielerliste auf Ben: „Brett von Ben“ mit seinen Haken, nur lesend', { tag: '@chromium' }, async ({ page }) => {
     const { gameId } = await annaInRunningGame(page);
     const benId = await createAccount(uniqueEmail('ben'), 'Ben');
     await addPlayer(gameId, benId);

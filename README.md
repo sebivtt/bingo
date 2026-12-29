@@ -63,5 +63,5 @@ Voraussetzung: [Homebrew](https://brew.sh/) und [Docker Desktop](https://www.doc
 
 - `npm run typecheck`, `npm run lint`: Typprüfung und Linter
 - `npm test`: Tests mit Vitest, darunter die Prüfung der Zugriffsregeln (braucht `npm run db:start`)
-- `npx playwright install webkit`, dann `npm run test:e2e`: Rauchtests mit WebKit in iPhone-Größe (braucht ebenfalls `npm run db:start`)
+- `npx playwright install webkit chromium`, dann `npm run test:e2e`: Rauchtests mit WebKit in iPhone-Größe, die mit `@chromium` markierten zusätzlich mit Chromium in Android-Größe (braucht ebenfalls `npm run db:start`)
 - `npm run icons`: erzeugt die PNG-Symbole neu aus `public/icon.svg`
