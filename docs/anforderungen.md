@@ -41,9 +41,9 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 |---|---|---|
 | SPL-01 | Der Ersteller startet das Spiel und spielt selbst mit. | Muss |
 | SPL-02 | Jeder Mitspieler hat sein eigenes Brett und hakt Felder für sich ab, mit dem Nachweis, den das Feld verlangt. Einen Haken ohne Nachweis kann man zurücknehmen, solange das Spiel läuft. Mitspieler sehen die Bretter der anderen, nur lesend. | Muss |
-| SPL-03 | Eine volle Reihe (waagerecht, senkrecht oder diagonal) ist ein Bingo. Wer zuerst ein Bingo hat, hat gewonnen; das sehen alle Mitspieler. Danach wird weitergespielt. | Muss |
+| SPL-03 | Eine volle Reihe (waagerecht, senkrecht oder diagonal) ist ein Bingo. Wer zuerst ein Bingo hat, hat gewonnen; das sehen alle Mitspieler. Danach wird weitergespielt. Wird ein Feld wieder offen, ist Gewinner, wessen noch bestehendes Bingo am frühesten vollständig war. Hat bis zum Ende niemand ein Bingo, ist Platz 1 der Rangliste Sieger nach Punkten. Es zählt der Zeitpunkt des Abhakens auf dem Handy. | Muss |
 | SPL-04 | Eine Rangliste zeigt alle Mitspieler: zuerst nach Anzahl Bingos, bei Gleichstand nach Anzahl erledigter Felder, dann danach, wer den Stand früher erreicht hat. | Muss |
-| SPL-05 | Das Spiel endet am Enddatum oder wenn der Ersteller es beendet. Danach lässt sich nichts mehr abhaken, bestätigen oder hochladen, und die Rangliste ist endgültig. | Muss |
+| SPL-05 | Das Spiel endet am Enddatum oder wenn der Ersteller es beendet. Danach lässt sich nichts mehr abhaken, bestätigen oder hochladen, und die Rangliste ist endgültig. Beenden ist endgültig. Haken, die vor dem Ende gemacht wurden und bis 12:00 Uhr am Folgetag eintreffen, zählen noch; bis dahin ist die Rangliste vorläufig. | Muss |
 | SPL-06 | Bei 6×6 und 7×7 zeigen die Felder ein Stichwort; ein Tipp zeigt die ganze Aufgabe. | Muss |
 
 ## Nachweise (NAW)
@@ -118,6 +118,9 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Wieder zulassen | Der Ersteller hebt das Entfernen auf; danach kann die Person neu beitreten. | `readmit` (`readmit_player`) |
 | Austreten | Ein Mitspieler außer dem Ersteller verlässt das Spiel selbst. | `leave` (`leave_game`) |
 | Link erneuern | Neuer Einladungslink und -code; die alten gelten nicht mehr. | `renew_invite` |
-| Rangliste | Reihenfolge der Mitspieler nach SPL-04. | `leaderboard` |
+| Rangliste | Reihenfolge der Mitspieler nach SPL-04. | `leaderboard`, je Person `standing` |
+| Gewinner | Wer das früheste noch bestehende Bingo hat (SPL-03); ohne Bingo nach dem Ende der Sieger nach Punkten. | `winner`, `by_points` |
+| Beenden | Der Ersteller beendet das Spiel vor dem Enddatum, endgültig. | `end_game`, `ended_at` |
+| Nachfrist | Zeit vom Spielende bis 12:00 Uhr am Folgetag, in der die Rangliste vorläufig ist (SPL-05). | `grace`, `isProvisional` |
 | Konto | Wer sich mit einer Mail-Adresse angemeldet hat; dazu gehört der Anzeigename. | `profile` |
 | Anzeigename | Name, unter dem die Mitspieler jemanden sehen. | `display_name` |
