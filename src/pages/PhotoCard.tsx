@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { expiredLabel } from '../lib/expiryRules';
 import {
   PHOTO_MESSAGES,
   deletePhotoQuestion,
@@ -180,6 +181,8 @@ type OwnProps = PhotoActions & {
   playing: boolean;
   /** Was der Ersteller entfernt hat, und wie er heißt (S34, S45). */
   removed: { noun: Noun; by: string } | null;
+  /** Was nach 30 Tagen gelöscht wurde (#43, S67). */
+  expired: Noun | null;
 };
 
 type WaysProps = Pick<OwnProps, 'nouns' | 'upload' | 'onChoose'> & { current: Noun | null };
@@ -216,11 +219,12 @@ function OwnActions({ nouns, text, photo, seconds, done, playing, upload, onChoo
  * die Meldung zum Löschen: Gilt inzwischen etwas anderes, verschwindet dabei der Knopf (#50).
  */
 export function OwnPhotoCard(props: OwnProps) {
-  const { text, photo, seconds, done, removed, upload, onRemove } = props;
+  const { text, photo, seconds, done, removed, expired, upload, onRemove } = props;
   const { message, act } = useAction();
   return (
     <>
       {photo && <CardEvidence photo={photo} seconds={seconds} text={text} />}
+      {expired && <p>{expiredLabel(expired)}</p>}
       {done === 'evidence' && <p className="card-done">Erledigt</p>}
       {removed && <p>{removedByLabel(removed.by, removed.noun)}</p>}
       <ActionMessage message={message ?? upload?.message ?? null} />

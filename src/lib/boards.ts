@@ -10,7 +10,7 @@ import { VIDEO_MESSAGES } from './videoRules';
 // Zugang der App zu den Brettern (Issue #6). Wer startet, wer wo abhakt und wer welche Bretter sieht, entscheidet die
 // Datenbank selbst (supabase/migrations/20261206130000_boards.sql); die App fragt nur und zeigt die Meldungen.
 
-type PhotoRow = { task_id: string; path: string | null; seconds: number | null; was_video: boolean };
+type PhotoRow = { task_id: string; path: string | null; seconds: number | null; was_video: boolean; expired: boolean };
 
 type Row = { task_id: string; row_index: number; column_index: number; checked_at: string | null };
 
@@ -28,11 +28,12 @@ export async function loadBoard(gameId: string, userId: string): Promise<{ cells
         .eq('user_id', userId),
     ),
     loadBoardConfirmations(gameId, userId),
-    run(() => supabase.from('evidence').select('task_id, path, seconds, was_video').eq('game_id', gameId).eq('user_id', userId)),
+    run(() => supabase.from('evidence').select('task_id, path, seconds, was_video, expired').eq('game_id', gameId).eq('user_id', userId)),
   ]);
   const photoOf = new Map(((photos.data ?? []) as PhotoRow[]).map((row) => [row.task_id, row]));
-  // Ein Eintrag ohne Datei heißt: Der Ersteller hat das Foto oder Video entfernt.
-  const removedOf = (row: PhotoRow | undefined): Noun | null => (row?.path === null ? (row.was_video ? 'Video' : 'Foto') : null);
+  // Ein Eintrag ohne Datei heißt: nach 30 Tagen gelöscht (#43), sonst hat der Ersteller das Foto oder Video entfernt.
+  const goneOf = (row: PhotoRow | undefined, expired: boolean): Noun | null =>
+    row?.path === null && row.expired === expired ? (row.was_video ? 'Video' : 'Foto') : null;
   const cells = ((data ?? []) as Row[]).map((row) => ({
     taskId: row.task_id,
     row: row.row_index,
@@ -41,7 +42,8 @@ export async function loadBoard(gameId: string, userId: string): Promise<{ cells
     confirmation: requests.confirmations.get(row.task_id) ?? null,
     photo: photoOf.get(row.task_id)?.path ?? null,
     seconds: photoOf.get(row.task_id)?.seconds ?? null,
-    removed: removedOf(photoOf.get(row.task_id)),
+    removed: goneOf(photoOf.get(row.task_id), false),
+    expired: goneOf(photoOf.get(row.task_id), true),
   }));
   return { cells, error: error ?? requests.error ?? photos.error };
 }

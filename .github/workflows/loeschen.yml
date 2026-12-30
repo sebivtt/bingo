@@ -1,0 +1,40 @@
+# Fotos und Videos 30 Tage nach dem Spielende löschen (Issue #43, docs/betrieb.md), jede Nacht in der echten Datenbank.
+# Was fällig ist, entscheidet die Datenbank; ein ausgefallener Lauf wird in der nächsten Nacht nachgeholt.
+name: Fotos und Videos löschen
+
+on:
+  schedule:
+    # Weltzeit; in Deutschland 2:23 Uhr (Winter) bzw. 3:23 Uhr (Sommer), also sicher nach Mitternacht.
+    - cron: '23 1 * * *'
+  # Von Hand starten („Run workflow“), z. B. nach einer Störung.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loeschen
+  cancel-in-progress: false
+
+jobs:
+  loeschen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Die Schlüssel der echten Datenbank; GitHub gibt sie nur an main heraus. Ein geheimer Supabase-Schlüssel ist nicht dabei.
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Endet rot, wenn danach noch etwas da ist; dann schickt GitHub Sebastian eine Mail (G49).
+      - name: Abgelaufene Fotos und Videos löschen
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: node scripts/delete-expired.ts
