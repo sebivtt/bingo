@@ -164,6 +164,22 @@ test.describe('einzeln', () => {
     await expect(viewer(page).getByRole('alert')).toHaveCount(0);
   });
 
+  test('G44 reißt das Netz vor dem Abspielen ab, bleibt das Fenster mit der Meldung offen (Prüfung, Befund 1)', async ({ page }) => {
+    const game = await annaInGame(page);
+    await evidenceOf(page, game, game.ben, { videos: 1 });
+    await openGame(page);
+    await feed(page).getByRole('img').first().scrollIntoViewIfNeeded();
+    await page.waitForLoadState('networkidle');
+    await page.route(/:54321\//, (route) => route.abort('connectionreset'));
+    await openVideo(page);
+    await expect(viewer(page).locator('video')).toHaveCount(0);
+    await save(page).click();
+    await expect(viewer(page).getByRole('alert')).toHaveText(OFFLINE);
+    // Auch wenn die Links dahinter neu geholt sind und fehlen.
+    await page.waitForTimeout(1000);
+    await expect(viewer(page).getByRole('alert')).toHaveText(OFFLINE);
+  });
+
   for (const [what, open, file, message] of [
     ['Foto', openPhoto, PHOTO_FILE, PHOTO_FAILED],
     ['Video', openVideo, VIDEO_FILE, VIDEO_FAILED],
@@ -301,6 +317,18 @@ test.describe('„Meine Fotos und Videos sichern“', () => {
     await pack(page, 1).click();
     await expect.poll(() => sharedPacks(page)).toEqual([2]);
     await expect(feed(page).getByRole('alert')).toHaveCount(0);
+  });
+
+  test('G44 Funkloch, obwohl das Gerät „online“ meldet: Kommt nichts an, erscheint die Meldung (Prüfung, Befund 2)', async ({ page }) => {
+    const game = await annaInGame(page);
+    await evidenceOf(page, game, game.anna, { photos: 2 });
+    await page.route(/\/object\/sign\/evidence$/, () => new Promise(() => undefined));
+    await openGame(page);
+    await saveOwn(page).click();
+    await pack(page, 1).click();
+    await expect(feed(page).getByRole('status')).toHaveText('Paket 1 wird geladen … 0 von 2');
+    await expect(feed(page).getByRole('alert')).toHaveText(OFFLINE, { timeout: 13_000 });
+    await expect(pack(page, 1)).toBeEnabled();
   });
 
   test('G45, G46 ein Foto lädt nicht: Meldung; Menü geschlossen: keine', async ({ page }) => {
