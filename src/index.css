@@ -729,6 +729,7 @@ button.danger.leave {
  */
 .board {
   --cell-font: min(0.7rem, 18cqi);
+  --cell-font-tight: 14cqi;
   --cell-lines: 4;
   --cell-lines-with-sign: 4;
   --cell-sign: min(0.75rem, 16cqi);
@@ -738,6 +739,7 @@ button.danger.leave {
 
 .board[data-size='5'] {
   --cell-font: min(0.7rem, 19.3cqi);
+  --cell-font-tight: 15cqi;
   --cell-lines-with-sign: 3;
   --cell-sign: min(0.75rem, 20cqi);
   --cell-band: 25cqi;
@@ -748,6 +750,7 @@ button.danger.leave {
 .board[data-size='6'],
 .board[data-size='7'] {
   --cell-font: min(0.6rem, 21.5cqi);
+  --cell-font-tight: 18cqi;
   --cell-lines: 3;
   --cell-lines-with-sign: 3;
   --cell-sign: min(0.75rem, 20cqi);
@@ -909,6 +912,24 @@ button.danger.leave {
   /* Etwas enger und bis an den Rand, damit Wörter wie „Schwarz“ und „Schnaps“ in eine Zeile passen. */
   padding-inline: 3px;
   letter-spacing: -0.04em;
+}
+
+/* Nur für Texte, die sonst abgeschnitten wären; das misst `CellText` nach (z. B. „Schwimmbad“ bei 7×7). */
+.board .cell-text[data-fit] {
+  padding-inline: max(3px, 0.44em);
+  font-size: min(var(--cell-font), var(--cell-font-tight));
+  letter-spacing: -0.04em;
+}
+
+.board .cell-text.short[data-fit] {
+  --cell-lines-with-sign: 3;
+}
+
+.board .cell-text[data-fit='break'] {
+  font-size: min(var(--cell-font), 0.88 * var(--cell-font-tight));
+  word-break: break-all;
+  -webkit-hyphens: manual;
+  hyphens: manual;
 }
 
 /* Zeichen für den Nachweis oben rechts, in einer Zeile mit dem Haken. */

@@ -394,9 +394,9 @@ Klärung und Szenarien im Issue #86. Ausnahme von 2026-12-05 „Erscheinungsbild
 
 ### Von der KI entschieden
 
-1. **Schrift und Zeichen als Anteil der Feldbreite begrenzt,** allein im Stylesheet (`src/index.css`, „Brett füllen“) und ohne Nachmessen im Programm. Die Anteile sind so gewählt, dass Zeilen, Zeichen und Band zusammen immer ins Feld passen. Die Felder bleiben so groß wie bisher.
+1. **Schrift und Zeichen als Anteil der Feldbreite begrenzt,** im Stylesheet (`src/index.css`, „Brett füllen“). Die Anteile sind so gewählt, dass Zeilen, Zeichen und Band zusammen immer ins Feld passen. Die Felder bleiben so groß wie bisher.
 2. **Haken und Nachweis-Zeichen stehen in einer gemeinsamen Zeile oben.** Bisher standen die Zeichen unten, der Haken oben; beides zusammen ließ dem Text zu wenig Platz.
 3. **Zeilen:** bis 4×4 vier, bei 5×5 vier und neben Zeichen oder „wartet“ drei, bei 6×6 und 7×7 bis zu drei.
 4. **Kurze Stichwörter** (bis 8 Zeichen, höchstens zwei davon breit, also Großbuchstaben, Ziffern oder Emojis) stehen in größerer Schrift als lange. Nur so bleiben kurze auf einem normalen iPhone so groß wie bisher und passen alle 12 Zeichen ins Feld.
 5. **Platz für den Trennstrich am Rand:** Safari rechnet ihn beim Umbrechen nicht mit, er würde sonst abgeschnitten. In einer vollen Reihe kann er deshalb auf dem Rahmen stehen; er bleibt sichtbar.
-6. **Grenze:** Ein Stichwort aus vielen Emojis kann mit „…“ enden, weil sie breiter sind als jeder Buchstabe. Die Karte zeigt die ganze Aufgabe.
+6. **Nachmessen für die wenigen übrigen Texte** (`src/pages/CellText.tsx`): Safari bricht ein Wort vor der ersten Trennstelle nicht um, auch wenn das Stück davor zu breit ist („Schwimm-bad“ bei 7×7), und viele Trennstellen brauchen zu viele Zeilen („Win-ter-wun-der“). Das Stylesheet allein erkennt das nicht. Solche Texte bekommen eine kleinere Schrift; reicht auch das nicht, wird ohne Trennstrich umgebrochen. Eine kleinere Schrift für alle langen Stichwörter hätte jedes davon schlechter lesbar gemacht. (Unabhängige Prüfung, Befunde 1 und 2, mittel.)
