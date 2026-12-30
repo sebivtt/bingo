@@ -83,8 +83,9 @@ test.describe('Safari auf dem iPhone', () => {
     await expect(card(page)).toBeVisible();
     for (const text of [
       'Dann startet es wie eine App, und du bleibst angemeldet.',
-      'Unten auf Teilen tippen',
-      '‚Zum Home-Bildschirm‘ wählen',
+      // In iOS 27 steckt „Teilen“ im Menü neben der Adresse und „Zum Home-Bildschirm“ hinter „Mehr anzeigen“.
+      'Auf ‚Teilen‘ tippen. Fehlt der Knopf, erst auf das Menü neben der Adresse.',
+      '‚Zum Home-Bildschirm‘ wählen, wenn nötig nach ‚Mehr anzeigen‘',
       '‚Hinzufügen‘ tippen',
       'Beim ersten Öffnen meldest du dich dort noch einmal an.',
     ]) {
