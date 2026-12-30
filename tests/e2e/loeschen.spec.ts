@@ -126,9 +126,11 @@ test('S67 nach dem Löschen: in Verlauf und Karten der Satz statt des Bilds, „
   await addEvidence(page, gameId, me, 1);
   await addEvidence(page, gameId, me, 2, 'video');
   await addEvidence(page, gameId, ben, 3);
-  await endGame(gameId, 31);
+  await endGame(gameId, 2);
   await openGame(page);
   await expect(feed(page).getByRole('button', { name: 'Meine Fotos und Videos sichern' })).toBeVisible();
+  // Erst jetzt über die Frist: Ein gleichzeitig laufender Test könnte sonst schon vorher löschen.
+  await endGame(gameId, 31);
   expect(deleteExpired()).toMatchObject({ exitCode: 0 });
 
   await openGame(page);
