@@ -1090,9 +1090,13 @@ button.danger.leave {
 }
 
 /* Darunter die Knöpfe zur Bestätigung, wenn das Feld auch sie erlaubt (#50). */
-.cell-dialog .card-actions + button,
-.cell-dialog .card-actions + form {
+.cell-dialog .card-actions + button {
   margin-top: var(--space-m);
+}
+
+/* Mehr Abstand: „Wer war dabei?“ gehört nur zur Bestätigung, nicht zum Foto darüber. */
+.cell-dialog .card-actions + form {
+  margin-top: var(--space-xl);
 }
 
 /* „Foto ersetzen“ und „Doch nicht erledigt“ bzw. dessen Rückfrage; bei Videos (#10) auch „Aus Mediathek wählen“. */
