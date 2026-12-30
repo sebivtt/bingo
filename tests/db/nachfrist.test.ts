@@ -212,6 +212,19 @@ describe('V46 was nicht mehr angenommen wird', () => {
     expect(await send(carla, { kind: 'Foto', gameId, phoneTime: minutesAgo(30) })).toBe('photo_changed');
   });
 
+  it.each(['Tom', 'Carla'])('hat %s das Foto nach dem Ende entfernt, kommt auch keine wartende Anfrage dazu: Der Zeitpunkt bleibt (Prüfung, Befund 1)', async (who) => {
+    const gameId = await game();
+    const id = randomUUID();
+    await send(carla, { kind: 'Foto', gameId, field: 4, id });
+    const since = await countedAt(gameId, 'Foto', carla, 4);
+    await endedBefore(gameId, 1);
+    const photo = `${gameId}/${carla.id}/${await taskId(gameId, 4)}/${id}.jpg`;
+    expect((await (who === 'Tom' ? tom : carla).client.rpc('remove_photo', { photo })).error).toBeNull();
+    expect(await send(carla, { kind: 'Anfrage', gameId, field: 4, phoneTime: minutesAgo(30) })).toBe('already_done');
+    expect(await countedAt(gameId, 'Anfrage', carla, 4)).toBeNull();
+    expect(await countedAt(gameId, 'Foto', carla, 4)).toBe(since);
+  });
+
   it('zurücknehmen geht nach dem Ende weiter nicht', async () => {
     const gameId = await game(1);
     await send(carla, { kind: 'Haken', gameId, phoneTime: minutesAgo(30) });

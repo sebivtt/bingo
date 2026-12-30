@@ -586,6 +586,30 @@ test.describe('Abmelden', () => {
     expect(await filesOf(game)).toEqual([]);
   });
 
+  test('abgemeldet, während ein Foto noch gespeichert wird: Danach liegt es nicht auf dem Handy (Prüfung, Befund 4)', async ({ page, context }) => {
+    await carlaInGame(page);
+    await goOffline(page, context);
+    // Ein langsames Handy: Das Speichern dauert.
+    await page.evaluate(() => {
+      const read = Blob.prototype.arrayBuffer;
+      Object.assign(window, { stored: 0 });
+      Blob.prototype.arrayBuffer = async function (this: Blob) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        (window as unknown as { stored: number }).stored += 1;
+        return read.call(this);
+      };
+    });
+    await cell(page, PHOTO).click();
+    await choosePhoto(page);
+    await button(page, 'Schließen').click();
+    await button(page, 'Zurück').click();
+    await button(page, 'Abmelden').click();
+    await expect(page.getByLabel('Deine Mail-Adresse')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { stored: number }).stored), { timeout: 15_000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(3500);
+    expect(await waitingOnPhone(page)).toEqual({ kinds: [], files: 0 });
+  });
+
   test('ohne wartende Einträge ohne Rückfrage', async ({ page }) => {
     await carlaInGame(page);
     await button(page, 'Zurück').click();
@@ -685,6 +709,49 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
       expect(data).toHaveLength(1);
     });
   }
+
+  test('S56 das ersetzte Foto war doch schon angekommen, nur die Antwort ging verloren: Es gilt das neue, mit dem ersten Zeitpunkt (Prüfung, Befund 2)', async ({ page }) => {
+    const game = await carlaInGame(page);
+    await page.route(/\/rpc\/add_photo/, loseAnswer);
+    await addPhoto(page);
+    const first = await checkedAt(game, PHOTO);
+    expect(first).not.toBeNull();
+    const files = async () => (await adminClient().from('evidence').select('path').eq('game_id', game.gameId)).data as { path: string }[];
+    const [old] = await files();
+    await page.route(server(), (route) => route.abort('connectionreset'));
+    await cell(page, PHOTO).click();
+    await choosePhoto(page, 'Foto ersetzen', 'darkorange');
+    await expect(card(page)).toHaveCount(0);
+    expect(await waitingOnPhone(page)).toEqual({ kinds: ['photo'], files: 1 });
+    await page.unrouteAll();
+    await returnToApp(page);
+    await expect.poll(() => waitingOnPhone(page), { timeout: 20_000 }).toEqual({ kinds: [], files: 0 });
+    await expect(news(page)).toHaveCount(0);
+    const now = await files();
+    expect(now).toHaveLength(1);
+    expect(now[0]!.path).not.toBe(old!.path);
+    expect(await checkedAt(game, PHOTO)).toBe(first);
+    await expect.poll(() => filesOf(game)).toHaveLength(1);
+  });
+
+  test('während ein Foto noch hochlädt, reißt das Netz ab, und Carla fragt auch noch: Es wartet nur das Foto (Prüfung, Befund 5)', async ({ page, context }) => {
+    await carlaInGame(page);
+    let stop: (() => Promise<void>) | undefined;
+    await page.route(PHOTO_UPLOAD, (route) => {
+      stop = () => route.abort('connectionreset');
+    });
+    await cell(page, PHOTO_OR_REQUEST).click();
+    await choosePhoto(page);
+    await expect(card(page).getByText('Foto wird hochgeladen …')).toBeVisible();
+    await expect.poll(() => stop).toBeDefined();
+    await goOffline(page, context);
+    await button(page, 'Um Bestätigung bitten').click();
+    await expect(cell(page, PHOTO_OR_REQUEST)).toHaveAccessibleName(/, Anfrage wartet auf Netz/);
+    await stop!();
+    await expect(cell(page, PHOTO_OR_REQUEST)).toHaveAccessibleName(/, erledigt, wartet auf Netz/);
+    await expect(queue(page)).toHaveText('1 Eintrag wartet auf Netz');
+    await expect.poll(() => waitingOnPhone(page)).toEqual({ kinds: ['photo'], files: 1 });
+  });
 
   test('G36 ein Haken, dessen Antwort verloren ging: wartet, kommt noch einmal und zählt einmal, ohne Meldung', async ({ page }) => {
     const game = await carlaInGame(page);
