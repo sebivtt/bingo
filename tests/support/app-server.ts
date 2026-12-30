@@ -37,6 +37,7 @@ export async function serveApp() {
   cpSync('dist', folder, { recursive: true });
   let delay = 0;
   let stalled = false;
+  let closed = false;
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
     // Ein Funkloch mitten im Laden: Die Seite kam noch an, ihre Programmdateien nicht mehr.
@@ -44,6 +45,8 @@ export async function serveApp() {
     // Wie beim Hosting (wrangler.jsonc) zeigt jede Adresse, die es nicht gibt, die App-Seite, auch die einer Datei.
     const file = extname(path) && existsSync(join(folder, path)) ? path : '/index.html';
     const answer = () => {
+      // Eine aufgehaltene Antwort kann erst nach dem Test an der Reihe sein; dann gibt es die Dateien nicht mehr.
+      if (closed) return;
       response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
       response.end(readFileSync(join(folder, file)));
     };
@@ -67,6 +70,7 @@ export async function serveApp() {
       for (const name of readdirSync(assets)) if (name.endsWith('.js')) rmSync(join(assets, name));
     },
     close: () => {
+      closed = true;
       server.closeAllConnections();
       server.close();
       rmSync(folder, { recursive: true, force: true });
