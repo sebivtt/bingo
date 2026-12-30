@@ -94,6 +94,11 @@ const LINK_MARGIN_MS = 10 * 60_000;
  */
 const links = new Map<string, { url: string; until: number }>();
 
+/** Vergisst einen Link, dessen Bild nicht geladen hat; ein neuer ist für den Browser ein neuer Versuch. */
+export function forgetLink(url: string): void {
+  for (const [photo, link] of links) if (link.url === url) links.delete(photo);
+}
+
 /** Zeitlich begrenzte Links zu Fotos; ein Foto, das sich gerade nicht holen lässt, fehlt im Ergebnis. */
 export async function photoLinks(photos: string[]): Promise<Map<string, string>> {
   const now = Date.now();

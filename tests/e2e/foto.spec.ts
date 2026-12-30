@@ -118,6 +118,9 @@ async function choose(page: Page, button: string, file: { name: string; mimeType
 
 const jpeg = async (page: Page, color?: string) => ({ name: 'IMG_0001.JPG', mimeType: 'image/jpeg', buffer: await cameraPhoto(page, color) });
 
+/** Zwei Links zum selben Foto aus derselben Sekunde sind gleich; auf dem Handy liegt dazwischen immer mehr Zeit. */
+const nextSecond = (page: Page) => page.waitForTimeout(1100);
+
 /** Ob ein Bild geladen ist, und seine wirkliche Größe. */
 const pixels = (page: Page, locator = cardPhoto(page)) =>
   locator.evaluate((image: HTMLImageElement) => ({ width: image.naturalWidth, height: image.naturalHeight }));
@@ -452,6 +455,7 @@ test.describe('Verlauf', () => {
       await feed(page).scrollIntoViewIfNeeded();
       await expect(entries(page).first()).toContainText('Das Foto lädt gerade nicht.');
       await page.unrouteAll();
+      await nextSecond(page);
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       await expect.poll(() => feed(page).getByRole('img').evaluateAll((all) => all.map((image) => (image as HTMLImageElement).naturalWidth))).toEqual([1200]);
     });
@@ -463,6 +467,7 @@ test.describe('Verlauf', () => {
     await openGame(page);
     const image = feed(page).getByRole('img');
     const old = (await image.getAttribute('src'))!;
+    await nextSecond(page);
     await page.evaluate(() => {
       const now = Date.now;
       Date.now = () => now() + 2 * 3600_000;

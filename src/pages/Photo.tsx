@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { PHOTO_MESSAGES } from '../lib/photoRules';
-import { photoLinks } from '../lib/photos';
+import { forgetLink, photoLinks } from '../lib/photos';
 
 /** Stand der Links zu Fotos: `undefined` heißt, die App holt ihn noch; `null`, er ließ sich nicht holen. */
 export type LinkOf = (photo: string) => string | null | undefined;
 
-/** Holt Links zu diesen Fotos und noch einmal, sobald sich `photos` ändert; auch die, die vorher scheiterten. */
-export function usePhotoLinks(photos: string[]): LinkOf {
+/**
+ * Holt Links zu diesen Fotos und noch einmal, sobald sich `photos` oder `renew` ändert: die, die vorher scheiterten, und
+ * die, die bald ablaufen. `renew` ist der zuletzt geladene Stand, zu dem die Fotos gehören.
+ */
+export function usePhotoLinks(photos: string[], renew?: unknown): LinkOf {
   const [links, setLinks] = useState<{ known: Map<string, string>; asked: Set<string> }>({
     known: new Map(),
     asked: new Set(),
@@ -22,7 +25,7 @@ export function usePhotoLinks(photos: string[]): LinkOf {
     return () => {
       active = false;
     };
-  }, [wanted]);
+  }, [wanted, renew]);
   return (photo) => links.known.get(photo) ?? (links.asked.has(photo) ? null : undefined);
 }
 
@@ -35,7 +38,11 @@ export function Photo({ link, label, className }: PhotoProps) {
     return <span className="photo-missing">{PHOTO_MESSAGES.unavailable}</span>;
   }
   if (link === undefined) return <span className={`${className} photo-loading`} aria-busy="true" />;
-  return <img src={link} alt={label} className={className} loading="lazy" onError={() => setBroken(link)} />;
+  const onError = () => {
+    forgetLink(link);
+    setBroken(link);
+  };
+  return <img src={link} alt={label} className={className} loading="lazy" onError={onError} />;
 }
 
 type ViewerProps = { link: string; label: string; title: string; onClose: () => void };

@@ -22,6 +22,8 @@ async function readImage(url: string): Promise<HTMLImageElement | null> {
  * Liefert `null`, wenn die Datei kein Foto ist.
  */
 export async function shrinkPhoto(file: File): Promise<Blob | null> {
+  // Safari liest auch manche Videos als Bild; sie würden sonst mit ihrem ersten Bild angenommen (G21).
+  if (file.type.startsWith('video/')) return null;
   const url = URL.createObjectURL(file);
   try {
     const image = await readImage(url);

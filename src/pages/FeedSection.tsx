@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { loadFeed, type FeedPage } from '../lib/feed';
-import { FEED_MESSAGES, feedLine, feedTime, refreshAmount, type FeedEntry } from '../lib/feedRules';
+import { FEED_MESSAGES, FEED_PAGE, feedLine, feedTime, refreshAmount, type FeedEntry } from '../lib/feedRules';
 import { photoLabel } from '../lib/photoRules';
 import { ActionMessage, useAction } from './CardActions';
 import { Eyebrow } from './Layout';
@@ -9,35 +9,44 @@ import { Photo, PhotoViewer, usePhotoLinks } from './Photo';
 /**
  * Hält den Verlauf; `refresh` lädt ihn neu (nach einem eigenen Haken und beim Zurückkehren in die App), so weit er schon
  * aufgeklappt war. Scheitert das, bleibt der letzte Stand; die Meldung zeigt das Brett, wie bei der Rangliste. `more`
- * hängt die nächsten Einträge an und liefert die Meldung selbst.
+ * hängt die nächsten Einträge an und liefert die Meldung selbst. Überschneiden sich beide, lädt der Verlauf noch einmal
+ * im Ganzen, damit weder der neue Haken noch die älteren Einträge fehlen.
  */
 export function useFeed(gameId: string, initial: FeedPage) {
   const [page, setPage] = useState(initial);
   const [error, setError] = useState<string | null>(null);
-  // Nur die Antwort auf die letzte Anfrage zählt, wie bei der Rangliste.
+  // Nur die Antwort auf das letzte Neuladen zählt, wie bei der Rangliste.
   const latest = useRef(0);
-  const shown = useRef(initial.entries.length);
+  // Zählt jedes neu geladene Stück; daran sieht `more`, ob seine Einträge noch unter die gezeigten passen.
+  const reloaded = useRef(0);
+  /** So viele Einträge sollen zu sehen sein. */
+  const wanted = useRef(initial.entries.length);
 
-  function show(next: FeedPage) {
-    shown.current = next.entries.length;
-    setPage(next);
-  }
-
-  async function refresh() {
+  async function refresh(): Promise<void> {
     latest.current += 1;
     const current = latest.current;
-    const result = await loadFeed(gameId, null, refreshAmount(shown.current));
+    const amount = refreshAmount(wanted.current);
+    const result = await loadFeed(gameId, null, amount);
     if (current !== latest.current) return;
     setError(result.error);
-    if (!result.error) show(result.page);
+    if (result.error) return;
+    // Inzwischen kam „Mehr laden“ dazu.
+    if (refreshAmount(wanted.current) > amount) return refresh();
+    reloaded.current += 1;
+    wanted.current = result.page.entries.length;
+    setPage(result.page);
   }
 
   async function more(): Promise<string | null> {
-    latest.current += 1;
-    const current = latest.current;
+    const before = reloaded.current;
     const result = await loadFeed(gameId, page.entries.at(-1));
     if (result.error) return result.error;
-    if (current === latest.current) show({ entries: [...page.entries, ...result.page.entries], more: result.page.more });
+    wanted.current += FEED_PAGE;
+    if (before === reloaded.current) {
+      setPage({ entries: [...page.entries, ...result.page.entries], more: result.page.more });
+    } else {
+      await refresh();
+    }
     return null;
   }
 
@@ -50,7 +59,7 @@ type Props = { page: FeedPage; onMore: () => Promise<string | null> };
 export function FeedSection({ page, onMore }: Props) {
   const { message, busy, act } = useAction();
   const [viewing, setViewing] = useState<{ entry: FeedEntry; link: string } | null>(null);
-  const linkOf = usePhotoLinks(page.entries.flatMap((entry) => entry.photo ?? []));
+  const linkOf = usePhotoLinks(page.entries.flatMap((entry) => entry.photo ?? []), page);
   const now = new Date();
   return (
     <section aria-labelledby="feed-title">
