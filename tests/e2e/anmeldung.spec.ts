@@ -4,8 +4,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import pg from 'pg';
 import { anonymousClient, createAccount, latestMail, localSupabase, mailsTo, uniqueEmail } from '../support/local-supabase';
 
-const WRONG_CODE = 'Der Code stimmt nicht oder ist abgelaufen. Fordere einen neuen an.';
-const TOO_SOON = 'Gerade wurde schon ein Code verschickt. Versuch es in einer Minute noch einmal.';
+const WRONG_CODE = 'Der Code stimmt nicht, ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an.';
 
 /** Die lokale Supabase verschickt je Adresse höchstens eine Mail pro Sekunde (im Betrieb: pro Minute). */
 const waitForNextMailAllowed = () => new Promise((resolve) => setTimeout(resolve, 1100));
@@ -231,15 +230,25 @@ test.describe('Grenzfälle', () => {
     await expect(resend).toBeDisabled();
   });
 
-  test('zweites Gerät fordert direkt danach einen Code an: Hinweis statt Fehler', async ({ page, browser }) => {
-    const email = uniqueEmail('anna');
-    await requestCode(page, email);
+  test('#67 G7 Ben fordert am Handy und gleich danach am iPad einen Code an: Der eine Code gilt für ein Gerät', async ({ page, browser }) => {
+    const email = uniqueEmail('ben');
     const ipad = await otherDevice(browser);
     const ipadPage = await ipad.newPage();
+    // Vorher ausgefüllt, denn lokal gilt der Abstand zwischen zwei Mails nur eine Sekunde.
     await ipadPage.goto('/');
     await ipadPage.getByLabel('Deine Mail-Adresse').fill(email);
+    await requestCode(page, email);
+    const refused = ipadPage.waitForResponse((response) => response.url().includes('/auth/v1/otp') && response.status() === 429);
     await ipadPage.getByRole('button', { name: 'Code schicken' }).click();
-    await expect(ipadPage.getByText(TOO_SOON)).toBeVisible();
+    await refused;
+    await expect(ipadPage.getByText(`Wir haben dir einen Code an ${email} geschickt.`)).toBeVisible();
+
+    const { code } = await latestMail(email);
+    expect(await mailsTo(email)).toHaveLength(1);
+    await enterCode(ipadPage, code);
+    await expect(ipadPage.getByLabel(NAME_QUESTION)).toBeVisible();
+    await enterCode(page, code);
+    await expect(page.getByText(WRONG_CODE)).toBeVisible();
     await ipad.close();
   });
 
