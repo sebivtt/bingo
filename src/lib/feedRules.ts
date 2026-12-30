@@ -19,9 +19,18 @@ export type FeedEntry = {
   photo: string | null;
 };
 
-/** Wie viele Einträge beim Neuladen zu holen sind (G24). */
+/** So viele Einträge auf einmal (G24). */
+export const FEED_PAGE = 20;
+
+/** Höchstens so viele liefert die Datenbank auf einmal (`game_feed`). */
+const FEED_LIMIT = 200;
+
+/**
+ * Wie viele Einträge beim Neuladen zu holen sind (G24): so viele, wie schon aufgeklappt waren. Einer unter der Grenze
+ * der Datenbank, weil die App nach einem mehr fragt, um zu wissen, ob es weitergeht; sonst verschwände „Mehr laden“.
+ */
 export function refreshAmount(shown: number): number {
-  return Math.max(20, shown);
+  return Math.min(Math.max(FEED_PAGE, shown), FEED_LIMIT - 1);
 }
 
 /** Wortlaut aus dem Issue #9, „Beispiel“. */

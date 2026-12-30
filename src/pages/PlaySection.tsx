@@ -297,6 +297,25 @@ function cardNames({ game, ownerId, userId, witnesses = [], ownerName = '–' }:
   };
 }
 
+/** Die Fotos dieses Bretts (#9); ein fertiges Hochladen schließt nur die Karte seines eigenen Felds. */
+function useBoardPhotos(
+  { game, ownerId, state, onStale }: BoardProps,
+  placed: Task[],
+  onCells: Parameters<typeof usePhotos>[0]['onCells'],
+  setOpen: (change: (open: Cell | null) => Cell | null) => void,
+) {
+  return usePhotos({
+    gameId: game.id,
+    ownerId,
+    ended: hasEnded(game),
+    cells: state.cells,
+    onCells,
+    // Nach langem Hochladen kann inzwischen eine andere Karte offen sein; die bleibt.
+    onDone: (taskId) => setOpen((current) => (current && taskAt(placed, current)?.id === taskId ? null : current)),
+    onStale,
+  });
+}
+
 /** Meldungen zu gescheitertem Hochladen, wenn die Karte des Felds schon zu ist (#9, G20). */
 function UploadMessages({ messages }: { messages: string[] }) {
   return messages.map((message) => (
@@ -325,16 +344,7 @@ function PlayBoard(props: BoardProps) {
   const own = state.cells.find((cell) => cell.taskId === task?.id);
   const { change, changed, celebrate } = useCheck(props, task, () => setOpen(null));
   const confirming = useConfirming(props, own, () => setOpen(null));
-  const photos = usePhotos({
-    gameId: game.id,
-    ownerId,
-    ended: hasEnded(game),
-    cells: state.cells,
-    onCells: changed,
-    // Nach langem Hochladen kann inzwischen eine andere Karte offen sein; die bleibt.
-    onDone: (taskId) => setOpen((current) => (current && taskAt(placed, current)?.id === taskId ? null : current)),
-    onStale: props.onStale,
-  });
+  const photos = useBoardPhotos(props, placed, changed, setOpen);
   const closeCard = () => {
     photos.closed(task?.id);
     setOpen(null);

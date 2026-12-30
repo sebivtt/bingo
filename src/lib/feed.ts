@@ -1,5 +1,5 @@
 import type { ActionResult } from './auth';
-import type { FeedEntry } from './feedRules';
+import { FEED_PAGE, type FeedEntry } from './feedRules';
 import { run } from './games';
 import { supabase } from './supabase';
 
@@ -19,9 +19,6 @@ type FeedRow = {
 
 /** Ein Stück des Verlaufs; `more`: Darunter gibt es noch ältere Einträge. */
 export type FeedPage = { entries: FeedEntry[]; more: boolean };
-
-/** So viele Einträge auf einmal (G24). */
-export const FEED_PAGE = 20;
 
 /**
  * Der Verlauf eines Spiels, neueste zuerst, ab dem Eintrag nach `after`; leer vor dem Start oder wenn man nicht

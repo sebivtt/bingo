@@ -19,9 +19,33 @@ export function photoSize(width: number, height: number): { width: number; heigh
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-/** Entfernt Metadaten aus einem JPEG (S38). */
+/** Abschnitte eines JPEG mit Metadaten: Exif und XMP, Photoshop, Kommentare. Das Farbprofil gehört nicht dazu. */
+const METADATA_MARKERS = [0xe1, 0xed, 0xfe];
+
+/** Ab hier folgen in einem JPEG nur noch die Bilddaten. */
+const START_OF_PICTURE = 0xda;
+
+/**
+ * Entfernt Metadaten aus einem fertigen JPEG (S38). Die Ortsangaben sind durch das Neumalen schon weg; Safari schreibt
+ * beim Speichern aber einen eigenen Block hinein (Farbraum und Größe), und was darin steht, bestimmt der Browser.
+ */
 export function withoutMetadata(jpeg: Uint8Array): Uint8Array<ArrayBuffer> {
-  return new Uint8Array(jpeg);
+  const kept: number[][] = [];
+  // Hinter der Kennung des Dateiformats (2 Byte) reihen sich Abschnitte: 0xFF, Art, Länge (2 Byte, zählt sich mit).
+  let position = 2;
+  while (jpeg[position] === 0xff && jpeg[position + 1] !== START_OF_PICTURE) {
+    const next = position + 2 + (jpeg[position + 2] ?? 0) * 256 + (jpeg[position + 3] ?? 0);
+    if (!METADATA_MARKERS.includes(jpeg[position + 1] ?? 0)) kept.push([position, next]);
+    position = next;
+  }
+  const parts = [jpeg.subarray(0, 2), ...kept.map(([from, to]) => jpeg.subarray(from, to)), jpeg.subarray(position)];
+  const result = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.length;
+  }
+  return result;
 }
 
 /** Beschreibung eines Fotos für die Vorlesefunktion, z. B. „Foto zu ‚Kopfstand mit Skiern‘“. */

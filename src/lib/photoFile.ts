@@ -1,4 +1,4 @@
-import { photoSize } from './photoRules';
+import { photoSize, withoutMetadata } from './photoRules';
 
 /** Güte des JPEG: Bei 1600 Pixeln bleiben Fotos damit meist deutlich unter 500 KB und sehen auf dem Handy gut aus. */
 const QUALITY = 0.8;
@@ -17,7 +17,8 @@ async function readImage(url: string): Promise<HTMLImageElement | null> {
 
 /**
  * Verkleinert ein Foto und macht ein JPEG daraus, auch aus HEIC, dem Format der iPhone-Kamera (NAW-03, S38). Das Bild
- * wird dafür neu gemalt; dabei bleiben Ortsangaben und andere Metadaten zurück, und die Ausrichtung stimmt schon.
+ * wird dafür neu gemalt; dabei bleiben Ortsangaben zurück, und die Ausrichtung stimmt schon. Was der Browser selbst an
+ * Metadaten hineinschreibt, kommt danach heraus.
  * Liefert `null`, wenn die Datei kein Foto ist.
  */
 export async function shrinkPhoto(file: File): Promise<Blob | null> {
@@ -36,7 +37,8 @@ export async function shrinkPhoto(file: File): Promise<Blob | null> {
     context.fillRect(0, 0, width, height);
     context.imageSmoothingQuality = 'high';
     context.drawImage(image, 0, 0, width, height);
-    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', QUALITY));
+    const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', QUALITY));
+    return jpeg && new Blob([withoutMetadata(new Uint8Array(await jpeg.arrayBuffer()))], { type: 'image/jpeg' });
   } finally {
     URL.revokeObjectURL(url);
   }

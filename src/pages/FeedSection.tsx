@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { FEED_PAGE, loadFeed, type FeedPage } from '../lib/feed';
-import { FEED_MESSAGES, feedLine, feedTime, type FeedEntry } from '../lib/feedRules';
+import { loadFeed, type FeedPage } from '../lib/feed';
+import { FEED_MESSAGES, feedLine, feedTime, refreshAmount, type FeedEntry } from '../lib/feedRules';
 import { photoLabel } from '../lib/photoRules';
 import { ActionMessage, useAction } from './CardActions';
 import { Eyebrow } from './Layout';
@@ -26,7 +26,7 @@ export function useFeed(gameId: string, initial: FeedPage) {
   async function refresh() {
     latest.current += 1;
     const current = latest.current;
-    const result = await loadFeed(gameId, null, Math.max(FEED_PAGE, shown.current));
+    const result = await loadFeed(gameId, null, refreshAmount(shown.current));
     if (current !== latest.current) return;
     setError(result.error);
     if (!result.error) show(result.page);
