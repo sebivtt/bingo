@@ -1,8 +1,8 @@
 // Anmelden am ersten Abend: viele gleichzeitig und mit wackligem Netz (Issue #67, Szenarien S2, G1–G7, V2), in
 // iPhone-Größe mit WebKit gegen die lokale Supabase. Grenzen und verlorene Antworten sind nachgestellt, weil die lokale
-// Supabase viel höhere Grenzen hat. Alle Personen und Adressen sind erfunden.
+// Supabase viel höhere Grenzen hat. Dazu die Meldung zu einem alten Link (Issue #106, dort S1–S3, V1, G1–G5). Alle Personen und Adressen sind erfunden.
 import { expect, test as base, type Page } from '@playwright/test';
-import { latestMail, mailsTo, uniqueEmail } from '../support/local-supabase';
+import { anonymousClient, latestMail, mailsTo, uniqueEmail } from '../support/local-supabase';
 
 const CROWDED = 'Gerade melden sich viele gleichzeitig an. Versuch es in ein paar Minuten noch einmal.';
 const TOO_SOON = 'Gerade wurde schon ein Code verschickt. Versuch es in einer Minute noch einmal.';
@@ -217,4 +217,143 @@ test.describe('die Antwort geht verloren', () => {
     }
     expect(await mailsTo(email)).toHaveLength(0);
   });
+});
+
+/** Löst den Link aus einer Mail auf einem anderen Gerät ein; danach ist er schon benutzt. */
+async function redeemElsewhere(link: string) {
+  const tokenHash = new URL(link).searchParams.get('token_hash') ?? '';
+  const { error } = await anonymousClient().auth.verifyOtp({ token_hash: tokenHash, type: 'email' });
+  expect(error).toBeNull();
+}
+
+/** Ein Link aus einer Mail, die auf einem anderen Gerät angefordert wurde; hier ist keine Anmeldung angefangen. */
+async function linkFromOtherDevice(email: string) {
+  const emailRedirectTo = `${test.info().project.use.baseURL}/`;
+  const { error } = await anonymousClient().auth.signInWithOtp({ email, options: { emailRedirectTo } });
+  expect(error).toBeNull();
+  return (await latestMail(email)).link;
+}
+
+/** Öffnet einen schon benutzten Link, ohne dass hier eine Anmeldung angefangen ist: Mail-Seite mit Meldung. */
+async function openUsedLink(page: Page, email: string) {
+  const link = await linkFromOtherDevice(email);
+  await redeemElsewhere(link);
+  await page.goto(link);
+  await expect(emailField(page)).toBeVisible();
+  await expect(alert(page)).toHaveText(WRONG_CODE);
+  // Lokal genügt Supabase eine Sekunde Abstand bis zur nächsten Mail.
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+}
+
+/** Öffnet einen schon benutzten Link, während hier schon eine Anmeldung angefangen ist: „Code eingeben“ mit Meldung. */
+async function openUsedLinkWhilePending(page: Page, email: string) {
+  await page.clock.install();
+  await requestCode(page, email);
+  const { link } = await latestMail(email);
+  await redeemElsewhere(link);
+  await page.goto(link);
+  await expect(codeField(page)).toBeVisible();
+  await expect(alert(page)).toHaveText(WRONG_CODE);
+}
+
+/** „Code schicken“ gelingt: „Code eingeben“ steht da, ohne Meldung. */
+async function sendsWithoutMessage(page: Page) {
+  await sendButton(page).click();
+  await expect(codeField(page)).toBeVisible();
+  await expect(alert(page)).toHaveCount(0);
+}
+
+test.describe('alter Link, danach ein neuer Code (#106)', () => {
+  const otherEmail = (page: Page) => page.getByRole('button', { name: 'Andere Mail-Adresse' });
+
+  test('S1, G5 neuer Code angefordert: keine alte Meldung; ein falscher Code wird gemeldet, der neue gilt', async ({ page }) => {
+    const email = uniqueEmail('anna');
+    await openUsedLink(page, email);
+    await emailField(page).fill(email);
+    await sendsWithoutMessage(page);
+    const { code } = await latestMail(email, 2);
+    await enterCode(page, code === '123456' ? '654321' : '123456');
+    await expect(alert(page)).toHaveText(WRONG_CODE);
+    await enterCode(page, code);
+    await expect(signedIn(page)).toBeVisible();
+  });
+
+  test('S2, S3 „Neuen Code schicken“: die Meldung ist weg, auch nach „Andere Mail-Adresse“', async ({ page }) => {
+    const email = uniqueEmail('ben');
+    await openUsedLinkWhilePending(page, email);
+    await aMinuteLater(page);
+    await resend(page).click();
+    await latestMail(email, 2);
+    await expect(alert(page)).toHaveCount(0);
+    await otherEmail(page).click();
+    await expect(emailField(page)).toBeVisible();
+    await expect(alert(page)).toHaveCount(0);
+  });
+
+  test('V1 solange kein Code unterwegs ist, bleibt die Meldung stehen', async ({ page }) => {
+    await page.clock.install();
+    await openUsedLink(page, uniqueEmail('anna'));
+    await emailField(page).fill('anna@example.org');
+    await page.clock.fastForward(120_000);
+    await expect(alert(page)).toHaveText(WRONG_CODE);
+  });
+
+  test('G1 erst ohne Netz, dann mit: „Keine Verbindung“, danach „Code eingeben“ ohne Meldung', async ({ page }) => {
+    const email = uniqueEmail('carla');
+    await openUsedLink(page, email);
+    await page.route(address('otp'), (route) => route.abort('connectionreset'));
+    await emailField(page).fill(email);
+    await sendButton(page).click();
+    await expect(alert(page)).toHaveText(OFFLINE);
+    await expect(emailField(page)).toBeVisible();
+    await page.unrouteAll();
+    await sendsWithoutMessage(page);
+  });
+
+  test('G2 der Code ging schon beim vorigen Tippen hinaus: „Code eingeben“ ohne die alte Meldung', async ({ page }) => {
+    const email = uniqueEmail('carla');
+    await openUsedLink(page, email);
+    await loseAnswer(page, 'otp');
+    await emailField(page).fill(email);
+    await sendButton(page).click();
+    await expect(alert(page)).toHaveText(OFFLINE);
+    await page.unrouteAll();
+    await refuse(page, 'otp', minuteLimit(43));
+    await sendsWithoutMessage(page);
+  });
+
+  test('G2 ebenso bei „Neuen Code schicken“: danach „Andere Mail-Adresse“ ohne die alte Meldung', async ({ page }) => {
+    await openUsedLinkWhilePending(page, uniqueEmail('ben'));
+    await aMinuteLater(page);
+    await refuse(page, 'otp', minuteLimit(43));
+    await resend(page).click();
+    await expect(alert(page)).toHaveText(TOO_SOON);
+    await otherEmail(page).click();
+    await expect(emailField(page)).toBeVisible();
+    await expect(alert(page)).toHaveCount(0);
+  });
+
+  test('G3 „Andere Mail-Adresse“ ohne neuen Code: die Meldung steht auch auf der Mail-Seite', async ({ page }) => {
+    await openUsedLinkWhilePending(page, uniqueEmail('ben'));
+    await otherEmail(page).click();
+    await expect(emailField(page)).toBeVisible();
+    await expect(alert(page)).toHaveText(WRONG_CODE);
+  });
+
+  for (const [reason, message, block] of [
+    ['ohne Netz', OFFLINE, (page: Page) => page.route(address('verify'), (route) => route.abort('connectionreset'))],
+    ['bei Andrang', CROWDED, (page: Page) => refuse(page, 'verify', IP_LIMIT)],
+  ] as const) {
+    test(`G4 der Link ließ sich ${reason} nicht prüfen: Auch diese Meldung ist nach „Code schicken“ weg`, async ({ page }) => {
+      const email = uniqueEmail('dora');
+      const link = await linkFromOtherDevice(email);
+      await block(page);
+      await page.goto(link);
+      await expect(alert(page)).toHaveText(message);
+      await page.unrouteAll();
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      await emailField(page).fill(email);
+      await sendsWithoutMessage(page);
+    });
+  }
 });
