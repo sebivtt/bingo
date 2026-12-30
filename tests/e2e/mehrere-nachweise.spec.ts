@@ -3,7 +3,7 @@
 // Die mit `@chromium` markierten Tests laufen zusätzlich mit Chromium: Auf GitHub kann nur er aufnehmen
 // (tests/support/video-support.ts).
 import { randomUUID } from 'node:crypto';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page, type Route } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fakeCamera } from '../support/camera';
 import {
@@ -322,15 +322,16 @@ test.describe('gleichzeitig und ohne Glück', () => {
     await expect(entries(page).first()).not.toContainText('bestätigt');
   });
 
-  test('M16 das Hochladen bricht ab: Meldung, und die Anfrage wartet unverändert weiter', async ({ page }) => {
+  test('M16 der Speicher nimmt das Foto nicht an: Meldung, und die Anfrage wartet unverändert weiter', async ({ page }) => {
     const { gameId, people } = await runningGame(page, 'Anna');
     await openGame(page);
     await askInApp(page);
     const before = await requestOf(gameId, people.Anna);
-    await page.route(PHOTO_UPLOAD, (route) => route.abort('internetdisconnected'));
+    // Reißt nur das Netz ab, wartet das Foto seit #41 auf dem Handy (warteschlange.spec.ts, G36).
+    await page.route(PHOTO_UPLOAD, brokenStorage);
     await cell(page).click();
     await choosePhoto(page);
-    await expect(card(page).getByRole('alert')).toHaveText('Keine Verbindung. Versuch es gleich noch einmal.');
+    await expect(card(page).getByRole('alert')).toHaveText('Das Foto konnte nicht hochgeladen werden. Versuch es noch einmal.');
     await expect(card(page).getByText('Wartet auf Bestätigung', { exact: true })).toBeVisible();
     await expect(buttons(page)).toHaveText(['Foto hinzufügen', 'Anfrage zurückziehen', 'Schließen']);
     expect(await requestOf(gameId, people.Anna)).toEqual(before);
@@ -386,12 +387,12 @@ test.describe('gleichzeitig und ohne Glück', () => {
     await fakeCamera(page);
     await runningGame(page, 'Anna');
     await openGame(page);
-    await page.route(/\/storage\/v1\/object\/evidence/, (route) => route.abort('internetdisconnected'));
+    await page.route(/\/storage\/v1\/object\/evidence/, brokenStorage);
     await cell(page, ALL).click();
     await recordVideo(page);
     await expect(button(page, 'Nochmal hochladen')).toBeVisible();
     await choosePhoto(page);
-    await expect(card(page).getByRole('alert')).toHaveText('Keine Verbindung. Versuch es gleich noch einmal.');
+    await expect(card(page).getByRole('alert')).toHaveText('Das Foto konnte nicht hochgeladen werden. Versuch es noch einmal.');
     await expect(button(page, 'Nochmal hochladen')).toBeVisible();
     await page.unrouteAll();
     await button(page, 'Nochmal hochladen').click();
@@ -419,6 +420,12 @@ test.describe('gleichzeitig und ohne Glück', () => {
     expect(await checkedAt(gameId, people.Anna)).not.toBeNull();
   });
 });
+
+/** Der Speicher ist gestört und nimmt keine Datei an. */
+const brokenStorage = (route: Route) =>
+  route.request().method() === 'POST'
+    ? route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, json: { statusCode: '500', error: 'Internal', message: 'kaputt' } })
+    : route.continue();
 
 /** Annas zweites Gerät: dasselbe Konto über die Schnittstelle. */
 async function clientOf(person: Person): Promise<SupabaseClient> {

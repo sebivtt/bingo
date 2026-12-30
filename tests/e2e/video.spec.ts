@@ -406,19 +406,19 @@ test.describe('Ben wählt aus der Mediathek', () => {
 });
 
 test.describe('wenn etwas nicht klappt', () => {
-  test('G30 ohne Netz: Meldung, Feld offen, nichts im Speicher; mit Netz klappt es', async ({ page, context }) => {
+  test('G30 ohne Netz ein Video aus der Mediathek: Es wartet, nichts im Speicher; mit Netz kommt es an (#41)', async ({ page, context }) => {
     await needsLibraryVideo(page);
     const { gameId, people } = await runningGame(page, 'Ben');
     await openGame(page);
     await cell(page).click();
     await context.setOffline(true);
     await choose(page, library('fahrt-25s.mov'));
-    await expect(card(page).getByRole('alert')).toHaveText('Keine Verbindung. Versuch es gleich noch einmal.');
-    await context.setOffline(false);
+    await expect(cell(page)).toHaveAccessibleName(/, erledigt, wartet auf Netz/);
     expect(await filesOf(gameId)).toEqual([]);
     expect(await checkedAt(gameId, people.Ben)).toBeNull();
-    await choose(page, library('fahrt-25s.mov'));
-    await expect(cell(page)).toHaveAccessibleName(/erledigt/);
+    await context.setOffline(false);
+    await expect(cell(page)).toHaveAccessibleName(/, erledigt$/, { timeout: 15_000 });
+    expect(await filesOf(gameId)).toHaveLength(2);
   });
 
   test('G30 die Aufnahme geht nicht verloren: „Nochmal hochladen“ auch nach dem Schließen der Karte (Prüfung, Befund 1) @chromium', async ({ page }) => {
@@ -426,7 +426,12 @@ test.describe('wenn etwas nicht klappt', () => {
     await fakeCamera(page);
     const { gameId } = await runningGame(page, 'Ben');
     await openGame(page);
-    await page.route(VIDEO_UPLOAD, (route) => route.abort());
+    // Reißt nur das Netz ab, wartet das Video seit #41 auf dem Handy; hier ist der Speicher gestört.
+    await page.route(VIDEO_UPLOAD, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, json: { message: 'kaputt' } })
+        : route.continue(),
+    );
     await startRecorder(page);
     await record(page);
     await recorder(page).getByRole('button', { name: 'Verwenden' }).click();

@@ -206,17 +206,7 @@ test.describe('abhaken', () => {
     await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
   });
 
-  test('G7 ohne Netz bei „Erledigt“: Meldung, das Feld bleibt offen', async ({ page, context }) => {
-    await annaInRunningGame(page);
-    await cellWith(page, GLÜHWEIN).click();
-    await context.setOffline(true);
-    await card(page).getByRole('button', { name: 'Erledigt' }).click();
-    await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
-    await context.setOffline(false);
-    await card(page).getByRole('button', { name: 'Schließen' }).click();
-    await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
-  });
-
+  // Ein Haken ohne Netz wartet seit #41 auf dem Handy (warteschlange.spec.ts, S53).
   test('G7 ohne Netz bei „Doch nicht erledigt“: Meldung, der Haken bleibt', async ({ page, context }) => {
     const { gameId, annaId } = await annaInRunningGame(page);
     await checkFor(gameId, annaId, GLÜHWEIN);

@@ -101,16 +101,20 @@ test.describe('Verbindung reißt ab, das Gerät meldet „online“', () => {
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: 20_000 });
   });
 
-  test('G2 „Erledigt“: Meldung in der Karte, das Feld bleibt offen; danach klappt es', async ({ page }) => {
+  test('G2 „Doch nicht erledigt“: Meldung in der Karte, das Feld bleibt erledigt; danach klappt es („Erledigt“ wartet seit #41)', async ({ page }) => {
     await annaInRunningGame(page);
     await page.getByTestId('brett').getByRole('button', { name: /Aufgabe 7/ }).click();
-    await loseConnection(page);
-    await card(page).getByRole('button', { name: 'Erledigt' }).click();
-    await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
-    await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
-    await page.unrouteAll();
     await card(page).getByRole('button', { name: 'Erledigt' }).click();
     await expect(page.getByText('1 von 25 erledigt')).toBeVisible();
+    await page.getByTestId('brett').getByRole('button', { name: /Aufgabe 7/ }).click();
+    await loseConnection(page);
+    await card(page).getByRole('button', { name: 'Doch nicht erledigt' }).click();
+    await card(page).getByRole('button', { name: 'Zurücknehmen' }).click();
+    await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
+    await expect(page.getByText('1 von 25 erledigt')).toBeVisible();
+    await page.unrouteAll();
+    await card(page).getByRole('button', { name: 'Zurücknehmen' }).click();
+    await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
   });
 
   test('beim Speichern einer Einstellung: dieselbe Meldung', async ({ page }) => {

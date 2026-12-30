@@ -508,7 +508,8 @@ test.describe('S50 neue Fassung der App', () => {
 });
 
 test.describe('V44 ohne Netz bringt jede Aktion die Meldung, nichts ändert sich', () => {
-  test('Carla: abhaken, zurücknehmen, um Bestätigung bitten, bestätigen, ablehnen, austreten', async ({ page: first, context }) => {
+  // Abhaken, Fotos, Videos und Anfragen warten seit #41 auf dem Handy (warteschlange.spec.ts).
+  test('Carla: zurücknehmen, bestätigen, ablehnen, austreten', async ({ page: first, context }) => {
     const { gameId, people } = await gameWith(first, 'Carla');
     await checkFor(gameId, people.Carla.id, [4]);
     const asked = await people.Ben.client.rpc('request_confirmation', {
@@ -528,17 +529,9 @@ test.describe('V44 ohne Netz bringt jede Aktion die Meldung, nichts ändert sich
     await request.getByRole('button', { name: 'Ablehnen' }).click();
     await expect(request.getByRole('alert')).toHaveText(OFFLINE);
 
-    await cell(page, 5).click();
-    await button(page, 'Erledigt').click();
-    await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
-    await button(page, 'Schließen').click();
     await cell(page, 4).click();
     await button(page, 'Doch nicht erledigt').click();
     await button(page, 'Zurücknehmen').click();
-    await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
-    await button(page, 'Schließen').click();
-    await cell(page, 3).click();
-    await button(page, 'Um Bestätigung bitten').click();
     await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
     await button(page, 'Schließen').click();
     await expect(page.getByText('1 von 9 erledigt')).toBeVisible();
