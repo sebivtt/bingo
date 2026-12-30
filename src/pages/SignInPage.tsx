@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { MESSAGES, sendCode, type PendingSignIn } from '../lib/auth';
 import { isValidEmail } from '../lib/email';
+import { OpenInSafariHint } from './InstallHints';
 import { BrandScreen, Eyebrow } from './Layout';
 
 type Props = { notice: string | null; onSent: (pending: PendingSignIn) => void };
@@ -46,6 +47,7 @@ export function SignInPage({ notice, onSent }: Props) {
           Code schicken
         </button>
       </form>
+      <OpenInSafariHint />
     </BrandScreen>
   );
 }

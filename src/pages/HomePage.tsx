@@ -6,6 +6,7 @@ import { listGames } from '../lib/games';
 import { sortGames, summaryLine, type Game } from '../lib/gameRules';
 import { loadWinners } from '../lib/standings';
 import { ConfirmationRequests } from './ConfirmationRequests';
+import { InstallCard } from './InstallHints';
 import { Eyebrow, WorkScreen } from './Layout';
 
 /**
@@ -140,7 +141,8 @@ function NewBingos({ bingos }: { bingos: NewBingo[] }) {
 
 /**
  * Startseite nach der Anmeldung (Issue #3, Bildschirm 4) mit „Meine Spiele“ (Issue #32), als Arbeitsbildschirm (#38);
- * „Spiel beitreten“ neben „Neues Spiel“ (Issue #36). Ganz oben offene Anfragen und neue Bingos, falls es welche gibt (#8).
+ * „Spiel beitreten“ neben „Neues Spiel“ (Issue #36). Ganz oben der Hinweis zum Home-Bildschirm, sobald man in einem Spiel
+ * ist (#73), darunter offene Anfragen und neue Bingos, falls es welche gibt (#8).
  */
 export function HomePage(props: Props) {
   const { name, userId, visit, onNewGame, onJoinGame, onOpenGame, onChangeName, onSignOut } = props;
@@ -150,6 +152,7 @@ export function HomePage(props: Props) {
       <h1>Hallo {name}</h1>
       {state.status === 'loaded' && (
         <>
+          {state.games.length > 0 && <InstallCard />}
           <ConfirmationRequests requests={state.requests} showGame />
           <NewBingos bingos={state.bingos} />
         </>

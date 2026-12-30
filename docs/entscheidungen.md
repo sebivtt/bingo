@@ -425,3 +425,16 @@ Klärung und Szenarien im Issue #67, das #81 (Funkloch bei der Anmeldung) aufgen
 4. **Ein verbrauchter Code wird nur ehrlich gemeldet.** Geht nach dem richtigen Code die Antwort verloren, kam die Anmeldung nie auf dem Handy an; es hilft nur ein neuer Code. Die App verschickt ihn nicht von selbst, weil das die Grenzen schneller aufbrauchen würde.
 5. **Stundengrenze nur vorübergehend auf 100,** von Sebastian eingestellt: `docs/betrieb.md`, „Vor der Anreise“. Mehr verschickt Resend am Tag ohnehin nicht, und dauerhaft könnten Fremde damit viele Mails auslösen.
 6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger.
+
+## 2026-12-30 Hinweis zum Home-Bildschirm (#73)
+
+Klärung und Szenarien im Issue #73.
+
+### Von der KI entschieden
+
+1. **Als eingebauter Browser gilt auf iPhone und iPad:** eine Kennung ohne „Safari/“ oder mit dem Namen einer App, die Links selbst anzeigt (Facebook und Messenger mit „FBAN“ oder „FBAV“, Instagram, WhatsApp, Line, WeChat mit „MicroMessenger“, Snapchat, Telegram). Grund: Safari, Chrome und Firefox nennen auf dem iPhone „Safari/“ in ihrer Kennung; ein Fenster, das eine App selbst zeichnet, tut das ohne eigenes Zutun nicht. Die Namen fangen Apps ab, die „Safari/“ trotzdem ergänzen. Sie stehen in `src/lib/installRules.ts` und sind nicht mit den echten Apps geprüft.
+2. **Was nicht erkannt wird:** Zeigt eine App den Link in dem Safari-Fenster, das Apple dafür anbietet, sieht das für die Seite aus wie Safari; dort erscheint die Karte. Es gibt nie eine Sperre und nie einen Fehler.
+3. **Vom Home-Bildschirm gestartet** erkennt die App an `navigator.standalone`, und das zählt zuerst: Auch dort fehlt „Safari/“ in der Kennung.
+4. **Im eingebauten Browser erscheint die Karte auch nach der Anmeldung nicht,** weil „Zum Home-Bildschirm“ dort meist fehlt. Der Hinweis auf Safari steht nur vor der Anmeldung.
+5. **Schritte anders formuliert als in der Klärung:** Im Safari von iOS 27 gibt es unten keinen Teilen-Knopf mehr. „Teilen“ steckt im Menü neben der Adresse, „Zum Home-Bildschirm“ hinter „Mehr anzeigen“ (im Simulator nachgesehen). Der neue Wortlaut passt zu beiden Fassungen.
+6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Gemerkt wird nur auf dem Gerät, dass der Hinweis geschlossen ist, ohne Personenbezug.

@@ -204,7 +204,7 @@ Die höhere Stundengrenze gilt nur vorübergehend, damit Fremde nicht dauerhaft 
 
 ## Die App auf dem iPhone
 
-In Safari die Adresse öffnen (echt oder Vorschau) → Teilen-Knopf → „Zum Home-Bildschirm“ → „Hinzufügen“. Auf dem Home-Bildschirm steht dann „Pisten-Bingo“ mit dem weißen Berg auf Blauviolett; die App öffnet ohne Adressleiste. Eine Vorschau auf dem Home-Bildschirm bleibt beim Stand ihres Pull Requests und kann danach wieder gelöscht werden.
+In Safari die Adresse öffnen (echt oder Vorschau) → Teilen-Knopf → „Zum Home-Bildschirm“ → „Hinzufügen“. Im Safari von iOS 27 (im Simulator nachgesehen, 30.12.2026) steckt „Teilen“ im Menü links in der Adressleiste und „Zum Home-Bildschirm“ hinter „Mehr anzeigen“. Auf iPhone und iPad zeigt die App diese Schritte selbst, sobald man in einem Spiel ist, bis man „Verstanden“ tippt (#73). Auf dem Home-Bildschirm steht dann „Pisten-Bingo“ mit dem weißen Berg auf Blauviolett; die App öffnet ohne Adressleiste. Eine Vorschau auf dem Home-Bildschirm bleibt beim Stand ihres Pull Requests und kann danach wieder gelöscht werden.
 
 ## Eingeschlafenes Supabase-Projekt wecken
 
