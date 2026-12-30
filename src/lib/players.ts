@@ -1,6 +1,7 @@
 import type { ActionResult } from './auth';
 import { run } from './games';
 import { INVITE_MESSAGES } from './inviteRules';
+import { deleteLeftovers } from './photos';
 import { supabase } from './supabase';
 
 // Zugang der App zur Mitspielerliste (Issue #37, EIN-02). Wer was sehen und ändern darf, entscheidet die Datenbank
@@ -59,10 +60,11 @@ async function change(call: () => PromiseLike<{ data: unknown; error: unknown }>
 /**
  * Entfernt jemanden aus dem eigenen Spiel (M2); die Datenbank erlaubt es nur dem Ersteller und bis zum Spielende.
  * `alreadyGone`: Die Person war schon nicht mehr dabei, meist weil sie gerade selbst ausgetreten ist (Prüfung, B2);
- * das ist kein Fehler, sie kommt dann nur nicht unter „Entfernt“.
+ * das ist kein Fehler, sie kommt dann nur nicht unter „Entfernt“. Ihre Fotos löscht die App gleich aus dem Speicher (#9, G23).
  */
 export async function removePlayer(gameId: string, userId: string): Promise<{ error: ActionResult; alreadyGone: boolean }> {
   const { error, refusal } = await attempt(() => supabase.rpc('remove_player', { game: gameId, player: userId }));
+  if (!error) void deleteLeftovers();
   return { error, alreadyGone: refusal === 'not_a_player' };
 }
 

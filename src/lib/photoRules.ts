@@ -1,0 +1,46 @@
+// Regeln zu Fotos, die ohne Datenbank gelten (Issue #9, NAW-01, NAW-03): Größe und Wortlaut. Wer hochladen, ansehen und
+// löschen darf, prüfen Datenbank und Speicher selbst (supabase/migrations/20261230120000_photos.sql).
+
+/** Wortlaut aus dem Issue #9, „Beispiel“; `changed` und `unavailable` hat die KI ergänzt. */
+export const PHOTO_MESSAGES = {
+  uploading: 'Foto wird hochgeladen …',
+  uploadFailed: 'Das Foto konnte nicht hochgeladen werden. Versuch es noch einmal.',
+  notAPhoto: 'Diese Datei ist kein Foto.',
+  changed: 'Das Foto hat sich inzwischen geändert.',
+  unavailable: 'Das Foto lädt gerade nicht.',
+} as const;
+
+/** Höchstens so viele Pixel an der langen Seite; mehr braucht kein Handy, und der Speicher ist knapp. */
+const LONG_SIDE_MAX = 1600;
+
+/** Größe eines Fotos nach dem Verkleinern; kleinere bleiben, wie sie sind. */
+export function photoSize(width: number, height: number): { width: number; height: number } {
+  const scale = Math.min(1, LONG_SIDE_MAX / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** Beschreibung eines Fotos für die Vorlesefunktion, z. B. „Foto zu ‚Kopfstand mit Skiern‘“. */
+export function photoLabel(taskText: string): string {
+  return `Foto zu ‚${taskText}‘`;
+}
+
+/** Rückfrage vor dem Löschen des eigenen Fotos; nach dem Spielende bleibt der Haken (S35). */
+export function deletePhotoQuestion(taskText: string, ended: boolean): string {
+  return ended ? 'Foto löschen?' : `Foto löschen und Haken bei ‚${taskText}‘ zurücknehmen?`;
+}
+
+/** „Annas“, nach einem Zischlaut mit Auslassungszeichen: „Jonas’“. */
+function possessive(name: string): string {
+  return /(s|ß|x|z|ce)$/i.test(name) ? `${name}’` : `${name}s`;
+}
+
+/** Rückfrage des Erstellers vor dem Entfernen eines fremden Fotos (S34); nach dem Spielende bleibt der Haken (S35). */
+export function removePhotoQuestion(name: string, ended: boolean): string {
+  const question = `${possessive(name)} Foto entfernen?`;
+  return ended ? question : `${question} Das Feld ist dann wieder offen.`;
+}
+
+/** Hinweis an die Person, deren Foto der Ersteller entfernt hat (S34). */
+export function removedByLabel(creatorName: string): string {
+  return `${creatorName} hat dein Foto entfernt.`;
+}

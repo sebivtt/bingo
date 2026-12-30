@@ -7,7 +7,7 @@ import { berlinToday, type ProofType } from './gameRules';
 
 /**
  * Ein Feld auf dem Brett eines Mitspielers: welche Aufgabe dort liegt, falls erledigt, wann, und die Anfrage um
- * Bestätigung, falls es eine gibt (#8).
+ * Bestätigung (#8) oder das Foto (#9), falls es eins gibt.
  */
 export type BoardCell = {
   taskId: string;
@@ -15,6 +15,10 @@ export type BoardCell = {
   column: number;
   checkedAt: string | null;
   confirmation?: CellConfirmation | null;
+  /** Die Datei im Speicher. */
+  photo?: string | null;
+  /** Der Ersteller hat das Foto entfernt; das erfährt nur, wer es hochgeladen hat (#9, S34). */
+  photoRemoved?: boolean;
 };
 
 /** Wortlaut aus dem Issue #6, „Beispiel“. */
@@ -48,7 +52,7 @@ export function doneLabel(cells: BoardCell[], size: number, freeCell: boolean): 
   return `${done} von ${size * size} erledigt`;
 }
 
-/** Ob sich ein Feld hier mit „Erledigt“ abhaken lässt: nur ohne Nachweis; Foto und Video kommen mit #9 und #10. */
+/** Ob sich ein Feld hier mit „Erledigt“ abhaken lässt: nur ohne Nachweis. */
 export function canCheckHere(proofTypes: ProofType[]): boolean {
   return proofTypes.length === 1 && proofTypes[0] === 'none';
 }
@@ -56,6 +60,11 @@ export function canCheckHere(proofTypes: ProofType[]): boolean {
 /** Ob ein Feld über eine Bestätigung erledigt wird (#8, V32); mehrere erlaubte Nachweise kommen mit #50. */
 export function needsConfirmation(proofTypes: ProofType[]): boolean {
   return proofTypes.length === 1 && proofTypes[0] === 'confirmation';
+}
+
+/** Ob ein Feld über ein Foto erledigt wird (#9, V36); mehrere erlaubte Nachweise kommen mit #50. */
+export function needsPhoto(proofTypes: ProofType[]): boolean {
+  return proofTypes.length === 1 && proofTypes[0] === 'photo';
 }
 
 /** Ob das Feld gerade auf eine Bestätigung wartet (#8). */

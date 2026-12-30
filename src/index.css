@@ -1073,6 +1073,95 @@ button.danger.leave {
   margin-top: var(--space-m);
 }
 
+/* --- Fotos und Verlauf (#9) --- */
+
+/* Ganz zu sehen, aber nie so hoch, dass die Knöpfe darunter verschwinden. */
+.card-photo {
+  display: block;
+  width: 100%;
+  max-height: 45dvh;
+  margin: 0 0 var(--space-l);
+  border-radius: var(--radius-control);
+  object-fit: contain;
+}
+
+.feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed li + li {
+  margin-top: var(--space-l);
+  padding-top: var(--space-l);
+  border-top: 1px solid var(--color-line);
+}
+
+.card .feed p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.card .feed .feed-time {
+  font-size: 1rem;
+}
+
+.card .feed + .message,
+.card .feed ~ button {
+  margin-top: var(--space-l);
+}
+
+button.photo-button {
+  width: 100%;
+  margin: var(--space-s) 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: none;
+}
+
+/* Im Verlauf ein Ausschnitt in fester Höhe, damit nichts springt, während die Fotos laden. */
+.feed-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-control);
+  object-fit: cover;
+}
+
+.photo-loading {
+  min-height: 8rem;
+  background: var(--color-line);
+}
+
+.photo-missing {
+  display: block;
+  margin: var(--space-s) 0 var(--space-l);
+}
+
+/* Ein Foto über den ganzen Bildschirm, auch unter Uhrzeit und Aussparung; der Knopf bleibt erreichbar. */
+.photo-viewer[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: calc(env(safe-area-inset-top) + var(--space-m)) var(--gutter) calc(env(safe-area-inset-bottom) + var(--space-l));
+  border: none;
+  color: var(--white);
+  background: var(--navy);
+}
+
+.photo-full {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
 /* Wie die übrigen Felder; mindestens 16 px Schrift, sonst vergrößert Safari die Seite beim Tippen. */
 textarea {
   width: 100%;

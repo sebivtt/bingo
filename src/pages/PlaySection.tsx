@@ -14,6 +14,7 @@ import type { ConfirmationActions, Witness } from './ConfirmationCard';
 import { Eyebrow, WorkScreen } from './Layout';
 import { PlayCard, type CardMode } from './PlayCard';
 import { ProofIcons } from './ProofIcons';
+import { usePhotos } from './usePhotos';
 
 /** Aufgaben und Brett einer Person, wie zuletzt geladen. */
 export type PlayState = { tasks: Task[]; cells: BoardCell[] };
@@ -161,6 +162,8 @@ type BoardProps = {
   onChanged?: () => void;
   /** Wen man bei „Wer war dabei?“ nennen kann (#8); nur auf dem eigenen Brett. */
   witnesses?: Witness[];
+  /** Fremdes Brett: wie die Person heißt (#9, S34). */
+  ownerName?: string;
   /** Der Stand hier ist veraltet, z. B. weil Carla inzwischen bestätigt hat (#8, G16): neu laden. */
   onStale: () => void;
 };
@@ -175,31 +178,36 @@ function withConfirmation(cells: BoardCell[], taskId: string, confirmation: Cell
   return cells.map((cell) => (cell.taskId === taskId ? { ...cell, confirmation } : cell));
 }
 
+const hasEnded = (game: Game) => gameStatus(game, new Date()) === 'ended';
+
 /** Was die Karte erlaubt: fremdes Brett nur lesen (V16), eigenes nach dem Ende nichts mehr (V15), sonst spielen. */
 function cardModeOf(game: Game, ownerId: string, userId: string): CardMode {
   if (ownerId !== userId) return 'other';
-  return gameStatus(game, new Date()) === 'ended' ? 'ended' : 'play';
+  return hasEnded(game) ? 'ended' : 'play';
 }
 
 /**
  * „Erledigt“ und „Doch nicht erledigt“: erst speichern, dann anzeigen und die Karte schließen; sonst bleibt sie mit der
- * Meldung offen und nichts ändert sich (G7). `celebrate` zählt hoch, wenn der eigene Haken eine Reihe schließt (#7, S10).
+ * Meldung offen und nichts ändert sich (G7). `changed` übernimmt den neuen Stand, auch nach einem Foto (#9); `celebrate`
+ * zählt dabei hoch, wenn der eigene Haken eine Reihe schließt (#7, S10).
  */
 function useCheck({ game, state, setState, onChanged }: BoardProps, task: Task | undefined, close: () => void) {
   const [celebrate, setCelebrate] = useState(0);
   const lines = (cells: BoardCell[]) => fullLines(cells, game.size, game.freeCell).length;
+  const changed = (change: (cells: BoardCell[]) => BoardCell[], before: BoardCell[]) => {
+    if (lines(change(before)) > lines(before)) setCelebrate((count) => count + 1);
+    setState((current) => current && { ...current, cells: change(current.cells) });
+    onChanged?.();
+  };
   const change = async (checked: boolean): Promise<string | null> => {
     if (!task) return null;
     const result = checked ? await checkCell(task.id) : { checkedAt: null, error: await uncheckCell(task.id) };
     if (result.error) return result.error;
-    const cells = withChecked(state.cells, task.id, result.checkedAt);
-    if (lines(cells) > lines(state.cells)) setCelebrate((count) => count + 1);
-    setState((current) => current && { ...current, cells: withChecked(current.cells, task.id, result.checkedAt) });
+    changed((cells) => withChecked(cells, task.id, result.checkedAt), state.cells);
     close();
-    onChanged?.();
     return null;
   };
-  return { change, celebrate };
+  return { change, changed, celebrate };
 }
 
 /**
@@ -281,6 +289,23 @@ function CorrectDialog({ game, placed, cell, onSaved, onClose }: CorrectProps) {
   );
 }
 
+/** Wie der Ersteller heißt und, auf einem fremden Brett, wem es gehört und ob man dort Fotos entfernen darf (#9). */
+function cardNames({ game, ownerId, userId, witnesses = [], ownerName = '–' }: BoardProps) {
+  return {
+    creatorName: witnesses.find((player) => player.userId === game.creatorId)?.name ?? 'Der Ersteller',
+    other: ownerId === userId ? null : { name: ownerName, ended: hasEnded(game), mayRemove: game.creatorId === userId },
+  };
+}
+
+/** Meldungen zu gescheitertem Hochladen, wenn die Karte des Felds schon zu ist (#9, G20). */
+function UploadMessages({ messages }: { messages: string[] }) {
+  return messages.map((message) => (
+    <p key={message} className="message" role="alert">
+      {message}
+    </p>
+  ));
+}
+
 /**
  * Zähler, Brett und Karte eines gestarteten Spiels. Der Ersteller korrigiert von der Karte aus (S8), mit dem Fenster
  * aus #33; „Speichern und weiter“ folgt dabei den Feldern seines eigenen Bretts.
@@ -298,8 +323,22 @@ function PlayBoard(props: BoardProps) {
   const mode = cardModeOf(game, ownerId, userId);
   const task = open ? taskAt(placed, open) : undefined;
   const own = state.cells.find((cell) => cell.taskId === task?.id);
-  const { change, celebrate } = useCheck(props, task, () => setOpen(null));
+  const { change, changed, celebrate } = useCheck(props, task, () => setOpen(null));
   const confirming = useConfirming(props, own, () => setOpen(null));
+  const photos = usePhotos({
+    gameId: game.id,
+    ownerId,
+    ended: hasEnded(game),
+    cells: state.cells,
+    onCells: changed,
+    // Nach langem Hochladen kann inzwischen eine andere Karte offen sein; die bleibt.
+    onDone: (taskId) => setOpen((current) => (current && taskAt(placed, current)?.id === taskId ? null : current)),
+    onStale: props.onStale,
+  });
+  const closeCard = () => {
+    photos.closed(task?.id);
+    setOpen(null);
+  };
 
   return (
     <>
@@ -313,6 +352,7 @@ function PlayBoard(props: BoardProps) {
           setOpen(cell);
         }}
       />
+      <UploadMessages messages={photos.messages(placed, task?.id)} />
       {mode === 'play' && <Celebration count={celebrate} />}
       {open && correcting && (
         <CorrectDialog game={game} placed={placed} cell={open} onSaved={saved} onClose={() => setOpen(null)} />
@@ -324,11 +364,13 @@ function PlayBoard(props: BoardProps) {
           task={task}
           own={own}
           confirming={confirming}
+          photos={photos.actionsFor(own)}
+          {...cardNames(props)}
           mode={mode}
           onCorrect={game.creatorId === userId && mode === 'play' ? () => setCorrecting(true) : null}
           onCheck={() => change(true)}
           onUncheck={() => change(false)}
-          onClose={() => setOpen(null)}
+          onClose={closeCard}
         />
       )}
     </>
@@ -353,7 +395,7 @@ function ReloadFailed({ message, onRetry }: { message: string; onRetry: () => vo
 }
 
 /**
- * Rangliste (#7) und offene Anfragen (#8), soweit sie das Brett angehen: neu laden, und die Meldung, wenn das scheitert.
+ * Rangliste (#7), offene Anfragen (#8) und Verlauf (#9), soweit sie das Brett angehen: neu laden, und die Meldung, wenn das scheitert.
  */
 export type RankingSync = { refresh: () => void; error: string | null };
 
@@ -391,10 +433,17 @@ export function OwnBoard({ game, userId, initial, ranking, witnesses }: OwnProps
 /** Wessen Brett man ansieht; aus der Mitspielerliste oder der Rangliste. */
 export type BoardOwner = { userId: string; name: string };
 
-type OtherProps = { game: Game; userId: string; player: BoardOwner; onBack: () => void };
+type OtherProps = {
+  game: Game;
+  userId: string;
+  player: BoardOwner;
+  /** Der Ersteller hat ein Foto entfernt (#9, S34). */
+  onChanged: () => void;
+  onBack: () => void;
+};
 
-/** „Brett von Ben“ (S7): nur lesen, Stand beim Öffnen und beim Zurückkehren in die App. */
-export function OtherBoardScreen({ game, userId, player, onBack }: OtherProps) {
+/** „Brett von Ben“ (S7): nur lesen; der Ersteller kann Fotos entfernen (#9). Stand beim Öffnen und beim Zurückkehren in die App. */
+export function OtherBoardScreen({ game, userId, player, onChanged, onBack }: OtherProps) {
   const { state, setState, error, retry } = usePlay(game.id, player.userId, null);
   // Mit geschweiften Klammern, damit nichts zurückgegeben wird: `scrollTo` liefert in neuem Chrome einen Wert, den React
   // beim Schließen als Aufräumfunktion aufriefe; danach war die ganze App weiß (#90).
@@ -414,6 +463,8 @@ export function OtherBoardScreen({ game, userId, player, onBack }: OtherProps) {
           userId={userId}
           state={state}
           setState={setState}
+          ownerName={player.name}
+          onChanged={onChanged}
           onStale={retry}
         />
       )}

@@ -45,27 +45,47 @@ export function CheckButton({ onCheck }: { onCheck: SaveAction }) {
   );
 }
 
-/** „Doch nicht erledigt“ mit Rückfrage (S5), auch für bestätigte Felder (#8, S25). */
-export function UncheckButton({ text, onUncheck }: { text: string; onUncheck: SaveAction }) {
+type ConfirmedProps = {
+  label: string;
+  question: string;
+  /** Beschriftung des Knopfs, der die Rückfrage bestätigt. */
+  confirmLabel: string;
+  onConfirm: SaveAction;
+};
+
+/** Ein Knopf mit Rückfrage in der Karte selbst, damit nicht zwei Fenster übereinanderliegen (#6). */
+export function ConfirmedAction({ label, question, confirmLabel, onConfirm }: ConfirmedProps) {
   const { message, busy, act } = useAction();
   const [confirming, setConfirming] = useState(false);
   if (!confirming) {
     return (
       <button type="button" className="outline" onClick={() => setConfirming(true)}>
-        Doch nicht erledigt
+        {label}
       </button>
     );
   }
   return (
     <>
-      <p>{uncheckQuestion(text)}</p>
+      <p>{question}</p>
       <ActionMessage message={message} />
-      <button type="button" disabled={busy} onClick={() => void act(onUncheck)}>
-        Zurücknehmen
+      <button type="button" disabled={busy} onClick={() => void act(onConfirm)}>
+        {confirmLabel}
       </button>
       <button type="button" className="secondary" disabled={busy} onClick={() => setConfirming(false)}>
         Abbrechen
       </button>
     </>
+  );
+}
+
+/** „Doch nicht erledigt“ mit Rückfrage (S5), auch für bestätigte Felder (#8, S25). */
+export function UncheckButton({ text, onUncheck }: { text: string; onUncheck: SaveAction }) {
+  return (
+    <ConfirmedAction
+      label="Doch nicht erledigt"
+      question={uncheckQuestion(text)}
+      confirmLabel="Zurücknehmen"
+      onConfirm={onUncheck}
+    />
   );
 }
