@@ -1,5 +1,7 @@
 // Video als Nachweis (Issue #10, Szenarien S39–S47, V40, G25–G30, S62), in iPhone-Größe mit WebKit gegen die lokale
 // Supabase. Tom (Ersteller), Ben, Carla, alle Adressen, Aufgaben, Orte und Videos sind erfunden, auch die Kamera.
+// Die mit `@chromium` markierten Tests laufen zusätzlich mit Chromium: Auf GitHub kann nur er aufnehmen und abspielen
+// (tests/support/video-support.ts). Alles andere mit echten Videos prüft nur ein Lauf auf dem Mac.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test as base, expect, type Page } from '@playwright/test';
@@ -19,6 +21,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { LOCATION_MARK, cameraPhoto } from '../support/photo';
+import { needsLibraryVideo, needsRecording } from '../support/video-support';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
 const test = base.extend({ serviceWorkers: 'block' });
@@ -146,13 +149,15 @@ const middle = (page: Page) =>
   });
 
 test.describe('Ben nimmt in der App auf', () => {
-  test('S39 aufnehmen, verwenden: Feld erledigt, Vorschaubild mit Länge, im Verlauf', async ({ page }) => {
+  test.beforeEach(({ page }) => needsRecording(page));
+
+  test('S39 aufnehmen, verwenden: Feld erledigt, Vorschaubild mit Länge, im Verlauf @chromium', async ({ page }) => {
     await fakeCamera(page);
     const { gameId } = await runningGame(page, 'Ben');
     await openGame(page);
     await startRecorder(page);
     const box = await recorder(page).boundingBox();
-    expect(box).toMatchObject({ x: 0, y: 0, width: 390 });
+    expect(box).toMatchObject({ x: 0, y: 0, width: page.viewportSize()!.width });
     await record(page, 2500);
     expect(await cameraRuns(page)).toBe(false);
     expect(await filesOf(gameId)).toEqual([]);
@@ -169,9 +174,11 @@ test.describe('Ben nimmt in der App auf', () => {
     expect([width, height]).toEqual([360, 640]);
     // „seagreen“ und „darkorange“ haben beide deutlich mehr Grün als Blau oder umgekehrt Rot; Weiß und Schwarz nicht.
     expect(Math.max(...color.slice(0, 3)) - Math.min(...color.slice(0, 3))).toBeGreaterThan(60);
+    await thumb(page).click();
+    await expect.poll(() => viewer(page).locator('video').evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(0.3);
   });
 
-  test('S39 beim Hochladen steht der Fortschritt da; bis dahin ist das Feld offen', async ({ page }) => {
+  test('S39 beim Hochladen steht der Fortschritt da; bis dahin ist das Feld offen @chromium', async ({ page }) => {
     await fakeCamera(page);
     const { gameId, people } = await runningGame(page, 'Ben');
     await openGame(page);
@@ -191,7 +198,7 @@ test.describe('Ben nimmt in der App auf', () => {
     await expect(cell(page)).toHaveAccessibleName(/erledigt/);
   });
 
-  test('S40 bei 0:30 stoppt die Aufnahme von selbst', async ({ page }) => {
+  test('S40 bei 0:30 stoppt die Aufnahme von selbst @chromium', async ({ page }) => {
     test.setTimeout(90_000);
     await fakeCamera(page);
     await runningGame(page, 'Ben');
@@ -204,7 +211,7 @@ test.describe('Ben nimmt in der App auf', () => {
     await expect(feed(page).getByRole('listitem').first()).toContainText('0:30');
   });
 
-  test('S41 „Neu aufnehmen“ und „Abbrechen“: Die erste Aufnahme wird nie hochgeladen, die Kamera geht aus', async ({ page }) => {
+  test('S41 „Neu aufnehmen“ und „Abbrechen“: Die erste Aufnahme wird nie hochgeladen, die Kamera geht aus @chromium', async ({ page }) => {
     await fakeCamera(page);
     const { gameId } = await runningGame(page, 'Ben');
     await openGame(page);
@@ -222,7 +229,7 @@ test.describe('Ben nimmt in der App auf', () => {
     expect(await filesOf(gameId)).toHaveLength(2);
   });
 
-  test('„Abbrechen“ schaltet die Kamera aus und ändert nichts', async ({ page }) => {
+  test('„Abbrechen“ schaltet die Kamera aus und ändert nichts @chromium', async ({ page }) => {
     await fakeCamera(page);
     const { gameId } = await runningGame(page, 'Ben');
     await openGame(page);
@@ -235,7 +242,7 @@ test.describe('Ben nimmt in der App auf', () => {
     expect(await filesOf(gameId)).toEqual([]);
   });
 
-  test('Rückkamera zuerst, mit Ton und in 720p; „Kamera wechseln“ nimmt die Frontkamera', async ({ page }) => {
+  test('Rückkamera zuerst, mit Ton und in 720p; „Kamera wechseln“ nimmt die Frontkamera @chromium', async ({ page }) => {
     await fakeCamera(page);
     await runningGame(page, 'Ben');
     await openGame(page);
@@ -247,7 +254,7 @@ test.describe('Ben nimmt in der App auf', () => {
     expect(second).toMatchObject({ audio: true, video: { facingMode: 'user' } });
   });
 
-  test('G29 ein Anruf unterbricht: Das Bisherige lässt sich verwenden', async ({ page }) => {
+  test('G29 ein Anruf unterbricht: Das Bisherige lässt sich verwenden @chromium', async ({ page }) => {
     await fakeCamera(page);
     await runningGame(page, 'Ben');
     await openGame(page);
@@ -260,7 +267,7 @@ test.describe('Ben nimmt in der App auf', () => {
     await expect(cell(page)).toHaveAccessibleName(/erledigt/);
   });
 
-  test('G29 App verlassen während der Aufnahme: Sie stoppt', async ({ page }) => {
+  test('G29 App verlassen während der Aufnahme: Sie stoppt @chromium', async ({ page }) => {
     await fakeCamera(page);
     await runningGame(page, 'Ben');
     await openGame(page);
@@ -275,6 +282,7 @@ test.describe('Ben nimmt in der App auf', () => {
   });
 
   test('G28 Kamera verweigert: Meldung; die Mediathek geht weiterhin', async ({ page }) => {
+    await needsLibraryVideo(page);
     await fakeCamera(page, { denied: true });
     await runningGame(page, 'Ben');
     await openGame(page);
@@ -288,6 +296,8 @@ test.describe('Ben nimmt in der App auf', () => {
 });
 
 test.describe('Ben wählt aus der Mediathek', () => {
+  test.beforeEach(({ page }) => needsLibraryVideo(page));
+
   test('S42 25 Sekunden: gleich groß, ohne Ortsangaben, spielbar', async ({ page }) => {
     const { gameId, people } = await runningGame(page, 'Ben');
     await openGame(page);
@@ -397,6 +407,7 @@ test.describe('Ben wählt aus der Mediathek', () => {
 
 test.describe('wenn etwas nicht klappt', () => {
   test('G30 ohne Netz: Meldung, Feld offen, nichts im Speicher; mit Netz klappt es', async ({ page, context }) => {
+    await needsLibraryVideo(page);
     const { gameId, people } = await runningGame(page, 'Ben');
     await openGame(page);
     await cell(page).click();
@@ -410,7 +421,8 @@ test.describe('wenn etwas nicht klappt', () => {
     await expect(cell(page)).toHaveAccessibleName(/erledigt/);
   });
 
-  test('G30 die Aufnahme geht nicht verloren: „Nochmal hochladen“ auch nach dem Schließen der Karte (Prüfung, Befund 1)', async ({ page }) => {
+  test('G30 die Aufnahme geht nicht verloren: „Nochmal hochladen“ auch nach dem Schließen der Karte (Prüfung, Befund 1) @chromium', async ({ page }) => {
+    await needsRecording(page);
     await fakeCamera(page);
     const { gameId } = await runningGame(page, 'Ben');
     await openGame(page);
@@ -433,6 +445,7 @@ test.describe('wenn etwas nicht klappt', () => {
   });
 
   test('Auswahl abgebrochen oder Escape bei der Aufnahme: Die Karte bleibt offen (Prüfung, Befund 2)', async ({ page }) => {
+    await needsRecording(page);
     await fakeCamera(page);
     await runningGame(page, 'Ben');
     await openGame(page);
@@ -449,6 +462,7 @@ test.describe('wenn etwas nicht klappt', () => {
   });
 
   test('G30 der Upload bricht ab: Meldung, Feld offen, auch das Vorschaubild bleibt nicht liegen', async ({ page }) => {
+    await needsLibraryVideo(page);
     const { gameId, people } = await runningGame(page, 'Ben');
     await openGame(page);
     await page.route(VIDEO_UPLOAD, (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 500, json: { message: 'kaputt' } }) : route.continue()));
@@ -460,6 +474,7 @@ test.describe('wenn etwas nicht klappt', () => {
   });
 
   test('V40 das Spiel ist inzwischen vorbei: „Das Spiel ist vorbei.“, keine Datei bleibt', async ({ page }) => {
+    await needsLibraryVideo(page);
     const { gameId } = await runningGame(page, 'Ben');
     await openGame(page);
     await cell(page).click();
@@ -472,6 +487,7 @@ test.describe('wenn etwas nicht klappt', () => {
 
 test.describe('die anderen', () => {
   test('S47 Carla tippt im Verlauf aufs Vorschaubild: bildschirmfüllend, mit Ton; vorher spielt nichts', async ({ page }) => {
+    await needsLibraryVideo(page);
     const { gameId, people } = await runningGame(page, 'Carla');
     await videoFrom(page, people.Ben, gameId);
     const loaded: string[] = [];
@@ -492,6 +508,7 @@ test.describe('die anderen', () => {
   });
 
   test('S47 Carla öffnet Bens Brett: Die Karte zeigt das Video, ohne Knöpfe zum Ändern', async ({ page }) => {
+    await needsLibraryVideo(page);
     const { gameId, people } = await runningGame(page, 'Carla');
     await videoFrom(page, people.Ben, gameId);
     await openGame(page);
