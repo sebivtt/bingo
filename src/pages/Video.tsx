@@ -65,15 +65,18 @@ export function VideoButton({ video, seconds, text, title, linkOf, className }: 
   const label = photoLabel(text, 'Video');
   const link = linkOf(video);
   const picture = <Photo link={linkOf(thumbnailOf(video))} label={label} className={className} missing={VIDEO_MESSAGES.unavailable} />;
-  if (!link) return picture;
+  const button = link && (
+    <button type="button" className="photo-button video-button" aria-label={`${label} abspielen`} onClick={() => setPlaying(link)}>
+      {picture}
+      <span className="video-length" aria-hidden="true">
+        ▶ {clock(seconds)}
+      </span>
+    </button>
+  );
   return (
     <>
-      <button type="button" className="photo-button video-button" aria-label={`${label} abspielen`} onClick={() => setPlaying(link)}>
-        {picture}
-        <span className="video-length" aria-hidden="true">
-          ▶ {clock(seconds)}
-        </span>
-      </button>
+      {button || picture}
+      {/* Unabhängig vom Link: Geht er im Funkloch verloren, bliebe sonst auch die Meldung beim Sichern nicht stehen (#42, G44). */}
       {playing && <VideoViewer video={video} link={playing} title={title} onClose={() => setPlaying(null)} />}
     </>
   );

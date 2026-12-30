@@ -1,11 +1,14 @@
 import { MESSAGES, type ActionResult } from './auth';
-import { isOffline } from './connection';
+import { answerWithin, isOffline } from './connection';
 import { download } from './download';
 import { run } from './games';
 import { forgetLink, photoLinks } from './photos';
 
 // Fotos und Videos vom Speicher über das Teilen-Menü in die Mediathek (Issue #42, NAW-06). Wer eine Datei laden darf,
 // prüfen Datenbank und Speicher selbst (`may_see_evidence`); hier entsteht nur derselbe befristete Link wie beim Ansehen.
+
+/** So lange dürfen die Links auf sich warten lassen, in Millisekunden; im Funkloch kämen sie sonst nie, und nichts stünde da. */
+const LINKS_MS = 10_000;
 
 /** So viele Dateien eines Pakets laden gleichzeitig. */
 const AT_ONCE = 4;
@@ -29,7 +32,7 @@ export function fileLoader() {
   let stopped = new AbortController();
 
   async function fetchFile(path: string, signal: AbortSignal, onPercent: (percent: number) => void) {
-    const link = (await photoLinks([path])).get(path);
+    const link = (await answerWithin(photoLinks([path]), LINKS_MS))?.get(path);
     if (!link) return { data: null, error: isOffline() ? MESSAGES.offline : MESSAGES.failed };
     const result = await run(() => download(link, signal, onPercent));
     if (result.error && !signal.aborted) forgetLink(link);
@@ -61,7 +64,8 @@ export function fileLoader() {
       const { signal } = stopped;
       forget([...kept.keys()].filter((path) => !paths.includes(path)));
       // Alle Links auf einmal; einzeln wären es bei einem Paket 20 Abfragen.
-      await photoLinks(paths.filter((path) => !ready.has(path)));
+      const links = await answerWithin(photoLinks(paths.filter((path) => !ready.has(path))), LINKS_MS);
+      if (!links) return { files: null, error: signal.aborted ? null : MESSAGES.offline };
       const files: Blob[] = [];
       let [next, done, error] = [0, 0, null as ActionResult];
       const work = async () => {
