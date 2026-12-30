@@ -417,7 +417,7 @@ test.describe('wenn etwas nicht klappt', () => {
     expect(await filesOf(gameId)).toEqual([]);
     expect(await checkedAt(gameId, people.Ben)).toBeNull();
     await context.setOffline(false);
-    await expect(cell(page)).toHaveAccessibleName(/, erledigt$/, { timeout: 15_000 });
+    await expect(cell(page)).toHaveAccessibleName(/, erledigt(?!, wartet)/, { timeout: 15_000 });
     expect(await filesOf(gameId)).toHaveLength(2);
   });
 

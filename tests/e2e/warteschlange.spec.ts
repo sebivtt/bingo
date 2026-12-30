@@ -33,6 +33,8 @@ import {
 const RUECKWAERTS = 'Rückwärts fahren';
 const KOPFSTAND = 'Kopfstand mit Skiern';
 const WAITS = 'Wartet auf Netz. Wird automatisch gesendet, sobald du Empfang hast und die App offen ist.';
+/** Erledigt und gesendet; dahinter nennt die Vorlesefunktion noch den Nachweis. */
+const DONE = /, erledigt(?!, wartet)/;
 const PHOTO = 1;
 const VIDEO = 2;
 const REQUEST = 3;
@@ -51,10 +53,10 @@ const queue = (page: Page) => page.getByTestId('warteschlange').filter({ visible
 /** Die Meldungen zu Einträgen, die nicht angenommen wurden oder nicht hinausgehen. */
 const news = (page: Page) => page.getByTestId('warteschlange-meldung').filter({ visible: true });
 
-async function account(name: string): Promise<{ person: Person; email: string }> {
+async function account(name: string): Promise<Person> {
   const email = uniqueEmail(name.toLowerCase());
   const id = await createAccount(email, name);
-  return { person: { id, client: await signedInClient(email) }, email };
+  return { id, client: await signedInClient(email) };
 }
 
 /**
@@ -62,7 +64,8 @@ async function account(name: string): Promise<{ person: Person; email: string }>
  * 2 ein Video, 3 eine Bestätigung, 7 Foto oder Bestätigung, der Rest nichts; Feld 4 heißt „Rückwärts fahren“.
  */
 async function carlaInGame(page: Page, { started = true } = {}): Promise<Game> {
-  const [{ person: tom }, { person: ben }, { person: carla, email }] = await Promise.all([account('Tom'), account('Ben'), account('Carla')]);
+  const email = uniqueEmail('carla');
+  const [tom, ben, carlaId] = await Promise.all([account('Tom'), account('Ben'), createAccount(email, 'Carla')]);
   const gameId = await createGameFor(tom.id, { size: 3, shuffle_per_player: false });
   const proofs: Record<number, string[]> = { 1: ['photo'], 2: ['video'], 3: ['confirmation'], 7: ['photo', 'confirmation'] };
   const texts: Record<number, string> = { 1: KOPFSTAND, 4: RUECKWAERTS };
@@ -70,7 +73,7 @@ async function carlaInGame(page: Page, { started = true } = {}): Promise<Game> {
     gameId,
     fullBoard(3).map((task, index) => ({ ...task, text: texts[index + 1] ?? task.text, proof_types: proofs[index + 1] ?? ['none'] })),
   );
-  for (const { id } of [ben, carla]) await addPlayer(gameId, id);
+  for (const id of [ben.id, carlaId]) await addPlayer(gameId, id);
   if (started) {
     await startGame(gameId);
     await adminClient().from('games').update({ started_at: minutesAgo(60) }).eq('id', gameId);
@@ -81,6 +84,8 @@ async function carlaInGame(page: Page, { started = true } = {}): Promise<Game> {
   await page.getByLabel('Code', { exact: true }).fill((await latestMail(email)).code);
   await button(page, 'Anmelden').click();
   await expect(gameEntry(page)).toBeVisible();
+  // Erst nach der Anmeldung in der App: Zwei Codes in einer Sekunde lehnt der Server ab.
+  const carla = { id: carlaId, client: await signedInClient(email) };
   await expect.poll(() => page.evaluate((id) => localStorage.getItem(`bingo.saved.game.${id}`) !== null, gameId)).toBe(true);
   await gameEntry(page).click();
   if (started) await expect(page.getByText('0 von 9 erledigt')).toBeVisible();
@@ -201,7 +206,7 @@ test.describe('wartet auf dem Handy und wird später gesendet', () => {
     expect(at).toBeGreaterThanOrEqual(before);
     expect(at).toBeLessThanOrEqual(after);
     await gameEntry(page).click();
-    await expect(cell(page, PHOTO)).toHaveAccessibleName(/, erledigt$/);
+    await expect(cell(page, PHOTO)).toHaveAccessibleName(DONE);
     await expect(page.getByRole('region', { name: 'Verlauf' }).getByRole('img')).toHaveCount(1);
     expect(await waitingOnPhone(page)).toEqual({ kinds: [], files: 0 });
     expect(await filesOf(game)).toHaveLength(1);
@@ -227,7 +232,7 @@ test.describe('wartet auf dem Handy und wird später gesendet', () => {
     await expect(button(page, 'Video ersetzen')).toBeVisible();
     await button(page, 'Schließen').click();
     await context.setOffline(false);
-    await expect(cell(page, VIDEO)).toHaveAccessibleName(/, erledigt$/, { timeout: 15_000 });
+    await expect(cell(page, VIDEO)).toHaveAccessibleName(DONE, { timeout: 15_000 });
     expect(await filesOf(game)).toHaveLength(2);
     expect(await waitingOnPhone(page)).toEqual({ kinds: [], files: 0 });
   });
@@ -244,7 +249,7 @@ test.describe('wartet auf dem Handy und wird später gesendet', () => {
     await button(page, 'Schließen').click();
     await page.waitForTimeout(1500);
     await context.setOffline(false);
-    await expect(cell(page, 4)).toHaveAccessibleName(/, erledigt$/);
+    await expect(cell(page, 4)).toHaveAccessibleName(DONE);
     const at = Date.parse((await checkedAt(game, 4))!);
     expect(at).toBeGreaterThanOrEqual(before);
     expect(at).toBeLessThanOrEqual(after);
@@ -329,7 +334,7 @@ test.describe('wartet auf dem Handy und wird später gesendet', () => {
     await expect(queue(first)).toHaveText('Alles gesendet.');
     const page = await reopen(first, context, false);
     await gameEntry(page).click();
-    await expect(cell(page, 4)).toHaveAccessibleName(/, erledigt$/);
+    await expect(cell(page, 4)).toHaveAccessibleName(DONE);
   });
 
   test('G42 das Spiel startete, während Carla ohne Netz war: noch „nicht gestartet“, abhaken erst mit Netz', async ({ page, context }) => {
@@ -357,7 +362,7 @@ test.describe('ersetzen und nicht senden', () => {
     expect(await waitingOnPhone(page)).toEqual({ kinds: ['photo'], files: 1 });
     await expect(queue(page)).toHaveText('1 Eintrag wartet auf Netz');
     await context.setOffline(false);
-    await expect(cell(page, PHOTO)).toHaveAccessibleName(/, erledigt$/);
+    await expect(cell(page, PHOTO)).toHaveAccessibleName(DONE);
     expect(Date.parse((await checkedAt(game, PHOTO))!)).toBeLessThanOrEqual(taken);
     expect(await filesOf(game)).toHaveLength(1);
   });
@@ -401,7 +406,7 @@ test.describe('ersetzen und nicht senden', () => {
     await expect(card(page)).toHaveCount(0);
     expect(await waitingOnPhone(page)).toEqual({ kinds: ['photo'], files: 1 });
     await context.setOffline(false);
-    await expect(cell(page, PHOTO_OR_REQUEST)).toHaveAccessibleName(/, erledigt$/);
+    await expect(cell(page, PHOTO_OR_REQUEST)).toHaveAccessibleName(DONE);
     expect(Date.parse((await checkedAt(game, PHOTO_OR_REQUEST))!)).toBeGreaterThanOrEqual(before);
     expect(await requestsOf(game.gameId)).toEqual([]);
   });
@@ -553,7 +558,7 @@ test.describe('Platz auf dem Handy', () => {
     await carlaInGame(page);
     await fillPhone(page);
     await addPhoto(page);
-    await expect(cell(page, PHOTO)).toHaveAccessibleName(/, erledigt$/);
+    await expect(cell(page, PHOTO)).toHaveAccessibleName(DONE);
   });
 
   test('S59 das Gerät stimmt zu, die Warteschlange zu behalten: Es wurde gefragt, Carla sieht nichts davon', async ({ page, context }) => {
@@ -575,7 +580,7 @@ test.describe('Platz auf dem Handy', () => {
       await addPhoto(page);
       await expect(queue(page)).toHaveText('1 Eintrag wartet auf Netz');
       await context.setOffline(false);
-      await expect(cell(page, PHOTO)).toHaveAccessibleName(/, erledigt$/);
+      await expect(cell(page, PHOTO)).toHaveAccessibleName(DONE);
       await expect(page.getByRole('alert')).toHaveCount(0);
       expect(await checkedAt(game, PHOTO)).not.toBeNull();
     });
@@ -605,7 +610,7 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
     expect(await filesOf(game)).toEqual([]);
     await page.unrouteAll();
     await returnToApp(page);
-    await expect(cell(page, PHOTO)).toHaveAccessibleName(/, erledigt$/);
+    await expect(cell(page, PHOTO)).toHaveAccessibleName(DONE);
     expect(await filesOf(game)).toHaveLength(1);
   });
 
@@ -646,7 +651,7 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
     await expect(cell(page, 4)).toHaveAccessibleName(/, erledigt, wartet auf Netz/, { timeout: 8000 });
     await expect(card(page)).toHaveCount(0);
     await page.unrouteAll();
-    await expect(cell(page, 4)).toHaveAccessibleName(/, erledigt$/, { timeout: 40_000 });
+    await expect(cell(page, 4)).toHaveAccessibleName(DONE, { timeout: 40_000 });
     expect(await checkedAt(game, 4)).not.toBeNull();
   });
 
@@ -675,7 +680,7 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
         : route.fulfill({ status: 500, headers: cors, json: { code: 'XX000', message: 'kaputt' } }),
     );
     await context.setOffline(false);
-    await expect(cell(page, 4)).toHaveAccessibleName(/, erledigt$/);
+    await expect(cell(page, 4)).toHaveAccessibleName(DONE);
     await expect(news(page)).toHaveCount(0);
     await expect(async () => {
       await returnToApp(page);
@@ -685,7 +690,7 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
     expect(await checkedAt(game, PHOTO)).toBeNull();
     await page.unrouteAll();
     // Ohne Zutun: Die App sieht von selbst wieder nach.
-    await expect(cell(page, PHOTO)).toHaveAccessibleName(/, erledigt$/, { timeout: 45_000 });
+    await expect(cell(page, PHOTO)).toHaveAccessibleName(DONE, { timeout: 45_000 });
     await expect(news(page)).toHaveCount(0);
   });
 });

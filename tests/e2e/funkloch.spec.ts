@@ -251,10 +251,16 @@ test.describe('Funde der unabhängigen Prüfung', () => {
   test('Befund 2: der Anmeldedienst antwortet mit 503: beim Wiederholen kommt die Meldung sofort', async ({ page }) => {
     test.setTimeout(120_000);
     await annaInRunningGame(page);
+    // „Doch nicht erledigt“, weil „Erledigt“ seit #41 auf dem Handy wartet.
+    const cell = page.getByTestId('brett').getByRole('button', { name: /Aufgabe 7/ });
+    await cell.click();
+    await card(page).getByRole('button', { name: 'Erledigt' }).click();
+    await expect(page.getByText('1 von 25 erledigt')).toBeVisible();
     await expireSession(page);
     await loseConnection(page);
-    await page.getByTestId('brett').getByRole('button', { name: /Aufgabe 7/ }).click();
-    const done = card(page).getByRole('button', { name: 'Erledigt' });
+    await cell.click();
+    await card(page).getByRole('button', { name: 'Doch nicht erledigt' }).click();
+    const done = card(page).getByRole('button', { name: 'Zurücknehmen' });
     await done.click();
     await expect(card(page).getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
     await page.unrouteAll();
