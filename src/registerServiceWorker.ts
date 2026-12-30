@@ -23,7 +23,16 @@ export function registerServiceWorker() {
     return;
   }
   const { serviceWorker } = navigator;
-  serviceWorker.addEventListener('controllerchange', () => void compareVersions().catch(reportError));
+  serviceWorker.addEventListener('controllerchange', () => {
+    // Der Wechsel kommt, bevor die neue Fassung die Dateien der alten gelöscht hat; verglichen wird erst danach, sonst fände
+    // der Vergleich noch die alte Seite und hielte sie für aktuell.
+    const worker = serviceWorker.controller;
+    const compare = () => {
+      if (worker?.state === 'activated') void compareVersions().catch(reportError);
+    };
+    worker?.addEventListener('statechange', compare);
+    compare();
+  });
   window.addEventListener('load', () => {
     serviceWorker
       .register('/sw.js', { updateViaCache: 'none' })
