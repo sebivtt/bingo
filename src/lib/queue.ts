@@ -211,10 +211,18 @@ function askToKeep() {
   }
 }
 
-/** Ab jetzt wartet der Eintrag sichtbar. */
-function wait(entry: WaitingEntry) {
+const sameField = (a: WaitingEntry, b: WaitingEntry) => a.gameId === b.gameId && a.taskId === b.taskId;
+
+/**
+ * Ab jetzt wartet der Eintrag sichtbar. Kam zum selben Feld inzwischen etwas anderes dazu, während er noch hinausging, bleibt
+ * nur einer: ein Foto oder Video vor einer Anfrage, wie in M19.
+ */
+async function wait(entry: WaitingEntry): Promise<void> {
   underWay.delete(entry.id);
   add(entry);
+  const others = queue.waiting.filter((other) => other.id !== entry.id && sameField(other, entry));
+  const beaten = !hasFile(entry) && others.some(hasFile) ? [entry] : others;
+  for (const { id } of beaten) await drop(id);
   askToKeep();
   // Ohne Netz sieht das zuerst nach, ob es zurück ist; dann geht es von selbst weiter.
   void (isOffline() ? checkConnection() : flush());
@@ -235,7 +243,9 @@ const keep = (entry: WaitingEntry, evidence: EvidenceFile | null, replaced?: Wai
 async function submitLater(entry: WaitingEntry, evidence: EvidenceFile | null, replaced?: WaitingEntry): Promise<Submitted> {
   if (!(await keep(entry, evidence, replaced))) return noSpace(entry);
   if (replaced) forget(replaced.id);
-  wait(entry);
+  // Inzwischen abgemeldet: Die Warteschlange ist schon gelöscht, also auch dieser Eintrag (G39).
+  if (owner === entry.userId) await wait(entry);
+  else await drop(entry.id);
   return { status: 'waiting' };
 }
 
@@ -251,7 +261,7 @@ async function submitNow(entry: WaitingEntry, evidence: EvidenceFile | null, onP
   }
   // Inzwischen abgemeldet: Dann ist die Warteschlange schon gelöscht.
   if (outcome.status === 'offline' && kept && owner === entry.userId) {
-    wait(entry);
+    await wait(entry);
     return { status: 'waiting' };
   }
   await drop(entry.id);
@@ -264,11 +274,13 @@ async function submitNow(entry: WaitingEntry, evidence: EvidenceFile | null, onP
  * dann nicht verloren geht, wenn die App mittendrin zugeht. Wartet zu diesem Feld schon etwas, tritt er an dessen Stelle:
  * ein Foto oder Video mit dem ersten Zeitpunkt (S56), nach einer Anfrage mit seinem eigenen (M19).
  */
-export function submit(entry: WaitingEntry, evidence: EvidenceFile | null, onProgress?: (percent: number) => void): Promise<Submitted> {
-  const replaced = queue.waiting.find(({ gameId, taskId }) => gameId === entry.gameId && taskId === entry.taskId);
+export function submit(added: WaitingEntry, evidence: EvidenceFile | null, onProgress?: (percent: number) => void): Promise<Submitted> {
+  const entry = evidence ? { ...added, fileName: `${added.id}.${evidence.ending}` } : added;
+  const replaced = queue.waiting.find((other) => sameField(other, entry));
   if (!replaced) return isOffline() ? submitLater(entry, evidence) : submitNow(entry, evidence, onProgress);
   const phoneTime = hasFile(replaced) && hasFile(entry) ? replaced.phoneTime : entry.phoneTime;
-  return submitLater({ ...entry, phoneTime }, evidence, replaced);
+  const replacedFiles = [...(replaced.replacedFiles ?? []), ...(replaced.fileName ? [replaced.fileName] : [])];
+  return submitLater({ ...entry, phoneTime, replacedFiles }, evidence, replaced);
 }
 
 /** Wartet, bis dieser Eintrag nicht mehr gerade gesendet wird. */

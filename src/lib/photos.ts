@@ -5,7 +5,7 @@ import { run } from './games';
 import { PHOTO_MESSAGES } from './photoRules';
 import { PLAY_MESSAGES } from './playRules';
 import type { EvidenceFile } from './queueStore';
-import { callOrRefuse, type Refusals } from './refusals';
+import { callOrRefuse, type CallResult, type Refusals } from './refusals';
 import { supabase } from './supabase';
 import { uploadWithProgress } from './upload';
 import { VIDEO_MESSAGES, isVideo, thumbnailOf } from './videoRules';
@@ -52,6 +52,8 @@ export type NewEvidence = {
   evidence: EvidenceFile;
   /** Das bisherige Foto oder Video, falls es eins gibt. */
   replaces: string | null;
+  /** Wartende Vorgänger, die vielleicht doch schon angekommen sind (#41, S56). */
+  replacedFiles?: string[];
 };
 
 /** Ergebnis einer Änderung; `refused`: Inzwischen gilt etwas anderes, die Anzeige gehört neu geladen. */
@@ -89,6 +91,22 @@ async function upload(photo: string, { file, thumbnail }: EvidenceFile, onProgre
   return error || send(photo, file, onProgress);
 }
 
+type Saved = CallResult<string>;
+
+/**
+ * Trägt ein Foto oder Video ein. Gilt beim Server schon ein anderes und ist es einer der wartenden Vorgänger, kam der doch
+ * an, und nur die Antwort ging verloren: Dann tritt das neue an seine Stelle (#41, S56). `null`: keine Antwort.
+ */
+async function register(save: (replaces: string | null) => Promise<Saved | null>, replaces: string | null, earlier: string[]) {
+  const first = await save(replaces);
+  if (first?.reason !== 'photo_changed') return { saved: first, replaced: replaces };
+  for (const file of earlier) {
+    const saved = await save(file);
+    if (!saved || saved.data || saved.error === MESSAGES.offline) return { saved, replaced: file };
+  }
+  return { saved: first, replaced: replaces };
+}
+
 /** So lange darf die Datenbank nach dem Hochladen für ihre Antwort brauchen, in Millisekunden. */
 const ANSWER_MS = 20_000;
 
@@ -100,7 +118,8 @@ const ANSWER_MS = 20_000;
 export async function sendEvidence(entry: NewEvidence, onProgress: (percent: number) => void): Promise<SaveResult> {
   const { id, gameId, userId, taskId, phoneTime, evidence, replaces } = entry;
   const { ending, seconds } = evidence;
-  const photo = `${gameId}/${userId}/${taskId}/${id}.${ending}`;
+  const folder = `${gameId}/${userId}/${taskId}`;
+  const photo = `${folder}/${id}.${ending}`;
   const [name, args, messages] = isVideo(photo)
     ? (['add_video', { video: photo, seconds }, VIDEO_MESSAGES] as const)
     : (['add_photo', { photo }, PHOTO_MESSAGES] as const);
@@ -112,13 +131,13 @@ export async function sendEvidence(entry: NewEvidence, onProgress: (percent: num
     if (replaces) void deleteEvidence(photo);
     return failed(MESSAGES.offline);
   }
-  const saved = await answerWithin(
-    callOrRefuse<string>(name, { task: taskId, replaces, phone_time: phoneTime, ...args }, refusals(messages)),
-    ANSWER_MS,
-  );
+  const save = (old: string | null) =>
+    answerWithin(callOrRefuse<string>(name, { task: taskId, replaces: old, phone_time: phoneTime, ...args }, refusals(messages)), ANSWER_MS);
+  const earlier = (entry.replacedFiles ?? []).map((file) => `${folder}/${file}`);
+  const { saved, replaced } = await register(save, replaces, earlier);
   if (!saved) return failed(MESSAGES.offline);
   if (saved.data) {
-    if (replaces) void deleteEvidence(replaces);
+    if (replaced) void deleteEvidence(replaced);
     return { photo, seconds, checkedAt: saved.data, error: null, refused: false, reason: null };
   }
   // Nur nach einer klaren Ablehnung: Ging bloß die Antwort verloren, gilt die Datei vielleicht schon.

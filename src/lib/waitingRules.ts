@@ -25,6 +25,10 @@ export type WaitingEntry = {
   witness: { userId: string; name: string } | null;
   /** Gesetzt, sobald der Server ihn abgelehnt hat; dann wartet er nur noch darauf, dass man die Meldung liest. */
   problem: Problem | null;
+  /** Name der eigenen Datei im Speicher; nur bei Foto und Video. */
+  fileName?: string;
+  /** Dateien, an deren Stelle er wartend getreten ist; vielleicht kam eine an, und nur die Antwort ging verloren (S56). */
+  replacedFiles?: string[];
 };
 
 /** Kurz zu sehen, wenn alles angekommen ist (S52). */
