@@ -19,10 +19,11 @@ export function SignInPage({ notice, onSent }: Props) {
       return;
     }
     setBusy(true);
-    const error = await sendCode(trimmed);
+    const { pending, error } = await sendCode(trimmed);
     setBusy(false);
-    if (error) setMessage(error);
-    else onSent({ email: trimmed, sentAt: Date.now() });
+    // Auch wenn der Code schon beim vorigen Tippen hinausging: Dann liegt er im Postfach und braucht ein Feld (#67, G4).
+    if (pending) onSent(pending);
+    else setMessage(error);
   }
 
   return (

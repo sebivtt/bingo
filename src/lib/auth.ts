@@ -1,15 +1,19 @@
 import { isAuthApiError } from '@supabase/supabase-js';
 import { isConnectionLoss } from './connectionRules';
 import { sessionReady } from './session';
+import { signInLimit } from './signInLimits';
 import { supabase } from './supabase';
 
-/** Wortlaut der Meldungen (Issue #3, „Beispiel“); `tooSoon` und `failed` sind dazugekommen (Pull Request zu #3). */
+/** Wortlaut der Meldungen (Issue #3, „Beispiel“, und #67); `tooSoon` und `failed` kamen mit dem Pull Request zu #3 dazu. */
 export const MESSAGES = {
-  wrongCode: 'Der Code stimmt nicht oder ist abgelaufen. Fordere einen neuen an.',
+  // „schon benutzt“ trifft auch, wessen Anmeldung gelang, aber wegen eines Funklochs nie auf dem Handy ankam (#67).
+  wrongCode: 'Der Code stimmt nicht, ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an.',
   invalidEmail: 'Bitte gib eine gültige Mail-Adresse ein.',
   offline: 'Keine Verbindung. Versuch es gleich noch einmal.',
   // Supabase verschickt je Adresse höchstens eine Mail pro Minute, auch wenn sie von einem anderen Gerät kam.
   tooSoon: 'Gerade wurde schon ein Code verschickt. Versuch es in einer Minute noch einmal.',
+  // Stundengrenze für Mails oder Grenze je IP-Adresse; im WLAN der Hütte haben alle dieselbe (#67).
+  crowded: 'Gerade melden sich viele gleichzeitig an. Versuch es in ein paar Minuten noch einmal.',
   failed: 'Das hat nicht geklappt. Versuch es gleich noch einmal.',
 } as const;
 
@@ -70,25 +74,42 @@ export function messageFor(error: unknown, fallback: string): string {
 /** Ergebnis einer Aktion: `null` heißt gelungen, sonst der anzuzeigende Satz. */
 export type ActionResult = string | null;
 
-/** Schickt eine Mail mit Code und Link (Issue #3, F1); legt das Konto beim ersten Mal an (F3). */
-export async function sendCode(email: string): Promise<ActionResult> {
+/**
+ * Ergebnis beim Verschicken eines Codes. `pending` ist gesetzt, sobald ein Code unterwegs ist; mit Fehler zusammen
+ * heißt das: Er ging schon vorher hinaus, dieser Versuch hat keinen neuen ausgelöst.
+ */
+export type SendResult = { pending: PendingSignIn | null; error: ActionResult };
+
+/**
+ * Schickt eine Mail mit Code und Link (Issue #3, F1); legt das Konto beim ersten Mal an (F3). Ging an die Adresse in der
+ * letzten Minute schon ein Code, z. B. weil die Antwort darauf verloren ging, zählt die Restzeit ab diesem (#67, G4).
+ */
+export async function sendCode(email: string): Promise<SendResult> {
+  const underWay = (sentAt: number, error: ActionResult): SendResult => {
+    const pending = { email, sentAt };
+    storePendingSignIn(pending);
+    return { pending, error };
+  };
   try {
     const { error } = await supabase.auth.signInWithOtp({
       email,
       // Der Link in der Mail führt zur selben Adresse zurück, auch bei einer Vorschau (docs/betrieb.md, Schritt D8).
       options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/` },
     });
-    if (error) return messageFor(error, error.code === 'over_email_send_rate_limit' ? MESSAGES.tooSoon : MESSAGES.failed);
-    storePendingSignIn({ email, sentAt: Date.now() });
-    return null;
+    if (!error) return underWay(Date.now(), null);
+    const limit = signInLimit(error);
+    if (limit?.kind === 'perAddress') return underWay(Date.now() - RESEND_WAIT_MS + limit.secondsLeft * 1000, MESSAGES.tooSoon);
+    return { pending: null, error: limit ? MESSAGES.crowded : messageFor(error, MESSAGES.failed) };
   } catch (error) {
-    return messageFor(error, MESSAGES.failed);
+    return { pending: null, error: messageFor(error, MESSAGES.failed) };
   }
 }
 
 function messageForVerify(error: unknown): string {
+  // Bei einer erreichten Grenze hat der Server den Code gar nicht geprüft; er gilt weiter (#67, G3).
+  if (signInLimit(error)) return MESSAGES.crowded;
   // 4xx heißt: Der Server hat den Code geprüft und abgelehnt (falsch, abgelaufen oder schon benutzt).
-  const rejected = isAuthApiError(error) && error.status >= 400 && error.status < 500 && error.status !== 429;
+  const rejected = isAuthApiError(error) && error.status >= 400 && error.status < 500;
   return rejected ? MESSAGES.wrongCode : messageFor(error, MESSAGES.failed);
 }
 

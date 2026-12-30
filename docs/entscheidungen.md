@@ -412,3 +412,16 @@ Klärung und Szenarien im Issue #75. Ergänzt 2026-12-05 „Meine Spiele und Spi
 3. **Erneuern über einen frischen Zugang mit demselben Speicher.** Die Bibliothek von Supabase merkt sich ein gescheitertes Erneuern 60 Sekunden lang und versucht es so lange nicht wieder. Ein frischer Zugang weiß davon nichts. Verworfen: die Seite neu laden (man stünde danach auf „Meine Spiele“, Eingetipptes wäre weg) und selbst erneuern mit anschließendem `setSession` (braucht eine zweite Anfrage; meldet man sich genau dabei ab, könnte die Anmeldung wieder auftauchen).
 4. **Der frische Zugang versucht es nur einmal,** auch wenn der Server gestört ist (Antwort 5xx), damit die Meldung beim Wiederholen sofort kommt. Nach einem Funkloch nimmt die App ihn so lange zuerst, bis es wieder klappt: Die Bibliothek probiert es im Hintergrund selbst immer wieder, und ein Tipp hinge sonst bis zu 26 Sekunden daran (unabhängige Prüfung, Befund 1, mittel). Rund 26 Sekunden bis zur Meldung bleiben beim ersten Fehlschlag und bei jedem Start der App im Funkloch; Wartezeiten sind Thema von #83.
 5. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger.
+
+## 2026-12-30 Viele melden sich gleichzeitig an (#67)
+
+Klärung und Szenarien im Issue #67, das #81 (Funkloch bei der Anmeldung) aufgenommen hat. Ergänzt 2026-12-04 „Anmeldung (#3)“, KI Nr. 7; die Meldung bei falschem Code lautet jetzt „Der Code stimmt nicht, ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an.“
+
+### Von der KI entschieden
+
+1. **Eigene Meldung bei Andrang:** Ist die Stundengrenze für Mails oder die Grenze je Internet-Adresse erreicht, steht „Gerade melden sich viele gleichzeitig an. Versuch es in ein paar Minuten noch einmal.“, beim Verschicken wie beim Eingeben des Codes. Man bleibt auf der Seite, auf der man ist.
+2. **Unterschieden am englischen Text von Supabase** (`src/lib/signInLimits.ts`), weil die Minute je Adresse und die Stundengrenze denselben Fehlercode haben. Kennt die App den Text nicht, gilt er als Andrang: So verspricht sie nie einen Code, der nicht kam. Ein Test fragt die echte lokale Supabase, damit eine Änderung des Texts auffällt.
+3. **Ging in der letzten Minute schon ein Code an die Adresse, wechselt die App vom Mail-Feld trotzdem zu „Code eingeben“.** Die Restzeit bis zum nächsten Code nennt Supabase selbst; die App übernimmt sie, statt die Minute neu zu beginnen. „Gerade wurde schon ein Code verschickt …“ steht nur noch bei „Neuen Code schicken“.
+4. **Ein verbrauchter Code wird nur ehrlich gemeldet.** Geht nach dem richtigen Code die Antwort verloren, kam die Anmeldung nie auf dem Handy an; es hilft nur ein neuer Code. Die App verschickt ihn nicht von selbst, weil das die Grenzen schneller aufbrauchen würde.
+5. **Stundengrenze nur vorübergehend auf 100,** von Sebastian eingestellt: `docs/betrieb.md`, „Vor der Anreise“. Mehr verschickt Resend am Tag ohnehin nicht, und dauerhaft könnten Fremde damit viele Mails auslösen.
+6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger.
