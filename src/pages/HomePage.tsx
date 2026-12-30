@@ -157,7 +157,7 @@ function NewBingos({ bingos }: { bingos: NewBingo[] }) {
 /** Spiele, aus denen man entfernt wurde, seit die App sie zuletzt geladen hat (#40, G35). */
 function RemovedFrom({ titles }: { titles: string[] }) {
   return titles.map((title, index) => (
-    <section key={index} className="card" role="alert">
+    <section key={index} className="card removed-card" role="alert">
       <h2>{title}</h2>
       <p>{INVITE_MESSAGES.removed}</p>
     </section>
