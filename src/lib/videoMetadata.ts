@@ -13,8 +13,14 @@ class UnknownStructure extends Error {}
 /** Blöcke der Datei selbst; alles andere wird überschrieben. */
 const KEPT_AT_TOP = ['ftyp', 'wide', 'moov', 'mdat'];
 
-/** Blöcke mit Zusatzangaben, wo immer sie in „moov“ stehen, und leerer Platz, in dem alte Angaben liegen können. */
-const METADATA = ['udta', 'meta', 'uuid', 'free', 'skip'];
+/**
+ * Blöcke in „moov“, die zum Abspielen gehören: Aufbau, Größe, Drehung, Formate und wo welches Bild liegt. Alles andere
+ * wird überschrieben, auch Unbekanntes: Darin könnten Orte stehen.
+ */
+const KEPT_IN_MOVIE = [
+  ...['mvhd', 'trak', 'tkhd', 'tref', 'tapt', 'edts', 'mdia', 'mdhd', 'hdlr', 'minf', 'vmhd', 'smhd', 'dinf', 'stbl'],
+  ...['stsd', 'stts', 'ctts', 'cslg', 'stss', 'stps', 'sdtp', 'stsc', 'stsz', 'stco', 'co64', 'sgpd', 'sbgp'],
+];
 
 /** Blöcke, die weitere enthalten, in denen Zusatzangaben stehen können. */
 const CONTAINERS = ['trak', 'mdia', 'minf', 'stbl'];
@@ -120,7 +126,7 @@ function dataOf(file: VideoFile, track: Box): Range[] {
 /** Überschreibt Zusatzangaben und Zeitpunkte in „moov“ oder einer Spur, auch in den Blöcken darin. */
 function cleanBox(file: VideoFile, outer: Box): void {
   for (const box of file.boxes(outer.body, outer.end)) {
-    if (METADATA.includes(box.type)) file.blank(box);
+    if (!KEPT_IN_MOVIE.includes(box.type)) file.blank(box);
     // Version 1 schreibt Zeitpunkt und Änderung mit je 8 Byte, sonst mit je 4.
     if (WITH_TIMES.includes(box.type)) file.bytes.fill(0, box.body + 4, box.body + (file.bytes[box.body] === 1 ? 20 : 12));
     if (CONTAINERS.includes(box.type)) cleanBox(file, box);

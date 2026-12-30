@@ -48,6 +48,8 @@ export function PlayCard(props: Props) {
       className="cell-dialog"
       aria-labelledby="play-card-title"
       onCancel={(event) => {
+        // Auch eine abgebrochene Dateiauswahl und ein Fenster über der Karte melden sich hier; sie schließen sie nicht.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         props.onClose();
       }}

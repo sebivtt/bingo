@@ -114,7 +114,8 @@ function Review({ clip, onUse, onAgain }: ReviewProps) {
   const picture = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(clip.file);
-    if (picture.current) picture.current.src = url;
+    // Ab einem Moment nach dem Anfang: Sonst zeigt das iPhone bis zum Abspielen eine leere Fläche.
+    if (picture.current) picture.current.src = `${url}#t=0.001`;
     return () => URL.revokeObjectURL(url);
   }, [clip]);
   return (

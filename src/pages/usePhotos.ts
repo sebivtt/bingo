@@ -47,7 +47,9 @@ export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onSt
       'photo' in source
         ? await savePhoto(target, source.photo)
         : await saveVideo(target, source.video, (percent) => setUpload(taskId, { busy: true, message: null, percent }));
-    setUpload(taskId, { busy: false, message: error });
+    // Ohne Dateinamen kam es nicht bis zum Hochladen: Das Video ist zu lang, zu groß oder unbrauchbar.
+    const retry = error && 'video' in source && photo !== '' ? source : undefined;
+    setUpload(taskId, { busy: false, message: error, retry });
     if (refused) onStale();
     if (error) return;
     change(taskId, { photo, seconds, checkedAt, photoRemoved: false });
@@ -79,10 +81,10 @@ export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onSt
         const message = task.id === openTaskId ? null : uploads[task.id]?.message;
         return message ? [`${task.text}: ${message}`] : [];
       }),
-    /** Die Karte geht zu: Ihre Meldung ist gelesen; ein laufendes Hochladen bleibt. */
+    /** Die Karte geht zu: Ihre Meldung ist gelesen; ein laufendes Hochladen und ein gescheitertes Video bleiben. */
     closed: (taskId: string | undefined) =>
       setUploads((current) =>
-        taskId && current[taskId] && !current[taskId].busy ? { ...current, [taskId]: { busy: false, message: null } } : current,
+        taskId && current[taskId] && !current[taskId].busy ? { ...current, [taskId]: { ...current[taskId], message: null } } : current,
       ),
   };
 }

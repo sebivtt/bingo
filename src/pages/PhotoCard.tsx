@@ -16,9 +16,10 @@ import { VideoRecorder } from './VideoRecorder';
 
 /**
  * Stand des Hochladens zu einem Feld; die Meldung bleibt bis zum nächsten Versuch oder bis die Karte zugeht. `percent`
- * gibt es nur bei Videos (#10).
+ * gibt es nur bei Videos (#10). `retry` ist ein Video, dessen Hochladen scheiterte: Eine Aufnahme aus der App gibt es
+ * sonst nirgends, sie ginge verloren.
  */
-export type Upload = { busy: boolean; message: string | null; percent?: number };
+export type Upload = { busy: boolean; message: string | null; percent?: number; retry?: EvidenceSource };
 
 /** Was hochgeladen werden soll: ein Foto oder ein Video. */
 export type EvidenceSource = { photo: File } | { video: VideoSource };
@@ -145,6 +146,15 @@ function DeleteEvidence({ text, playing, noun, onRemove }: DeleteProps) {
   );
 }
 
+/** „Nochmal hochladen“: dasselbe Video, ohne neu aufzunehmen (G30). */
+function RetryUpload({ source, onChoose }: { source: EvidenceSource; onChoose: (source: EvidenceSource) => void }) {
+  return (
+    <button type="button" onClick={() => onChoose(source)}>
+      Nochmal hochladen
+    </button>
+  );
+}
+
 /** „Video wird hochgeladen … 40 %“ bzw. „Foto wird hochgeladen …“. */
 function Uploading({ noun, percent = 0 }: { noun: Noun; percent?: number }) {
   return <p role="status">{noun === 'Video' ? uploadingVideo(percent) : PHOTO_MESSAGES.uploading}</p>;
@@ -163,23 +173,28 @@ type OwnProps = PhotoActions & {
   removedBy: string | null;
 };
 
-/** Teil der eigenen Karte eines Felds mit Nachweis „Foto“ (#9) oder „Video“ (#10): Bild, Stand und was man tun kann. */
-export function OwnPhotoCard({ noun, text, photo, seconds, checked, playing, removedBy, upload, onChoose, onRemove }: OwnProps) {
+/** Die Knöpfe der eigenen Karte: nochmal hochladen, hinzufügen oder ersetzen, löschen. */
+function OwnActions({ noun, text, photo, playing, upload, onChoose, onRemove }: OwnProps) {
   const Choose = noun === 'Video' ? ChooseVideo : ChoosePhoto;
+  return (
+    <div className="card-actions">
+      {playing && upload?.retry && <RetryUpload source={upload.retry} onChoose={onChoose} />}
+      {playing && <Choose replacing={photo !== null} onChoose={onChoose} />}
+      {photo && <DeleteEvidence text={text} playing={playing} noun={noun} onRemove={onRemove} />}
+    </div>
+  );
+}
+
+/** Teil der eigenen Karte eines Felds mit Nachweis „Foto“ (#9) oder „Video“ (#10): Bild, Stand und was man tun kann. */
+export function OwnPhotoCard(props: OwnProps) {
+  const { noun, text, photo, seconds, checked, removedBy, upload } = props;
   return (
     <>
       {photo && <CardEvidence photo={photo} seconds={seconds} text={text} />}
       {checked && <p className="card-done">Erledigt</p>}
       {removedBy && <p>{removedByLabel(removedBy, noun)}</p>}
       <ActionMessage message={upload?.message ?? null} />
-      {upload?.busy ? (
-        <Uploading noun={noun} percent={upload.percent} />
-      ) : (
-        <div className="card-actions">
-          {playing && <Choose replacing={photo !== null} onChoose={onChoose} />}
-          {photo && <DeleteEvidence text={text} playing={playing} noun={noun} onRemove={onRemove} />}
-        </div>
-      )}
+      {upload?.busy ? <Uploading noun={noun} percent={upload.percent} /> : <OwnActions {...props} />}
     </>
   );
 }
