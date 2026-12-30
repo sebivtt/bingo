@@ -3,6 +3,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import pg from 'pg';
 import { anonymousClient, createAccount, latestMail, localSupabase, mailsTo, uniqueEmail } from '../support/local-supabase';
+import { withoutSavedState } from '../support/saved-state';
 
 const WRONG_CODE = 'Der Code stimmt nicht, ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an.';
 
@@ -332,6 +333,7 @@ test.describe('Funde der unabhängigen Prüfung', () => {
     // Zwei Stunden später, die Anmeldung muss erneuert werden, aber die Datenbank ist nicht erreichbar.
     await page.clock.install({ time: Date.now() + 2 * 60 * 60 * 1000 });
     const database = new URL(localSupabase().API_URL).host;
+    await withoutSavedState(page);
     await page.route((url) => url.host === database, (route) => route.abort('internetdisconnected'));
     await page.reload();
     await expect(page.getByText('Keine Verbindung. Versuch es gleich noch einmal.')).toBeVisible({ timeout: 90_000 });

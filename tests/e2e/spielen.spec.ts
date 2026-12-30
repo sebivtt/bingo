@@ -320,8 +320,10 @@ test.describe('Bretter der anderen und Korrekturen', () => {
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(page.getByRole('alert')).toHaveText(OFFLINE);
     await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
-    await context.setOffline(false);
     await page.getByRole('button', { name: 'Nochmal versuchen' }).click();
+    await expect(page.getByRole('alert')).toHaveText(OFFLINE);
+    // Ist das Netz zurück, lädt die Seite von selbst (#40).
+    await context.setOffline(false);
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 

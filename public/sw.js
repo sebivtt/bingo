@@ -49,7 +49,8 @@ self.addEventListener('activate', (event) => {
 /** Eine Datei dieser Fassung; ist sie nicht gespeichert (z. B. aus einer neueren), kommt sie aus dem Netz. */
 async function file(request) {
   const cache = await caches.open(CACHE);
-  return (await cache.match(request)) ?? fetch(request);
+  // „Vary“ zählt nicht: Eine Adresse hat hier genau eine Fassung, und Chrome fände die Programmdatei sonst nicht wieder.
+  return (await cache.match(request, { ignoreVary: true })) ?? fetch(request);
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { withoutSavedState } from '../support/saved-state';
 
 const EMPTY = 'Noch keine Spiele. Leg eins an oder lass dich einladen.';
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
@@ -404,11 +405,14 @@ test.describe('Grenzfälle', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.getByRole('button', { name: 'Name ändern' }).click();
+    await withoutSavedState(page);
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Abbrechen' }).click();
     await expect(page.getByRole('alert')).toHaveText(OFFLINE);
-    await context.setOffline(false);
     await page.getByRole('button', { name: 'Nochmal versuchen' }).click();
+    await expect(page.getByRole('alert')).toHaveText(OFFLINE);
+    // Ist das Netz zurück, lädt die Seite von selbst (#40).
+    await context.setOffline(false);
     await expect(entry(page, 'Skiurlaub 2027')).toBeVisible();
   });
 
