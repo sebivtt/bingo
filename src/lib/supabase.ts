@@ -9,9 +9,18 @@ if (!url || !key) {
 }
 
 /**
+ * Neuer Zugang zur Datenbank mit derselben gespeicherten Anmeldung. Außer `supabase` braucht ihn nur das Erneuern der
+ * Anmeldung nach einem Funkloch (src/lib/session.ts).
+ */
+export function createAccess(options: { autoRefreshToken: boolean; fetch?: typeof fetch }) {
+  return createClient(url!, key!, {
+    auth: { persistSession: true, autoRefreshToken: options.autoRefreshToken, detectSessionInUrl: false },
+    global: { fetch: options.fetch },
+  });
+}
+
+/**
  * Zugang der App zur Datenbank. Die Anmeldung bleibt im Speicher des Geräts, bis man sich abmeldet (Issue #3, F2);
  * den Link aus der Mail wertet `consumeSignInLink` selbst aus, deshalb `detectSessionInUrl: false`.
  */
-export const supabase = createClient(url, key, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
-});
+export const supabase = createAccess({ autoRefreshToken: true });
