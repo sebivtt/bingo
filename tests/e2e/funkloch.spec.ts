@@ -197,6 +197,109 @@ test.describe('Anmeldung wird im Funkloch erneuert', () => {
   });
 });
 
+test.describe('Funde der unabhängigen Prüfung', () => {
+  /** Zählt, wie oft die App versucht hat, die Anmeldung zu erneuern. */
+  function countRefreshes(page: Page) {
+    const count = { value: 0 };
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().includes('/auth/v1/token')) count.value += 1;
+    });
+    return count;
+  }
+
+  test('Befund 1: Netz nach über einer Minute zurück, während die Bibliothek selbst wieder probiert: erster Tipp klappt sofort', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.clock.install();
+    await annaInRunningGame(page);
+    await expireSession(page);
+    await loseConnection(page);
+    await returnToApp(page);
+    await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
+    const refreshes = countRefreshes(page);
+    await page.clock.fastForward(65_000);
+    // Nach dem 6. Versuch wartet die Bibliothek über 6 Sekunden bis zum nächsten.
+    await expect.poll(() => refreshes.value, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
+    await page.unrouteAll();
+    await retry(page).click();
+    await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 3_000 });
+  });
+
+  test('Befund 1: dasselbe nach dem Flugmodus', async ({ page, context }) => {
+    test.setTimeout(60_000);
+    await annaInRunningGame(page);
+    await expireSession(page);
+    const refreshes = countRefreshes(page);
+    await context.setOffline(true);
+    await returnToApp(page);
+    await expect(page.getByRole('alert')).toHaveText(OFFLINE);
+    await expect.poll(() => refreshes.value, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
+    await context.setOffline(false);
+    await retry(page).click();
+    await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 3_000 });
+  });
+
+  test('Befund 2: der Anmeldedienst antwortet mit 503: beim Wiederholen kommt die Meldung sofort', async ({ page }) => {
+    test.setTimeout(120_000);
+    await annaInRunningGame(page);
+    await expireSession(page);
+    await loseConnection(page);
+    await page.getByTestId('brett').getByRole('button', { name: /Aufgabe 7/ }).click();
+    const done = card(page).getByRole('button', { name: 'Erledigt' });
+    await done.click();
+    await expect(card(page).getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
+    await page.unrouteAll();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    await page.route(/\/auth\/v1\/token/, (route) =>
+      route.request().method() === 'OPTIONS'
+        ? route.fulfill({ status: 204, headers: cors })
+        : route.fulfill({ status: 503, body: '{}', headers: cors }),
+    );
+    const asked = page.waitForRequest(/\/auth\/v1\/token/);
+    await done.click();
+    await asked;
+    await expect(done).toBeEnabled({ timeout: 3_000 });
+    await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
+  });
+
+  test('Befund 3: App im Funkloch gestartet: bleibt angemeldet, danach klappt „Nochmal versuchen“', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page, 'Anna');
+    await expireSession(page);
+    await loseConnection(page);
+    await page.reload();
+    await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
+    await page.unrouteAll();
+    await retry(page).click();
+    await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+  });
+
+  test('Befund 4: Name speichern im Funkloch: „Keine Verbindung“, das Eingetippte bleibt, danach klappt es', async ({ page }) => {
+    await signIn(page, 'Anna');
+    await page.getByRole('button', { name: 'Name ändern' }).click();
+    await page.getByRole('textbox').fill('Annika');
+    await loseConnection(page);
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByRole('alert')).toHaveText(OFFLINE);
+    await expect(page.getByRole('textbox')).toHaveValue('Annika');
+    await page.unrouteAll();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByRole('heading', { name: 'Hallo Annika', exact: true })).toBeVisible();
+  });
+
+  test('Name speichern im Flugmodus mit abgelaufener Anmeldung: Meldung ohne Wartezeit (S2)', async ({ page, context }) => {
+    await signIn(page, 'Anna');
+    await page.getByRole('button', { name: 'Name ändern' }).click();
+    await page.getByRole('textbox').fill('Annika');
+    await expireSession(page);
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: 2_000 });
+    await context.setOffline(false);
+  });
+});
+
 test.describe('Gegenproben', () => {
   test('V1 die Datenbank lehnt ab, obwohl Anna angemeldet ist: weiter mit technischem Hinweis', async ({ page }) => {
     await signIn(page, 'Anna');
