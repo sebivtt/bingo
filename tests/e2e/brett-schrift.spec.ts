@@ -28,8 +28,12 @@ const TEXTS = [
   'Glühwein getrunken',
   'Jemandem Sonnencreme geliehen',
   'Äpfel jonglieren',
+  // Safari bricht vor der ersten Trennstelle nicht um, auch wenn das Stück davor zu breit ist (unabhängige Prüfung, 1).
+  // Fehlt dem Browser unter Linux das deutsche Trennwörterbuch, zeigt das nur der Lauf auf einem Mac.
+  'Schwammkopf umarmen',
+  'SCHWIMMBAD',
 ];
-// Höchstens 12 Zeichen; das zweite ist das breiteste, das es geben kann.
+// Höchstens 12 Zeichen: breite Buchstaben, breite erste Silben, viele Trennstellen, Leerzeichen und Emojis.
 const KEYWORDS = [
   'Gondel',
   'WWWWWWWWWWWW',
@@ -42,6 +46,13 @@ const KEYWORDS = [
   'Après-Ski',
   'Skischuh',
   'Schwünge',
+  'Schwimmbad',
+  'Germknödel',
+  'SCHRUMPFKOPF',
+  'WINTERWUNDER',
+  'WWWWW WWWWW',
+  'Wm Wmmmm',
+  '🎿'.repeat(12),
 ];
 
 function proofTypes(row: number, index: number) {
@@ -201,6 +212,8 @@ async function checkAllSizes(page: Page, size: number, state: string) {
     await page.setViewportSize({ width, height: 844 });
     for (const base of BASE_SIZES) {
       await setBaseSize(page, base);
+      // Zwei Bilder abwarten: Die App misst nach, sobald sich die Größe ändert.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       const where = `${size}×${size} ${state}, ${width} Punkte, Grundschrift ${base}`;
       await expectSquareCells(page, size, width, where);
       problems.push(...(await textProblems(page, size >= 6)).map((problem) => `${where}: ${problem}`));
@@ -242,6 +255,17 @@ for (const [size, before] of [[3, 0.7], [4, 0.7], [5, 0.7], [6, 0.6], [7, 0.6]] 
     expect(await fontSizeOf(page, 1)).toBeGreaterThanOrEqual(17 * before - 0.01);
   });
 }
+
+test('ändert sich die Textgröße bei offenem Brett, passt sich die Schrift in beide Richtungen an', async ({ page }) => {
+  await openFilledBoard(page, 5, fullBoard(5).map((task) => ({ ...task, text: 'SCHWIMMBAD' })));
+  await setBaseSize(page, 11);
+  const small = await fontSizeOf(page, 1);
+  expect(small).toBeCloseTo(11 * 0.7, 1);
+  await setBaseSize(page, 53);
+  await expect.poll(() => textProblems(page, true)).toEqual([]);
+  await setBaseSize(page, 11);
+  await expect.poll(() => fontSizeOf(page, 1)).toBeCloseTo(small, 1);
+});
 
 test('G3 Handy quer und iPad: Die Schrift wird höchstens so groß, wie die Textgröße es vorsieht', async ({ page }) => {
   await openFilledBoard(page, 3);
