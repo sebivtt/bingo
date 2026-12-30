@@ -416,6 +416,18 @@ test.describe('ersetzen und nicht senden', () => {
     expect(await filesOf(game)).toEqual([]);
   });
 
+  test('S57 bei einem Foto ist die Karte hoch: Die Rückfrage samt Knöpfen ist trotzdem gleich zu sehen', async ({ page, context }) => {
+    await carlaInGame(page);
+    await goOffline(page, context);
+    await addPhoto(page);
+    await cell(page, PHOTO).click();
+    await expect(card(page).getByRole('img')).toBeVisible();
+    await button(page, 'Nicht senden').click();
+    await expect(card(page).getByText(/Das Foto wird gelöscht\.$/)).toBeInViewport({ ratio: 1 });
+    await expect(button(page, 'Nicht senden')).toBeInViewport({ ratio: 1 });
+    await expect(button(page, 'Abbrechen')).toBeInViewport({ ratio: 1 });
+  });
+
   test('M19 Anfrage ohne Netz, dann ein Foto: Es wartet nur noch das Foto, mit seinem eigenen Zeitpunkt', async ({ page, context }) => {
     const game = await carlaInGame(page);
     await goOffline(page, context);
