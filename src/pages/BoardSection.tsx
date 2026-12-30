@@ -6,7 +6,6 @@ import {
   isFreeCell,
   missingCount,
   missingLabel,
-  needsKeyword,
   nextCell,
   offBoardTasks,
   taskAt,
@@ -15,6 +14,7 @@ import {
 } from '../lib/boardRules';
 import { tasksNeeded, type Game } from '../lib/gameRules';
 import { loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
+import { CellText } from './CellText';
 import { CellDialog, type DialogMode } from './CellDialog';
 import type { Witness } from './ConfirmationCard';
 import { Eyebrow } from './Layout';
@@ -231,7 +231,7 @@ function BoardGrid({ tasks, size, freeCell, mode, swapFrom, onTap }: GridProps) 
         if (isFreeCell(cell, size, freeCell)) {
           return (
             <span key={index} data-cell className="cell free">
-              Frei
+              <span className="cell-text">Frei</span>
             </span>
           );
         }
@@ -264,7 +264,6 @@ type CellProps = {
 
 /** Ein Feld: Aufgabe (bei 6×6 und 7×7 das Stichwort) und in der Ecke die Zeichen für den Nachweis. */
 function BoardCell({ cell, size, task, disabled, picked, onTap }: CellProps) {
-  const label = task ? (needsKeyword(size) && task.keyword ? task.keyword : task.text) : '';
   return (
     <button
       type="button"
@@ -276,7 +275,7 @@ function BoardCell({ cell, size, task, disabled, picked, onTap }: CellProps) {
     >
       {/* Vorgelesen wird „Feld 3: Kopfstand mit Skiern“, dann „Nachweis: Foto oder Bestätigung“ (ProofIcons). */}
       <span className="visually-hidden">{`Feld ${cellNumber(cell, size)}: ${task ? '' : 'leer'}`}</span>
-      {label && <span className="cell-text">{label}</span>}
+      <CellText task={task} size={size} />
       {task && <ProofIcons types={task.proofTypes} />}
     </button>
   );

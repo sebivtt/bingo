@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import { fullLines } from '../lib/bingoRules';
-import { cellNumber, isFreeCell, needsKeyword, taskAt, type Cell, type Task } from '../lib/boardRules';
+import { cellNumber, isFreeCell, taskAt, type Cell, type Task } from '../lib/boardRules';
 import { checkCell, loadBoard, uncheckCell } from '../lib/boards';
 import type { CellConfirmation } from '../lib/confirmationRules';
 import { requestConfirmation, withdrawRequest } from '../lib/confirmations';
@@ -9,6 +9,7 @@ import { doneLabel, isWaiting, placeOnBoard, type BoardCell } from '../lib/playR
 import { loadTasks } from '../lib/tasks';
 import { useOpenCell } from './BoardSection';
 import { CellDialog } from './CellDialog';
+import { CellText } from './CellText';
 import type { ConfirmationActions, Witness } from './ConfirmationCard';
 import { Eyebrow, WorkScreen } from './Layout';
 import { PlayCard, type CardMode } from './PlayCard';
@@ -66,13 +67,6 @@ type CellProps = {
   onTap: () => void;
 };
 
-/** Was auf einem Feld steht: bei 6×6 und 7×7 das Stichwort (SPL-06), sonst die Aufgabe; das Freifeld zeigt „Frei“. */
-function cellLabel(task: Task | undefined, size: number, free: boolean): string {
-  if (free) return 'Frei';
-  if (!task) return '';
-  return needsKeyword(size) && task.keyword ? task.keyword : task.text;
-}
-
 /** Aussehen eines Felds: Freifeld, erledigt oder offen; in einer vollen Reihe dazu der Rahmen (#7). */
 function cellLook(free: boolean, checked: boolean, bingo: boolean): string {
   const look = free ? 'cell free' : checked ? 'cell done' : 'cell';
@@ -89,7 +83,6 @@ function spokenState(done: boolean, waiting: boolean, bingo: boolean): string {
  * „Bingo“, vor einer Bestätigung „wartet auf Bestätigung“. Das Freifeld ist immer erledigt und lässt sich antippen, damit die Karte sagt, warum (G9).
  */
 function PlayCell({ cell, size, task, free, checked, waiting, bingo, onTap }: CellProps) {
-  const label = cellLabel(task, size, free);
   const spoken = spokenState(free || checked, waiting, bingo);
   return (
     <button
@@ -100,7 +93,7 @@ function PlayCell({ cell, size, task, free, checked, waiting, bingo, onTap }: Ce
       onClick={onTap}
     >
       <span className="visually-hidden">{`Feld ${cellNumber(cell, size)}: ${task || free ? '' : 'leer'}`}</span>
-      {label && <span className="cell-text">{label}</span>}
+      {free ? <span className="cell-text">Frei</span> : <CellText task={task} size={size} />}
       {spoken && <span className="visually-hidden">{spoken}</span>}
       {checked && (
         <span className="cell-check" aria-hidden="true">

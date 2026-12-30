@@ -47,6 +47,15 @@ export function suggestKeyword(text: string): string {
   return graphemes(first.replace(/[.,;:!?…]+$/u, '')).slice(0, KEYWORD_MAX).join('');
 }
 
+/**
+ * Ob ein Stichwort so kurz ist, dass es im Feld eine größere Schrift bekommt (#86). Großbuchstaben, Ziffern und Emojis
+ * sind breit; mit mehr als zwei davon passt es auch bei acht Zeichen nicht sicher in zwei Zeilen.
+ */
+export function isShortKeyword(keyword: string): boolean {
+  const letters = graphemes(keyword);
+  return letters.length <= 8 && letters.filter((letter) => !/^[\p{Ll}\s-]/u.test(letter)).length <= 2;
+}
+
 /** Ergebnis der Prüfung einer Aufgabe; bei Erfolg ohne Leerzeichen am Rand. */
 export type TaskCheck =
   | { ok: true; text: string; keyword: string | null }

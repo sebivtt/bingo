@@ -387,3 +387,16 @@ Klärung im Issue #69, das #71 (Datenvolumen) und die Prüfliste aus #68 aufgeno
 5. **Bewusst nicht gebaut** (aus #71): kleine Vorschaubilder für Fotos im Verlauf und das Merken geladener Fotos auf dem Handy. Das Ansehen kostet deshalb auch mobiles Datenvolumen der Mitspieler, grob 0,4 MB je Foto.
 6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Dienst, Ort und Frist bleiben gleich.
 7. **Befunde der unabhängigen Prüfung:** Befund 1 (mittel): „Revert“ hätte auch bei einer Datenbankänderung erlaubt gewirkt, weil im selben Abschnitt immer „nicht betroffen“ zur Datenschutzerklärung steht. Befund 4 (mittel): Die Schätzung ließ große Videos aus der Mediathek weg. Die übrigen stehen im Pull Request.
+
+## 2026-12-30 Schrift in den Feldern des Bretts (#86)
+
+Klärung und Szenarien im Issue #86. Ausnahme von 2026-12-05 „Erscheinungsbild (#38)“, Nr. 5: In den Feldern des Bretts folgt die Schrift der Textgröße des iPhones nur, solange das Feld Platz hat. Karte und Fenster eines Felds folgen ihr weiter ganz.
+
+### Von der KI entschieden
+
+1. **Schrift und Zeichen als Anteil der Feldbreite begrenzt,** im Stylesheet (`src/index.css`, „Brett füllen“). Die Anteile sind so gewählt, dass Zeilen, Zeichen und Band zusammen immer ins Feld passen. Die Felder bleiben so groß wie bisher.
+2. **Haken und Nachweis-Zeichen stehen in einer gemeinsamen Zeile oben.** Bisher standen die Zeichen unten, der Haken oben; beides zusammen ließ dem Text zu wenig Platz.
+3. **Zeilen:** bis 4×4 vier, bei 5×5 vier und neben Zeichen oder „wartet“ drei, bei 6×6 und 7×7 bis zu drei.
+4. **Kurze Stichwörter** (bis 8 Zeichen, höchstens zwei davon breit, also Großbuchstaben, Ziffern oder Emojis) stehen in größerer Schrift als lange. Nur so bleiben kurze auf einem normalen iPhone so groß wie bisher und passen alle 12 Zeichen ins Feld.
+5. **Platz für den Trennstrich am Rand:** Safari rechnet ihn beim Umbrechen nicht mit, er würde sonst abgeschnitten. In einer vollen Reihe kann er deshalb auf dem Rahmen stehen; er bleibt sichtbar.
+6. **Nachmessen für die wenigen übrigen Texte** (`src/pages/CellText.tsx`): Safari bricht ein Wort vor der ersten Trennstelle nicht um, auch wenn das Stück davor zu breit ist („Schwimm-bad“ bei 7×7), und viele Trennstellen brauchen zu viele Zeilen („Win-ter-wun-der“). Das Stylesheet allein erkennt das nicht. Solche Texte bekommen eine kleinere Schrift; reicht auch das nicht, wird ohne Trennstrich umgebrochen. Eine kleinere Schrift für alle langen Stichwörter hätte jedes davon schlechter lesbar gemacht. (Unabhängige Prüfung, Befunde 1 und 2, mittel.)

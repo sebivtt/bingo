@@ -8,6 +8,7 @@ import {
   duplicateHint,
   firstEmptyCell,
   isFreeCell,
+  isShortKeyword,
   missingCount,
   missingLabel,
   needsKeyword,
@@ -213,5 +214,12 @@ describe('Nachweis zum Lesen (M6)', () => {
 
   it('M9 dieselben Regeln für die Häkchen wie bei der Voreinstellung: das letzte weg, dann „Keiner“', () => {
     expect(toggleProofType(['photo'], 'photo', false)).toEqual(['none']);
+  });
+});
+
+describe('kurze Stichwörter bekommen eine größere Schrift (#86)', () => {
+  it('höchstens acht Zeichen, davon höchstens zwei breite', () => {
+    for (const word of ['Gondel', 'Glühwein', 'Lift 2', 'Ski-Bar']) expect(isShortKeyword(word), word).toBe(true);
+    for (const word of ['Kopfstand', 'Sonnencreme', 'WWWWWWWW', 'SKIPASS', '🎿🎿🎿']) expect(isShortKeyword(word), word).toBe(false);
   });
 });
