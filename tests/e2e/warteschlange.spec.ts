@@ -530,6 +530,28 @@ test.describe('Abmelden', () => {
     expect(await checkedAt(game, 4)).toBeNull();
   });
 
+  test('die Anmeldung ist ohne Zutun weg, und jemand anderes meldet sich an: Nichts von Carla bleibt auf dem Handy oder geht hinaus', async ({ page, context }) => {
+    const game = await carlaInGame(page);
+    await goOffline(page, context);
+    await addPhoto(page);
+    await page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith('sb-')) localStorage.removeItem(key);
+    });
+    await context.setOffline(false);
+    await page.goto('/');
+    const email = uniqueEmail('dora');
+    await createAccount(email, 'Dora');
+    await page.getByLabel('Deine Mail-Adresse').fill(email);
+    await button(page, 'Code schicken').click();
+    await page.getByLabel('Code', { exact: true }).fill((await latestMail(email)).code);
+    await button(page, 'Anmelden').click();
+    await expect(page.getByRole('heading', { name: 'Hallo Dora' })).toBeVisible();
+    await expect.poll(() => waitingOnPhone(page)).toEqual({ kinds: [], files: 0 });
+    await expect(queue(page)).toBeHidden();
+    await expect(news(page)).toHaveCount(0);
+    expect(await filesOf(game)).toEqual([]);
+  });
+
   test('ohne wartende Einträge ohne Rückfrage', async ({ page }) => {
     await carlaInGame(page);
     await button(page, 'Zurück').click();
@@ -668,6 +690,28 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
     const page = await reopen(first, context, true);
     await expect.poll(() => checkedAt(game, PHOTO), { timeout: 15_000 }).not.toBeNull();
     await expect.poll(() => waitingOnPhone(page)).toEqual({ kinds: [], files: 0 });
+  });
+
+  test('während ein Foto aus der Warteschlange hinausgeht, hat seine Karte keine Knöpfe; danach zeigt sie das gesendete', async ({ page, context }) => {
+    const game = await carlaInGame(page);
+    await goOffline(page, context);
+    await addPhoto(page);
+    await cell(page, PHOTO).click();
+    let go = () => {};
+    const held = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    await page.route(PHOTO_UPLOAD, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await context.setOffline(false);
+    await expect(card(page).getByText('Wird gesendet …')).toBeVisible();
+    await expect(card(page).getByRole('button')).toHaveText(['Schließen']);
+    go();
+    await expect(card(page).getByRole('button')).toHaveText(['Foto ersetzen', 'Doch nicht erledigt', 'Schließen']);
+    await expect(card(page).getByRole('img', { name: `Foto zu ‚${KOPFSTAND}‘` })).toBeVisible();
+    expect(await filesOf(game)).toHaveLength(1);
   });
 
   test('G41 der Server ist gestört: Nach mehreren Versuchen die Meldung, der Rest geht hinaus, und die App versucht es weiter', async ({ page, context }) => {

@@ -176,17 +176,21 @@ test.describe('Anmeldung wird im Funkloch erneuert', () => {
     await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
   });
 
-  test('G4 statt „Nochmal versuchen“ gleich „Erledigt“: klappt beim ersten Tipp', async ({ page }) => {
+  // Bis #41 brachte „Erledigt“ hier die Meldung; seitdem wartet der Haken auf dem Handy.
+  test('G4 „Erledigt“ im Funkloch wartet; ist das Netz zurück, gehen dieser und der nächste Haken gleich hinaus', async ({ page }) => {
     test.setTimeout(120_000);
     await annaInRunningGame(page);
     await expireSession(page);
     await loseConnection(page);
-    await page.getByTestId('brett').getByRole('button', { name: /Aufgabe 7/ }).click();
+    const cell = (task: number) => page.getByTestId('brett').getByRole('button', { name: new RegExp(`Aufgabe ${task}\\b`) });
+    await cell(7).click();
     await card(page).getByRole('button', { name: 'Erledigt' }).click();
-    await expect(card(page).getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
+    await expect(cell(7)).toHaveAccessibleName(/, erledigt, wartet auf Netz/, { timeout: 8_000 });
     await page.unrouteAll();
+    await cell(8).click();
     await card(page).getByRole('button', { name: 'Erledigt' }).click();
-    await expect(page.getByText('1 von 25 erledigt')).toBeVisible({ timeout: 5_000 });
+    for (const task of [7, 8]) await expect(cell(task)).toHaveAccessibleName(/, erledigt(?!, wartet)/, { timeout: 10_000 });
+    await expect(page.getByText('2 von 25 erledigt')).toBeVisible();
   });
 
   test('V2 Konto inzwischen gelöscht: „Nochmal versuchen“ führt nach dem Funkloch zur Anmeldung', async ({ page }) => {
@@ -263,7 +267,7 @@ test.describe('Funde der unabhängigen Prüfung', () => {
     const done = card(page).getByRole('button', { name: 'Zurücknehmen' });
     await done.click();
     await expect(card(page).getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
-    await page.unrouteAll();
+    // Das übrige Netz bleibt weg: Kurz ganz ohne Störung erneuerte sich die Anmeldung manchmal schon von selbst.
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     await page.route(/\/auth\/v1\/token/, (route) =>
       route.request().method() === 'OPTIONS'
