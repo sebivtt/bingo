@@ -714,13 +714,20 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
 
   test('S56 das ersetzte Foto war doch schon angekommen, nur die Antwort ging verloren: Es gilt das neue, mit dem ersten Zeitpunkt (Prüfung, Befund 2)', async ({ page }) => {
     const game = await carlaInGame(page);
-    await page.route(/\/rpc\/add_photo/, loseAnswer);
+    // Das Netz ist genau mit dieser Antwort weg; käme noch etwas durch, wüsste die App schon, dass das Foto angekommen ist.
+    let gone = false;
+    await page.route(server(), (route) => (gone ? route.abort('connectionreset') : route.fallback()));
+    await page.route(/\/rpc\/add_photo/, async (route) => {
+      if (gone || route.request().method() !== 'POST') return route.fallback();
+      await route.fetch();
+      gone = true;
+      return route.abort('connectionreset');
+    });
     await addPhoto(page);
     const first = await checkedAt(game, PHOTO);
     expect(first).not.toBeNull();
     const files = async () => (await adminClient().from('evidence').select('path').eq('game_id', game.gameId)).data as { path: string }[];
     const [old] = await files();
-    await page.route(server(), (route) => route.abort('connectionreset'));
     await cell(page, PHOTO).click();
     await choosePhoto(page, 'Foto ersetzen', 'darkorange');
     await expect(card(page)).toHaveCount(0);
