@@ -1089,6 +1089,12 @@ button.danger.leave {
   margin-top: var(--space-m);
 }
 
+/* Darunter die Knöpfe zur Bestätigung, wenn das Feld auch sie erlaubt (#50). */
+.cell-dialog .card-actions + button,
+.cell-dialog .card-actions + form {
+  margin-top: var(--space-m);
+}
+
 /* „Foto ersetzen“ und „Doch nicht erledigt“ bzw. dessen Rückfrage; bei Videos (#10) auch „Aus Mediathek wählen“. */
 .cell-dialog .card-actions > button:not(:first-of-type),
 .cell-dialog .card-actions > button + p {

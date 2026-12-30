@@ -183,7 +183,7 @@ test.describe('Anna wählt den Weg', () => {
     await expect(buttons(page)).toHaveText(['Foto hinzufügen', 'Anfrage zurückziehen', 'Schließen']);
     await choosePhoto(page);
     await expect(card(page)).toHaveCount(0);
-    await expect(cell(page)).toHaveAccessibleName(/erledigt$/);
+    await expect(cell(page)).toHaveAccessibleName(/, erledigt/);
     expect(await requestOf(gameId, people.Anna)).toBeNull();
     expect(Date.parse((await checkedAt(gameId, people.Anna))!)).toBeGreaterThan(Date.parse(asked));
     await expect(entries(page).first()).toContainText(`Anna hat ‚${KOPFSTAND}‘ geschafft`);
@@ -208,7 +208,7 @@ test.describe('Anna wählt den Weg', () => {
     await recorder.getByRole('button', { name: 'Aufnahme stoppen' }).click();
     await recorder.getByRole('button', { name: 'Verwenden' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(cell(page, FILM)).toHaveAccessibleName(/erledigt$/);
+    await expect(cell(page, FILM)).toHaveAccessibleName(/, erledigt/);
     expect(await requestOf(gameId, people.Anna, FILM)).toBeNull();
     await cell(page, FILM).click();
     await expect(button(page, 'Video ersetzen')).toBeVisible();
@@ -225,7 +225,7 @@ test.describe('Anna wählt den Weg', () => {
     await expect(card(page).getByText('Ben hat abgelehnt: nicht gesehen')).toBeVisible();
     await expect(buttons(page)).toHaveText(['Foto hinzufügen', 'Erneut um Bestätigung bitten', 'Schließen']);
     await choosePhoto(page);
-    await expect(cell(page)).toHaveAccessibleName(/erledigt$/);
+    await expect(cell(page)).toHaveAccessibleName(/, erledigt/);
     await cell(page).click();
     await expect(card(page).getByText(/abgelehnt/)).toHaveCount(0);
     expect(await requestOf(gameId, people.Anna)).toBeNull();
@@ -236,7 +236,7 @@ test.describe('Anna wählt den Weg', () => {
     await openGame(page);
     await cell(page).click();
     await choosePhoto(page);
-    await expect(cell(page)).toHaveAccessibleName(/erledigt$/);
+    await expect(cell(page)).toHaveAccessibleName(/, erledigt/);
     await cell(page).click();
     await button(page, 'Doch nicht erledigt').click();
     await button(page, 'Löschen').click();
@@ -255,7 +255,7 @@ test.describe('Anna wählt den Weg', () => {
     await cell(page).click();
     await expect(buttons(page)).toHaveText(['Foto hinzufügen', 'Um Bestätigung bitten', 'Schließen']);
     await choosePhoto(page);
-    await expect(cell(page)).toHaveAccessibleName(/erledigt$/);
+    await expect(cell(page)).toHaveAccessibleName(/, erledigt/);
   });
 
   test('M8 Tom entfernt das Foto: Hinweis und alle Wege; nach der neuen Anfrage ist der Hinweis weg', async ({ page }) => {
@@ -264,7 +264,7 @@ test.describe('Anna wählt den Weg', () => {
     await askInApp(page);
     await cell(page).click();
     await choosePhoto(page);
-    await expect(cell(page)).toHaveAccessibleName(/erledigt$/);
+    await expect(cell(page)).toHaveAccessibleName(/, erledigt/);
     const { data } = await adminClient().from('evidence').select('path').eq('user_id', people.Anna.id).single();
     expect((await people.Tom.client.rpc('remove_photo', { photo: (data as { path: string }).path })).error).toBeNull();
     await openGame(page);
@@ -363,7 +363,7 @@ test.describe('gleichzeitig und ohne Glück', () => {
     await openGame(page);
     await cell(page).click();
     await choosePhoto(page);
-    await expect(cell(page)).toHaveAccessibleName(/erledigt$/);
+    await expect(cell(page)).toHaveAccessibleName(/, erledigt/);
     await endGame(gameId);
     await openGame(page);
     await cell(page).click();

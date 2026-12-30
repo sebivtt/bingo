@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import {
   CONFIRMATION_MESSAGES,
   confirmedLabel,
@@ -11,7 +11,7 @@ import { ActionMessage, UncheckButton, useAction, type SaveAction } from './Card
 /** Ein Mitspieler, den man bei „Wer war dabei?“ nennen kann. */
 export type Witness = { userId: string; name: string };
 
-/** Was die Karte eines Felds mit Nachweis „Bestätigung“ tun kann; jede Aktion liefert die Meldung oder `null`. */
+/** Was die Karte eines Felds tun kann, das eine Bestätigung erlaubt; jede Aktion liefert die Meldung oder `null`. */
 export type ConfirmationActions = {
   witnesses: Witness[];
   onAsk: (witnessId: string | null) => Promise<string | null>;
@@ -20,16 +20,20 @@ export type ConfirmationActions = {
 
 type Props = ConfirmationActions & {
   text: string;
-  checked: boolean;
+  /** Womit das Feld erledigt ist: über eine Bestätigung, mit Foto oder Video (#50) oder noch gar nicht. */
+  done: 'confirmed' | 'otherwise' | null;
   confirmation: CellConfirmation | null;
   /** Ob das Spiel läuft; danach lässt sich nur noch eine wartende Anfrage zurückziehen (V29). */
   playing: boolean;
   onUncheck: SaveAction;
+  /** Foto und Video, wenn das Feld sie auch erlaubt (#50); stehen zwischen dem Stand und den Knöpfen zur Bestätigung. */
+  children?: ReactNode;
 };
 
-/** Der Stand in Worten: bestätigt, wartet, abgelehnt oder verfallen; ohne Anfrage nichts. */
-function statusLine(checked: boolean, confirmation: CellConfirmation | null): string | null {
-  if (checked) return confirmedLabel(confirmation?.answeredBy ?? null);
+/** Der Stand in Worten: bestätigt, wartet, abgelehnt oder verfallen; ohne Anfrage oder mit Foto oder Video erledigt nichts. */
+function statusLine(done: Props['done'], confirmation: CellConfirmation | null): string | null {
+  if (done === 'confirmed') return confirmedLabel(confirmation?.answeredBy ?? null);
+  if (done === 'otherwise') return null;
   switch (confirmation?.status) {
     case 'open':
       return waitingLabel(confirmation.witness);
@@ -43,25 +47,26 @@ function statusLine(checked: boolean, confirmation: CellConfirmation | null): st
 }
 
 /**
- * Teil der Karte eines Felds mit Nachweis „Bestätigung“ (Issue #8): Stand der Anfrage und, was man tun kann. War
+ * Teil der Karte eines Felds, das eine Bestätigung erlaubt (Issue #8): Stand der Anfrage und, was man tun kann. War
  * inzwischen jemand anderes schneller, bleibt die Meldung stehen, während die Karte den neuen Stand zeigt (G16).
  */
 export function ConfirmationCard(props: Props) {
-  const { text, checked, confirmation, playing, witnesses, onAsk, onWithdraw, onUncheck } = props;
+  const { text, done, confirmation, playing, witnesses, onAsk, onWithdraw, onUncheck, children } = props;
   const { message, busy, act } = useAction();
-  const line = statusLine(checked, confirmation);
-  const waiting = !checked && confirmation?.status === 'open';
+  const line = statusLine(done, confirmation);
+  const waiting = !done && confirmation?.status === 'open';
   return (
     <>
       {line && <p className="card-done">{line}</p>}
       <ActionMessage message={message} />
-      {checked && playing && <UncheckButton text={text} onUncheck={onUncheck} />}
+      {children}
+      {done === 'confirmed' && playing && <UncheckButton text={text} onUncheck={onUncheck} />}
       {waiting && (
         <button type="button" className="outline" disabled={busy} onClick={() => void act(onWithdraw)}>
           Anfrage zurückziehen
         </button>
       )}
-      {!checked && !waiting && playing && (
+      {!done && !waiting && playing && (
         <AskForm
           again={confirmation?.status === 'rejected'}
           witnesses={witnesses}

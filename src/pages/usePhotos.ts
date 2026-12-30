@@ -41,18 +41,20 @@ export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onSt
   async function choose(cell: BoardCell, source: EvidenceSource) {
     const { taskId } = cell;
     if (uploads[taskId]?.busy) return;
-    setUpload(taskId, { busy: true, message: null });
+    const noun = 'photo' in source ? 'Foto' : 'Video';
+    setUpload(taskId, { noun, busy: true, message: null });
     const target = { gameId, userId: ownerId, taskId, replaces: cell.photo ?? null };
     const { photo, seconds, checkedAt, error, refused } =
       'photo' in source
         ? await savePhoto(target, source.photo)
-        : await saveVideo(target, source.video, (percent) => setUpload(taskId, { busy: true, message: null, percent }));
+        : await saveVideo(target, source.video, (percent) => setUpload(taskId, { noun, busy: true, message: null, percent }));
     // Ohne Dateinamen kam es nicht bis zum Hochladen: Das Video ist zu lang, zu groß oder unbrauchbar.
     const retry = error && 'video' in source && photo !== '' ? source : undefined;
-    setUpload(taskId, { busy: false, message: error, retry });
+    setUpload(taskId, { noun, busy: false, message: error, retry });
     if (refused) onStale();
     if (error) return;
-    change(taskId, { photo, seconds, checkedAt, photoRemoved: false });
+    // Eine wartende oder abgelehnte Anfrage hat die Datenbank dabei gelöscht (#50, M3–M5).
+    change(taskId, { photo, seconds, checkedAt, removed: null, confirmation: null });
     onDone(taskId);
   }
 

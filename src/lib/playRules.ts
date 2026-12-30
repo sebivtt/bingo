@@ -1,6 +1,7 @@
 import type { Task } from './boardRules';
 import type { CellConfirmation } from './confirmationRules';
 import { berlinToday, type ProofType } from './gameRules';
+import type { Noun } from './photoRules';
 
 // Regeln fürs Spielen, die ohne Datenbank gelten (Issue #6). Was die Datenbank zusätzlich selbst prüft (wer startet,
 // wer wo abhakt, wann), steht in supabase/migrations/20261206130000_boards.sql.
@@ -15,12 +16,12 @@ export type BoardCell = {
   column: number;
   checkedAt: string | null;
   confirmation?: CellConfirmation | null;
-  /** Die Datei im Speicher: ein Foto oder, bei Nachweis „Video“, ein Video (#10). */
+  /** Die Datei im Speicher: ein Foto oder ein Video (#10). */
   photo?: string | null;
   /** Länge des Videos; fehlt bei einem Foto. */
   seconds?: number | null;
-  /** Der Ersteller hat das Foto oder Video entfernt; das erfährt nur, wer es hochgeladen hat (#9, S34). */
-  photoRemoved?: boolean;
+  /** Was der Ersteller hier entfernt hat, falls er das tat; das erfährt nur, wer es hochgeladen hat (#9, S34). */
+  removed?: Noun | null;
 };
 
 /** Wortlaut aus dem Issue #6, „Beispiel“. */
@@ -59,19 +60,14 @@ export function canCheckHere(proofTypes: ProofType[]): boolean {
   return proofTypes.length === 1 && proofTypes[0] === 'none';
 }
 
-/** Ob ein Feld über eine Bestätigung erledigt wird (#8, V32); mehrere erlaubte Nachweise kommen mit #50. */
-export function needsConfirmation(proofTypes: ProofType[]): boolean {
-  return proofTypes.length === 1 && proofTypes[0] === 'confirmation';
+/** Ob ein Feld diesen Nachweis erlaubt; sind mehrere erlaubt, genügt einer (#50). */
+export function allowsProof(proofTypes: ProofType[], proof: Exclude<ProofType, 'none'>): boolean {
+  return proofTypes.includes(proof);
 }
 
-/** Ob ein Feld über ein Foto erledigt wird (#9, V36); mehrere erlaubte Nachweise kommen mit #50. */
-export function needsPhoto(proofTypes: ProofType[]): boolean {
-  return proofTypes.length === 1 && proofTypes[0] === 'photo';
-}
-
-/** Ob ein Feld über ein Video erledigt wird (#10, V41); mehrere erlaubte Nachweise kommen mit #50. */
-export function needsVideo(proofTypes: ProofType[]): boolean {
-  return proofTypes.length === 1 && proofTypes[0] === 'video';
+/** Ob das Feld über eine Bestätigung erledigt ist; ein erledigtes Feld hat immer genau einen Weg (#50). */
+export function isConfirmed(cell: BoardCell | undefined): boolean {
+  return cell !== undefined && cell.checkedAt !== null && cell.confirmation?.status === 'confirmed';
 }
 
 /** Ob das Feld gerade auf eine Bestätigung wartet (#8). */

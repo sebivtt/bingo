@@ -481,3 +481,18 @@ NAW-02 und NAW-03 bekommen in `docs/anforderungen.md` den Wortlaut aus dem Issue
 11. **Ein gescheitertes Video bleibt, solange das Spiel offen ist:** Die Karte zeigt dann „Nochmal hochladen“. Schließt man die App oder das Spiel, ist eine Aufnahme aus der App weg; das löst erst die Warteschlange (#41).
 12. **Befunde der unabhängigen Prüfung:** Befund 1 (mittel): Eine Aufnahme war nach gescheitertem Hochladen verloren, siehe Nr. 11. Befund 2 (mittel): Eine abgebrochene Dateiauswahl oder Escape bei der Aufnahme schloss die ganze Karte, auch bei Fotos. Befund 3 (gering): Unbekannte Blöcke in der Beschreibung eines Videos blieben stehen; jetzt bleibt auch dort nur Bekanntes. Befund 4 (gering, vermutet): Das iPhone zeigt vor dem Abspielen der eigenen Aufnahme wohl eine leere Fläche; mit dem üblichen Kniff behoben, auf dem iPhone anzusehen.
 13. **Was GitHub bei Videos nicht prüft:** Der Safari-Testbrowser auf GitHub (Linux) kann das Videoformat des iPhones weder aufnehmen noch abspielen. Aufnehmen, Hochladen, Vorschaubild und Abspielen prüft dort deshalb Chromium; die Tests mit Videos aus der Mediathek werden dort übersprungen und laufen nur auf dem Mac. Wer etwas an Videos ändert, lässt vorher `npx playwright test tests/e2e/video.spec.ts --project=iphone-webkit` auf dem Mac laufen.
+
+## 2026-12-30 Abhaken bei mehreren erlaubten Nachweisen (#50)
+
+Klärung und Szenarien im Issue #50. Ergänzt „Bestätigung durch einen Mitspieler (#8)“, „Foto als Nachweis und Verlauf (#9)“ und „Video als Nachweis (#10)“; was dort steht, gilt auch, wenn ein Feld mehrere Nachweise erlaubt.
+
+**Von Sebastian entschieden:** Einer der erlaubten Nachweise genügt, und ein Foto zieht eine wartende Anfrage zurück (05.12.2026, Protokoll in #32, Fragen 1 und 3). Dann zählt der Zeitpunkt des Fotos, nicht der Anfrage (30.12.2026, Protokoll in #50, Frage 3).
+
+### Von der KI entschieden
+
+1. **Ein erledigtes Feld hat genau einen Weg.** In der Datenbank gibt es dazu nie zugleich ein Foto oder Video und eine Anfrage. Ein Foto oder Video löscht deshalb auch eine Ablehnung samt Grund, und wer um Bestätigung bitten oder eine Bestätigung zurücknehmen will, während auf dem zweiten Handy schon ein Foto da ist, wird abgelehnt.
+2. **Foto und Video lassen sich nicht gegeneinander tauschen;** das prüft auch die Datenbank. Der Weg ist „Doch nicht erledigt“ und dann neu.
+3. **Die Karte zeigt oben den Stand, darunter die Knöpfe** in der Reihenfolge Foto, Video, Bestätigung. Während ein Foto oder Video hochlädt, steht dort der Fortschritt; die Knöpfe zur Bestätigung bleiben.
+4. **Beim Entfernen merkt sich die Datenbank, ob es ein Foto oder Video war** (`evidence.was_video`), damit „Tom hat dein Foto entfernt.“ stimmt, wenn das Feld beides erlaubt. Sehen kann das nur, wer es hochgeladen hat.
+5. **Zweites Handy:** Hat sich der Stand dort geändert, lesen Betroffene die vorhandenen Sätze „Das Foto hat sich inzwischen geändert.“ bzw. „Das Video hat sich inzwischen geändert.“, und die Karte lädt neu.
+6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Orte, Fristen oder Empfänger; Nr. 4 sagt nur etwas über ein Foto oder Video, das die Person selbst hochgeladen hat.

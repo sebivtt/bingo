@@ -19,6 +19,7 @@ import {
   uniqueEmail,
   untilWaiting,
 } from '../support/local-supabase';
+import { cleanupFrom, runSql } from '../support/sign-in';
 
 type Name = 'Tom' | 'Anna' | 'Ben' | 'Carla' | 'Dana';
 type Person = { client: SupabaseClient; id: string };
@@ -223,6 +224,22 @@ describe('zurücknehmen und noch einmal', () => {
     await remove(Tom, await add(Anna, gameId, 4, 'video'));
     const path = await add(Anna, gameId, 4, 'photo');
     expect(await evidence(gameId)).toEqual([{ path, was_video: false }]);
+  });
+
+  it('ein Video, das Tom schon vor dieser Änderung entfernt hat, heißt weiter „Video“', async () => {
+    const { Tom, Anna } = people;
+    const gameId = await runningGame();
+    await remove(Tom, await add(Anna, gameId, 1, 'photo'));
+    await remove(Tom, await add(Anna, gameId, 2, 'video'));
+    // Stand vor der Änderung: Feld nur mit Video, und niemand hat vermerkt, was entfernt wurde.
+    await runSql('update public.tasks set proof_types = array[$2] where id = $1', [await taskId(gameId, 2), 'video'], { skipTriggers: true });
+    await runSql('update public.evidence set was_video = false where game_id = $1', [gameId]);
+    await runSql(cleanupFrom('20261230160000_multiple_proofs.sql', /update public\.evidence e set was_video[^;]+;/));
+    const { data } = await adminClient().from('evidence').select('task_id, was_video').eq('game_id', gameId).order('was_video');
+    expect(data).toEqual([
+      { task_id: await taskId(gameId, 1), was_video: false },
+      { task_id: await taskId(gameId, 2), was_video: true },
+    ]);
   });
 
   it('ersetzen: Foto durch Foto und Video durch Video, nicht gegeneinander', async () => {
