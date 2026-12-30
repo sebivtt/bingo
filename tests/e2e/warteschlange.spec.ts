@@ -681,6 +681,8 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
     if (route.request().method() === 'POST') await route.fetch();
     await route.abort('connectionreset');
   };
+  /** Ab jetzt kommt alles an; wartet, bis eine gerade verlorene Antwort zu Ende verloren ist. */
+  const endLoss = (page: Page) => page.unrouteAll({ behavior: 'wait' });
 
   test('G36 das Hochladen reißt mittendrin ab: Das Foto wartet und geht später hinaus; ein Eintrag, keine halbe Datei', async ({ page }) => {
     const game = await carlaInGame(page);
@@ -700,7 +702,7 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
       await page.route(path, loseAnswer);
       await addPhoto(page);
       await expect(cell(page, PHOTO)).toHaveAccessibleName(/, erledigt/);
-      await page.unrouteAll();
+      await endLoss(page);
       await returnToApp(page);
       await expect.poll(() => waitingOnPhone(page), { timeout: 20_000 }).toEqual({ kinds: [], files: 0 });
       await expect(news(page)).toHaveCount(0);
@@ -723,7 +725,7 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
     await choosePhoto(page, 'Foto ersetzen', 'darkorange');
     await expect(card(page)).toHaveCount(0);
     expect(await waitingOnPhone(page)).toEqual({ kinds: ['photo'], files: 1 });
-    await page.unrouteAll();
+    await endLoss(page);
     await returnToApp(page);
     await expect.poll(() => waitingOnPhone(page), { timeout: 20_000 }).toEqual({ kinds: [], files: 0 });
     await expect(news(page)).toHaveCount(0);
@@ -759,7 +761,7 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
     await check(page, 4);
     const first = await checkedAt(game, 4);
     expect(first).not.toBeNull();
-    await page.unrouteAll();
+    await endLoss(page);
     await returnToApp(page);
     await expect.poll(() => waitingOnPhone(page), { timeout: 20_000 }).toEqual({ kinds: [], files: 0 });
     await expect(news(page)).toHaveCount(0);
