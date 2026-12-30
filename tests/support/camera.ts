@@ -15,7 +15,8 @@ export async function fakeCamera(page: Page, { denied = false } = {}): Promise<v
       interrupt: () => camera.tracks.forEach((track) => { track.stop(); track.dispatchEvent(new Event('ended')); }),
     };
     (window as unknown as { camera: FakeCamera }).camera = camera;
-    navigator.mediaDevices.getUserMedia = async (constraints) => {
+    // An der Vorlage statt am Objekt: Safari erzeugt `navigator.mediaDevices` zwischendurch neu.
+    MediaDevices.prototype.getUserMedia = async (constraints) => {
       if (camera.denied) throw new DOMException('verweigert', 'NotAllowedError');
       camera.asked.push(JSON.stringify(constraints));
       const canvas = document.createElement('canvas');

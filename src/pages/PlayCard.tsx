@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { cellNumber, proofLabel, type Cell, type Task } from '../lib/boardRules';
-import { PLAY_MESSAGES, canCheckHere, needsConfirmation, needsPhoto, type BoardCell } from '../lib/playRules';
+import { PLAY_MESSAGES, canCheckHere, needsConfirmation, needsPhoto, needsVideo, type BoardCell } from '../lib/playRules';
 import { CheckButton, UncheckButton, type SaveAction } from './CardActions';
 import { ConfirmationCard, type ConfirmationActions } from './ConfirmationCard';
 import { OtherPhotoCard, OwnPhotoCard, type PhotoActions } from './PhotoCard';
@@ -33,7 +33,7 @@ type Props = {
 /**
  * Karte eines Felds (Issue #6): die ganze Aufgabe, bei jeder Größe; auf dem eigenen Brett dazu der Nachweis und, bei
  * Nachweis „keiner“, „Erledigt“ bzw. „Doch nicht erledigt“ mit Rückfrage, bei „Bestätigung“ die Anfrage (#8), bei
- * „Foto“ das Foto (#9), das auch auf fremden Brettern. Ein echtes Fenster des Browsers (`dialog`), wie das Fenster beim Füllen (#33).
+ * „Foto“ das Foto (#9) und bei „Video“ das Video (#10), beides auch auf fremden Brettern. Ein echtes Fenster des Browsers (`dialog`), wie das Fenster beim Füllen (#33).
  */
 export function PlayCard(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -81,7 +81,7 @@ function TaskCard(props: Props & { task: Task }) {
   );
 }
 
-/** Karte auf einem fremden Brett: nur lesen (#6, S7), mit dem Foto, falls es eins gibt (#9, S37). */
+/** Karte auf einem fremden Brett: nur lesen (#6, S7), mit dem Foto oder Video, falls es eins gibt (#9, S37; #10, S47). */
 function OtherTask({ task, own, other, photos }: Props & { task: Task }) {
   return (
     <>
@@ -90,6 +90,7 @@ function OtherTask({ task, own, other, photos }: Props & { task: Task }) {
         <OtherPhotoCard
           text={task.text}
           photo={own.photo}
+          seconds={own.seconds ?? null}
           ownerName={other.name}
           ended={other.ended}
           onRemove={other.mayRemove ? photos.onRemove : null}
@@ -99,7 +100,7 @@ function OtherTask({ task, own, other, photos }: Props & { task: Task }) {
   );
 }
 
-/** Der Teil der eigenen Karte, der vom Nachweis abhängt: Bestätigung (#8), Foto (#9) oder einfach abhaken (#6). */
+/** Der Teil der eigenen Karte, der vom Nachweis abhängt: Bestätigung (#8), Foto (#9), Video (#10) oder einfach abhaken (#6). */
 function ProofPart(props: Props & { task: Task; checked: boolean }) {
   const { task, own, checked } = props;
   const playing = props.mode === 'play';
@@ -115,22 +116,27 @@ function ProofPart(props: Props & { task: Task; checked: boolean }) {
       />
     );
   }
-  if (needsPhoto(task.proofTypes)) {
-    return (
-      <OwnPhotoCard
-        {...props.photos}
-        text={task.text}
-        photo={own?.photo ?? null}
-        checked={checked}
-        playing={playing}
-        removedBy={own?.photoRemoved ? props.creatorName : null}
-      />
-    );
-  }
+  if (needsPhoto(task.proofTypes) || needsVideo(task.proofTypes)) return <EvidencePart {...props} />;
   return <PlainCheck {...props} />;
 }
 
-/** Stand und Knopf eines Felds, das man selbst abhakt (#6); Felder mit Video haben noch keinen Knopf (#10). */
+/** Foto (#9) oder Video (#10) auf der eigenen Karte. */
+function EvidencePart({ task, own, checked, mode, photos, creatorName }: Props & { task: Task; checked: boolean }) {
+  return (
+    <OwnPhotoCard
+      {...photos}
+      noun={needsVideo(task.proofTypes) ? 'Video' : 'Foto'}
+      text={task.text}
+      photo={own?.photo ?? null}
+      seconds={own?.seconds ?? null}
+      checked={checked}
+      playing={mode === 'play'}
+      removedBy={own?.photoRemoved ? creatorName : null}
+    />
+  );
+}
+
+/** Stand und Knopf eines Felds, das man selbst abhakt (#6); Felder mit mehreren Nachweisen haben noch keinen Knopf (#50). */
 function PlainCheck({ task, checked, mode, onCheck, onUncheck }: Props & { task: Task; checked: boolean }) {
   const editable = mode === 'play' && canCheckHere(task.proofTypes);
   return (

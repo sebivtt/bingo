@@ -4,7 +4,7 @@ import { run } from './games';
 import { supabase } from './supabase';
 
 // Zugang der App zum Verlauf (Issue #9). Was drinsteht und wer ihn sieht, entscheidet die Datenbank selbst
-// (supabase/migrations/20261230120000_photos.sql).
+// (`game_feed` in supabase/migrations/20261230150000_videos.sql).
 
 type FeedRow = {
   kind: FeedEntry['kind'];
@@ -15,6 +15,7 @@ type FeedRow = {
   confirmed: boolean;
   confirmed_by: string | null;
   photo: string | null;
+  seconds: number | null;
 };
 
 /** Ein Stück des Verlaufs; `more`: Darunter gibt es noch ältere Einträge. */
@@ -47,6 +48,7 @@ export async function loadFeed(
     confirmed: row.confirmed,
     confirmedBy: row.confirmed_by,
     photo: row.photo,
+    seconds: row.seconds,
   }));
   return { page: { entries, more: rows.length > amount }, error };
 }

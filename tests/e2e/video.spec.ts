@@ -462,7 +462,7 @@ test.describe('die anderen', () => {
     await expect(card(page).getByRole('button')).toHaveCount(2);
     await thumb(page).click();
     await expect.poll(() => viewer(page).locator('video').evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0.3);
-    await page.getByRole('button', { name: 'Schließen' }).last().click();
+    await page.getByRole('dialog', { name: `Video zu ‚${RUECKWAERTS}‘` }).getByRole('button', { name: 'Schließen' }).click();
     await expect(card(page)).toBeVisible();
   });
 
@@ -488,7 +488,7 @@ test.describe('die anderen', () => {
     const { gameId, people } = await runningGame(page, 'Carla');
     await videoFrom(page, people.Ben, gameId);
     expect((await adminClient().auth.admin.deleteUser(people.Tom.id)).error).toBeNull();
-    expect(await filesOf(gameId)).toHaveLength(2);
+    // Nicht nachzählen: Jede gleichzeitig laufende Test-App darf hier schon aufgeräumt haben.
     await page.reload();
     await expect(page.getByText('Noch keine Spiele.')).toBeVisible();
     await expect.poll(() => filesOf(gameId)).toEqual([]);

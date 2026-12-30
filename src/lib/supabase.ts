@@ -19,6 +19,9 @@ export function createAccess(options: { autoRefreshToken: boolean; fetch?: typeo
   });
 }
 
+/** Adresse und Schlüssel fürs Hochladen mit Fortschritt (src/lib/upload.ts); alles andere geht über `supabase`. */
+export const access = { url, key };
+
 /**
  * Zugang der App zur Datenbank. Die Anmeldung bleibt im Speicher des Geräts, bis man sich abmeldet (Issue #3, F2);
  * den Link aus der Mail wertet `consumeSignInLink` selbst aus, deshalb `detectSessionInUrl: false`.

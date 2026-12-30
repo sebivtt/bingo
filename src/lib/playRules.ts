@@ -7,7 +7,7 @@ import { berlinToday, type ProofType } from './gameRules';
 
 /**
  * Ein Feld auf dem Brett eines Mitspielers: welche Aufgabe dort liegt, falls erledigt, wann, und die Anfrage um
- * Bestätigung (#8) oder das Foto (#9), falls es eins gibt.
+ * Bestätigung (#8) oder das Foto (#9) bzw. Video (#10), falls es eins gibt.
  */
 export type BoardCell = {
   taskId: string;
@@ -15,9 +15,11 @@ export type BoardCell = {
   column: number;
   checkedAt: string | null;
   confirmation?: CellConfirmation | null;
-  /** Die Datei im Speicher. */
+  /** Die Datei im Speicher: ein Foto oder, bei Nachweis „Video“, ein Video (#10). */
   photo?: string | null;
-  /** Der Ersteller hat das Foto entfernt; das erfährt nur, wer es hochgeladen hat (#9, S34). */
+  /** Länge des Videos; fehlt bei einem Foto. */
+  seconds?: number | null;
+  /** Der Ersteller hat das Foto oder Video entfernt; das erfährt nur, wer es hochgeladen hat (#9, S34). */
   photoRemoved?: boolean;
 };
 
@@ -68,8 +70,8 @@ export function needsPhoto(proofTypes: ProofType[]): boolean {
 }
 
 /** Ob ein Feld über ein Video erledigt wird (#10, V41); mehrere erlaubte Nachweise kommen mit #50. */
-export function needsVideo(_proofTypes: ProofType[]): boolean {
-  return false;
+export function needsVideo(proofTypes: ProofType[]): boolean {
+  return proofTypes.length === 1 && proofTypes[0] === 'video';
 }
 
 /** Ob das Feld gerade auf eine Bestätigung wartet (#8). */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PHOTO_MESSAGES } from '../lib/photoRules';
 import { forgetLink, photoLinks } from '../lib/photos';
 
@@ -29,13 +29,19 @@ export function usePhotoLinks(photos: string[], renew?: unknown): LinkOf {
   return (photo) => links.known.get(photo) ?? (links.asked.has(photo) ? null : undefined);
 }
 
-type PhotoProps = { link: string | null | undefined; label: string; className: string };
+type PhotoProps = {
+  link: string | null | undefined;
+  label: string;
+  className: string;
+  /** Satz, wenn es nicht lädt; beim Vorschaubild eines Videos ein anderer. */
+  missing?: string;
+};
 
 /** Ein Foto; bis es da ist, ein leerer Rahmen, und statt eines kaputten Bilds ein Satz. */
-export function Photo({ link, label, className }: PhotoProps) {
+export function Photo({ link, label, className, missing = PHOTO_MESSAGES.unavailable }: PhotoProps) {
   const [broken, setBroken] = useState<string | null>(null);
   if (link === null || (link !== undefined && broken === link)) {
-    return <span className="photo-missing">{PHOTO_MESSAGES.unavailable}</span>;
+    return <span className="photo-missing">{missing}</span>;
   }
   if (link === undefined) return <span className={`${className} photo-loading`} aria-busy="true" />;
   const onError = () => {
@@ -45,10 +51,10 @@ export function Photo({ link, label, className }: PhotoProps) {
   return <img src={link} alt={label} className={className} loading="lazy" onError={onError} />;
 }
 
-type ViewerProps = { link: string; label: string; title: string; onClose: () => void };
+type FullScreenProps = { title: string; className?: string; onClose: () => void; children: ReactNode };
 
-/** Ein Foto bildschirmfüllend (S36), als echtes Fenster des Browsers; `title` ist die Zeile aus dem Verlauf. */
-export function PhotoViewer({ link, label, title, onClose }: ViewerProps) {
+/** Ein Fenster über den ganzen Bildschirm, als echtes Fenster des Browsers; auch über der Karte eines Felds. */
+export function FullScreen({ title, className = '', onClose, children }: FullScreenProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -57,17 +63,28 @@ export function PhotoViewer({ link, label, title, onClose }: ViewerProps) {
   return (
     <dialog
       ref={ref}
-      className="photo-viewer"
+      className={`photo-viewer ${className}`}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
     >
+      {children}
+    </dialog>
+  );
+}
+
+type ViewerProps = { link: string; label: string; title: string; onClose: () => void };
+
+/** Ein Foto bildschirmfüllend (S36); `title` ist die Zeile aus dem Verlauf. */
+export function PhotoViewer({ link, label, title, onClose }: ViewerProps) {
+  return (
+    <FullScreen title={title} onClose={onClose}>
       <Photo link={link} label={label} className="photo-full" />
       <button type="button" onClick={onClose}>
         Schließen
       </button>
-    </dialog>
+    </FullScreen>
   );
 }

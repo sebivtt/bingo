@@ -8,12 +8,12 @@ import { supabase } from './supabase';
 // Zugang der App zu den Brettern (Issue #6). Wer startet, wer wo abhakt und wer welche Bretter sieht, entscheidet die
 // Datenbank selbst (supabase/migrations/20261206130000_boards.sql); die App fragt nur und zeigt die Meldungen.
 
-type PhotoRow = { task_id: string; path: string | null };
+type PhotoRow = { task_id: string; path: string | null; seconds: number | null };
 
 type Row = { task_id: string; row_index: number; column_index: number; checked_at: string | null };
 
 /**
- * Das Brett einer Person in einem Spiel samt Anfragen um Bestätigung (#8) und Fotos (#9); leer, wenn das Spiel noch
+ * Das Brett einer Person in einem Spiel samt Anfragen um Bestätigung (#8) und Fotos (#9) oder Videos (#10); leer, wenn das Spiel noch
  * nicht läuft oder man es nicht sehen darf.
  */
 export async function loadBoard(gameId: string, userId: string): Promise<{ cells: BoardCell[]; error: ActionResult }> {
@@ -26,18 +26,19 @@ export async function loadBoard(gameId: string, userId: string): Promise<{ cells
         .eq('user_id', userId),
     ),
     loadBoardConfirmations(gameId, userId),
-    run(() => supabase.from('evidence').select('task_id, path').eq('game_id', gameId).eq('user_id', userId)),
+    run(() => supabase.from('evidence').select('task_id, path, seconds').eq('game_id', gameId).eq('user_id', userId)),
   ]);
-  const photoOf = new Map(((photos.data ?? []) as PhotoRow[]).map((row) => [row.task_id, row.path]));
+  const photoOf = new Map(((photos.data ?? []) as PhotoRow[]).map((row) => [row.task_id, row]));
   const cells = ((data ?? []) as Row[]).map((row) => ({
     taskId: row.task_id,
     row: row.row_index,
     column: row.column_index,
     checkedAt: row.checked_at,
     confirmation: requests.confirmations.get(row.task_id) ?? null,
-    photo: photoOf.get(row.task_id) ?? null,
-    // Ein Eintrag ohne Datei heißt: Der Ersteller hat das Foto entfernt.
-    photoRemoved: photoOf.get(row.task_id) === null,
+    photo: photoOf.get(row.task_id)?.path ?? null,
+    seconds: photoOf.get(row.task_id)?.seconds ?? null,
+    // Ein Eintrag ohne Datei heißt: Der Ersteller hat das Foto oder Video entfernt.
+    photoRemoved: photoOf.get(row.task_id)?.path === null,
   }));
   return { cells, error: error ?? requests.error ?? photos.error };
 }
