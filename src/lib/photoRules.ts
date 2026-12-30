@@ -48,13 +48,16 @@ export function withoutMetadata(jpeg: Uint8Array): Uint8Array<ArrayBuffer> {
   return result;
 }
 
+/** Wovon ein Satz spricht; Videos (#10) haben denselben Wortlaut wie Fotos. */
+export type Noun = 'Foto' | 'Video';
+
 /** Beschreibung eines Fotos für die Vorlesefunktion, z. B. „Foto zu ‚Kopfstand mit Skiern‘“. */
 export function photoLabel(taskText: string): string {
   return `Foto zu ‚${taskText}‘`;
 }
 
 /** Rückfrage vor dem Löschen des eigenen Fotos; nach dem Spielende bleibt der Haken (S35). */
-export function deletePhotoQuestion(taskText: string, ended: boolean): string {
+export function deletePhotoQuestion(taskText: string, ended: boolean, _noun: Noun = 'Foto'): string {
   return ended ? 'Foto löschen?' : `Foto löschen und Haken bei ‚${taskText}‘ zurücknehmen?`;
 }
 
@@ -64,12 +67,12 @@ function possessive(name: string): string {
 }
 
 /** Rückfrage des Erstellers vor dem Entfernen eines fremden Fotos (S34); nach dem Spielende bleibt der Haken (S35). */
-export function removePhotoQuestion(name: string, ended: boolean): string {
+export function removePhotoQuestion(name: string, ended: boolean, _noun: Noun = 'Foto'): string {
   const question = `${possessive(name)} Foto entfernen?`;
   return ended ? question : `${question} Das Feld ist dann wieder offen.`;
 }
 
 /** Hinweis an die Person, deren Foto der Ersteller entfernt hat (S34). */
-export function removedByLabel(creatorName: string): string {
+export function removedByLabel(creatorName: string, _noun: Noun = 'Foto'): string {
   return `${creatorName} hat dein Foto entfernt.`;
 }

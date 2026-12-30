@@ -67,6 +67,11 @@ export function needsPhoto(proofTypes: ProofType[]): boolean {
   return proofTypes.length === 1 && proofTypes[0] === 'photo';
 }
 
+/** Ob ein Feld über ein Video erledigt wird (#10, V41); mehrere erlaubte Nachweise kommen mit #50. */
+export function needsVideo(_proofTypes: ProofType[]): boolean {
+  return false;
+}
+
 /** Ob das Feld gerade auf eine Bestätigung wartet (#8). */
 export function isWaiting(cell: BoardCell | undefined): boolean {
   return cell !== undefined && cell.checkedAt === null && cell.confirmation?.status === 'open';
