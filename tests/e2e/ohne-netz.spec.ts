@@ -441,8 +441,18 @@ test.describe('V44 ohne Netz bringt jede Aktion die Meldung, nichts ändert sich
     await page.getByLabel('Code', { exact: true }).fill('K7M3PX');
     await button(page, 'Weiter').click();
     await expect(page.getByText(OFFLINE)).toBeVisible();
+    // Von der Einladungsseite erst zurück zum Code, dann zu „Meine Spiele“.
+    await button(page, 'Zurück').click();
+    await expect(page.getByLabel('Code', { exact: true })).toBeVisible();
+    await button(page, 'Zurück').click();
+    await button(page, 'Neues Spiel').click();
+    await page.getByLabel('Titel').fill('Ohne Netz angelegt');
+    await button(page, 'Spiel anlegen').click();
+    await expect(page.getByRole('alert')).toHaveText(OFFLINE);
 
     expect(await evidence()).toEqual(before);
+    const { data: created } = await adminClient().from('games').select('id').eq('creator_id', people.Tom.id);
+    expect(created).toEqual([{ id: gameId }]);
     const { data: game } = await adminClient().from('games').select('ended_at').eq('id', gameId).single();
     expect(game).toEqual({ ended_at: null });
     const { data: ben } = await adminClient().from('players').select('user_id').eq('game_id', gameId).eq('user_id', people.Ben.id);

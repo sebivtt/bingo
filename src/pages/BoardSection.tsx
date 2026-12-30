@@ -148,7 +148,6 @@ function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, wi
   });
   const visible = game.creatorId === userId || game.startedAt !== null || game.tasksVisibleBeforeStart;
 
-
   if (!visible) return <Waiting creatorId={game.creatorId} players={witnesses} />;
 
   return (

@@ -107,14 +107,7 @@ export function savedGameKeys(): string[] {
     .filter((key) => /^game\.[^.]+$/.test(key));
 }
 
-/** Löscht den Stand eines Spiels samt allen Brettern (G35). */
-export function forgetGame(gameId: string) {
-  const start = SAVED.game(gameId);
-  for (const key of loadedAt.keys()) if (key.startsWith(start)) loadedAt.delete(key);
-  removeWhere((key) => key.startsWith(PREFIX + start));
-}
-
-/** Löscht die Stände aller Spiele, die nicht in dieser Liste sind. */
+/** Löscht die Stände aller Spiele, die nicht in dieser Liste sind, samt allen Brettern (G35). */
 export function keepOnlyGames(gameIds: string[]) {
   const kept = gameIds.map((id) => PREFIX + SAVED.game(id));
   removeWhere((key) => key.startsWith(`${PREFIX}game.`) && !kept.some((start) => key.startsWith(start)));

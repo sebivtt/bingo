@@ -497,3 +497,20 @@ Klärung und Szenarien im Issue #50. Ergänzt „Bestätigung durch einen Mitspi
 5. **Zweites Handy:** Hat sich der Stand dort geändert, lesen Betroffene die vorhandenen Sätze „Das Foto hat sich inzwischen geändert.“ bzw. „Das Video hat sich inzwischen geändert.“, und die Karte lädt neu.
 6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Orte, Fristen oder Empfänger; Nr. 4 sagt nur etwas über ein Foto oder Video, das die Person selbst hochgeladen hat.
 7. **Befunde der unabhängigen Prüfung:** Befund 1 (mittel): Scheiterte erst ein Video und dann ein Foto, war die Aufnahme verloren; jetzt bleibt „Nochmal hochladen“. Das gilt nun auch, wenn die App danach ein anderes Video ablehnt, etwa weil es zu lang ist. Befund 2 (gering): Hatte sich der Stand auf dem zweiten Handy geändert, verschwand die Meldung zu „Doch nicht erledigt“ sofort wieder.
+
+## 2026-12-30 Ohne Netz: App öffnen mit letztem Stand (#40)
+
+Teil 1 von OFF-01; Klärung und Szenarien im Issue #40, die Warteschlange folgt mit #41. Beantwortet die in „Technisches Grundgerüst“ (Nr. 2) offen gelassene Frage nach einem Zusatzpaket und ergänzt „Funkloch, obwohl das Handy ‚online‘ meldet (#75)“.
+
+### Von der KI entschieden
+
+1. **Kein Zusatzpaket:** Der Service Worker (der Teil, der die App ohne Netz startet) bleibt von Hand geschrieben; beim Bauen wird nur die Liste der Dateien eingetragen. Die Seite kommt zuerst aus dem Netz und nach 4 Sekunden ohne Antwort vom Handy. So bleibt keine alte Fassung hängen.
+2. **Spielstände liegen in `localStorage`** (kleiner Speicher im Browser), je Seite ein zusammenhängender Stand mit einem Zeitpunkt; alle zusammen gehören genau einem Konto. Verworfen für diesen Teil: IndexedDB (größerer Speicher, umständlicher); für wartende Fotos und Videos (#41) wird er vermutlich gebraucht.
+3. **„Meine Spiele“ lädt im Hintergrund alle Spiele** samt den Brettern der anderen, damit ohne Netz auch zu sehen ist, was man nicht geöffnet hatte. Nach jeder eigenen Änderung wird das offene Spiel neu gespeichert.
+4. **Funkloch trotz „online“:** Kommt nichts an, springt der gespeicherte Stand nach 5 Sekunden ein. Ob das Netz zurück ist, prüft die App alle 15 Sekunden, bei der Meldung des Geräts und beim Zurückkehren; erst nach einer gelungenen Probe verschwindet der Hinweis.
+5. **Abgelaufene Anmeldung ohne Netz:** Die App startet trotzdem gleich mit dem gespeicherten Stand; Daten vom Server gibt es damit keine. Abmelden löscht den Stand und die Anmeldung sofort, auch ohne Netz.
+6. **Kehrt man ohne Netz in ein offenes Spiel zurück,** bleibt wie bisher die Meldung mit „Nochmal versuchen“, zusätzlich erscheint der Hinweis.
+7. **Entfernt, während man ohne Netz war (G35):** Die neue Datenbankfunktion `was_removed` sagt nur der Person selbst, ob sie entfernt wurde. Die Meldung steht mit dem Titel des Spiels auf „Meine Spiele“. Wer selbst ausgetreten ist oder wessen Spiel gelöscht wurde, bekommt keine.
+8. **Neue Fassung auch beim Zurückkehren (S50):** Das iPhone hält Apps oft tagelang im Hintergrund, ohne sie neu zu öffnen. Deshalb sieht die App beim Zurückkehren nach einer neuen Fassung und lädt sich beim nächsten Zurückkehren auf „Meine Spiele“ neu; auf anderen Seiten nicht, damit nichts Eingetipptes verloren geht.
+9. **„Neu seit deinem letzten Besuch“** zeigt ohne Netz den gespeicherten Stand und vermerkt keinen Besuch.
+10. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Ihr Abschnitt „Bingo“ nennt den Zwischenspeicher im Browser für das Spielen ohne Netz schon; `was_removed` sagt der Person nichts, was sie nicht schon über den Einladungscode erfuhr.
