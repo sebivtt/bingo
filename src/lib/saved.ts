@@ -115,6 +115,22 @@ export function save(owner: string | null, key: string, data: unknown, from = be
   }
 }
 
+/**
+ * Trägt in einen gespeicherten Stand nach, was die App gerade selbst gesendet hat (#41); sonst fehlte es, wenn gleich
+ * danach das Netz wieder weg ist. Der Stand bleibt von damals, aber ein älterer Ladevorgang darf ihn nicht mehr ersetzen.
+ */
+export function amend<T>(key: string, change: (data: T) => T) {
+  const entry = read<T>(key);
+  if (!entry) return;
+  savedFrom.set(key, beginLoad());
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify({ ...entry, data: change(entry.data) }));
+  } catch {
+    // Kein Platz: wie bei `save` lieber keinen Stand als einen veralteten.
+    removeWhere((stored) => stored === PREFIX + key);
+  }
+}
+
 /** Unter welchen Namen ganze Spiele gespeichert sind, ohne die Bretter der anderen. */
 export function savedGameKeys(): string[] {
   return storedKeys()

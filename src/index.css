@@ -874,7 +874,7 @@ button.danger.leave {
 }
 
 /* Eine Zeile oben im Feld für Haken (links) und Nachweise (rechts), damit sie nie auf dem Text liegen (#86). */
-.board .cell:has(.cell-check, .proof-icons)::before {
+.board .cell:has(.cell-check, .proof-icons, .cell-cloud)::before {
   content: '';
   flex: none;
   height: var(--cell-sign);
@@ -1352,4 +1352,39 @@ textarea {
 .legal a {
   color: var(--color-link);
   text-underline-offset: 0.15em;
+}
+
+/* --- Warteschlange ohne Netz (#41) --- */
+
+/* Steht der Streifen unter „Ohne Netz · …“, gehören beide zusammen; ohne Text nimmt keiner Platz ein. */
+.offline-notice + .offline-notice p {
+  padding-top: 0;
+}
+
+.offline-notice:empty + .offline-notice p {
+  padding-top: var(--space-s);
+}
+
+/* Wolke oben rechts, wo sonst die Zeichen für den Nachweis stehen. */
+.cell-cloud {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: var(--cell-sign);
+  height: var(--cell-sign);
+  fill: currentcolor;
+}
+
+.queue-news p {
+  margin: 0 0 var(--space-m);
+  overflow-wrap: anywhere;
+}
+
+/* „In Fotos sichern“ passt neben „Verwerfen“ nur auf breiten Bildschirmen in eine Zeile. */
+.queue-news .request-actions button {
+  flex-basis: 10rem;
+}
+
+.queue-news > p:last-child {
+  margin-bottom: 0;
 }

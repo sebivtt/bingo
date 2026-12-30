@@ -1,14 +1,16 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import { fullLines } from '../lib/bingoRules';
 import { cellNumber, isFreeCell, taskAt, type Cell, type Task } from '../lib/boardRules';
-import { checkCell, uncheckCell } from '../lib/boards';
-import type { CellConfirmation } from '../lib/confirmationRules';
-import { requestConfirmation, withdrawRequest } from '../lib/confirmations';
+import { uncheckCell } from '../lib/boards';
+import { withdrawRequest } from '../lib/confirmations';
 import { onReconnect } from '../lib/connection';
 import { gameStatus, type Game } from '../lib/gameRules';
 import { loadPlayState, type PlayState } from '../lib/lastState';
-import { doneLabel, isWaiting, placeOnBoard, type BoardCell } from '../lib/playRules';
+import { PLAY_MESSAGES, doneLabel, isWaiting, placeOnBoard, type BoardCell } from '../lib/playRules';
+import { useQueue } from '../lib/queue';
 import { SAVED, loadOrSaved } from '../lib/saved';
+import { onSent, withFields } from '../lib/sent';
+import { REQUEST_WAITS, withWaiting, type EntryKind } from '../lib/waitingRules';
 import { useOpenCell } from './BoardSection';
 import { CellDialog } from './CellDialog';
 import { CellText } from './CellText';
@@ -17,6 +19,8 @@ import { Eyebrow, WorkScreen } from './Layout';
 import { PlayCard, type CardMode } from './PlayCard';
 import { ProofIcons } from './ProofIcons';
 import { usePhotos } from './usePhotos';
+import { useSubmit, type Submit } from './useSubmit';
+import { CloudSign } from './Waiting';
 
 /**
  * Hält Aufgaben und Brett einer Person und lädt beides neu, wenn man in die App zurückkehrt; dazwischen gibt es keine
@@ -57,6 +61,15 @@ function usePlay(gameId: string, ownerId: string, initial: PlayState | null, onR
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sonst lüde jedes Zeichnen der Spielseite neu
   }, [gameId, ownerId, attempt]);
 
+  const own = initial !== null;
+  // Was hinausgegangen ist, zeigt das eigene Brett sofort, ohne auf das Neuladen zu warten (#41).
+  useEffect(() => {
+    if (!own) return undefined;
+    return onSent((sentGame, taskId, fields) => {
+      if (sentGame === gameId) setState((current) => current && { ...current, cells: withFields(current.cells, taskId, fields) });
+    });
+  }, [gameId, own]);
+
   return { state, setState, error, retry: () => setAttempt((count) => count + 1) };
 }
 
@@ -68,6 +81,8 @@ type CellProps = {
   checked: boolean;
   /** Wartet auf eine Bestätigung (#8). */
   waiting: boolean;
+  /** Was hier auf Netz wartet (#41); `null`, wenn nichts. */
+  queued: EntryKind | null;
   /** Teil einer vollen Reihe (#7). */
   bingo: boolean;
   onTap: () => void;
@@ -79,17 +94,36 @@ function cellLook(free: boolean, checked: boolean, bingo: boolean): string {
   return bingo ? `${look} bingo` : look;
 }
 
-/** Was die Vorlesefunktion hinter der Aufgabe sagt, z. B. „, erledigt, Bingo“ oder „, wartet auf Bestätigung“. */
-function spokenState(done: boolean, waiting: boolean, bingo: boolean): string {
-  return [done ? ', erledigt' : '', waiting ? ', wartet auf Bestätigung' : '', bingo ? ', Bingo' : ''].join('');
+type Spoken = { done: boolean; waiting: boolean; queued: EntryKind | null; bingo: boolean };
+
+/** Was die Vorlesefunktion hinter der Aufgabe sagt, z. B. „, erledigt, Bingo“ oder „, erledigt, wartet auf Netz“ (#41). */
+function spokenState({ done, waiting, queued, bingo }: Spoken): string {
+  const net = queued === 'request' ? `, ${REQUEST_WAITS}` : ', wartet auf Netz';
+  return [done ? ', erledigt' : '', queued ? net : waiting ? ', wartet auf Bestätigung' : '', bingo ? ', Bingo' : ''].join('');
+}
+
+/** Unten im Feld „wartet“ (#8), oben rechts die Wolke (#41) oder die Zeichen für den Nachweis. */
+function CellSigns({ task, waiting, queued }: Pick<CellProps, 'task' | 'waiting' | 'queued'>) {
+  return (
+    <>
+      {queued && <CloudSign />}
+      {/* „wartet“ statt des Zeichens für die Bestätigung: Bei 7×7 ist für beides neben dem Text kein Platz. */}
+      {(waiting || queued === 'request') && (
+        <span className="cell-waiting" aria-hidden="true">
+          wartet
+        </span>
+      )}
+      {!waiting && !queued && task && <ProofIcons types={task.proofTypes} />}
+    </>
+  );
 }
 
 /**
  * Ein Feld nach dem Start; vorgelesen z. B. „Feld 7: Glühwein getrunken, erledigt“, in einer vollen Reihe dazu
  * „Bingo“, vor einer Bestätigung „wartet auf Bestätigung“. Das Freifeld ist immer erledigt und lässt sich antippen, damit die Karte sagt, warum (G9).
  */
-function PlayCell({ cell, size, task, free, checked, waiting, bingo, onTap }: CellProps) {
-  const spoken = spokenState(free || checked, waiting, bingo);
+function PlayCell({ cell, size, task, free, checked, waiting, queued, bingo, onTap }: CellProps) {
+  const spoken = spokenState({ done: free || checked, waiting, queued, bingo });
   return (
     <button
       type="button"
@@ -106,14 +140,7 @@ function PlayCell({ cell, size, task, free, checked, waiting, bingo, onTap }: Ce
           ✓
         </span>
       )}
-      {/* „wartet“ statt des Zeichens für die Bestätigung: Bei 7×7 ist für beides neben dem Text kein Platz. */}
-      {waiting ? (
-        <span className="cell-waiting" aria-hidden="true">
-          wartet
-        </span>
-      ) : (
-        task && <ProofIcons types={task.proofTypes} />
-      )}
+      <CellSigns task={task} waiting={waiting} queued={queued} />
     </button>
   );
 }
@@ -147,6 +174,7 @@ function PlayGrid({ game, placed, cells, onTap }: GridProps) {
             free={isFreeCell(cell, size, freeCell)}
             checked={own !== undefined && own.checkedAt !== null}
             waiting={isWaiting(own)}
+            queued={own?.waiting?.kind ?? null}
             bingo={inLine.some((entry) => entry.row === cell.row && entry.column === cell.column)}
             onTap={() => onTap(cell)}
           />
@@ -173,16 +201,6 @@ type BoardProps = {
   onStale: () => void;
 };
 
-/** Die Felder mit geändertem Haken einer Aufgabe; mit dem Haken geht auch die Bestätigung weg (#8, S25). */
-function withChecked(cells: BoardCell[], taskId: string, checkedAt: string | null): BoardCell[] {
-  return cells.map((cell) => (cell.taskId === taskId ? { ...cell, checkedAt, confirmation: null } : cell));
-}
-
-/** Die Felder mit geänderter Anfrage zu einer Aufgabe (#8); wer neu fragt, hat den Hinweis auf ein entferntes Foto gelesen (#50, M8). */
-function withConfirmation(cells: BoardCell[], taskId: string, confirmation: CellConfirmation | null): BoardCell[] {
-  return cells.map((cell) => (cell.taskId === taskId ? { ...cell, confirmation, removed: null } : cell));
-}
-
 const hasEnded = (game: Game) => gameStatus(game, new Date()) === 'ended';
 
 /** Was die Karte erlaubt: fremdes Brett nur lesen (V16), eigenes nach dem Ende nichts mehr (V15), sonst spielen. */
@@ -192,55 +210,61 @@ function cardModeOf(game: Game, ownerId: string, userId: string): CardMode {
 }
 
 /**
- * „Erledigt“ und „Doch nicht erledigt“: erst speichern, dann anzeigen und die Karte schließen; sonst bleibt sie mit der
- * Meldung offen und nichts ändert sich (G7). `changed` übernimmt den neuen Stand, auch nach einem Foto (#9); `celebrate`
- * zählt dabei hoch, wenn der eigene Haken eine Reihe schließt (#7, S10). Gilt inzwischen etwas anderes, lädt das Brett neu.
+ * „Erledigt“ und „Doch nicht erledigt“: erst speichern oder auf Netz warten lassen (#41), dann die Karte schließen; sonst
+ * bleibt sie mit der Meldung offen und nichts ändert sich (G7). Zurücknehmen geht nur mit Netz. `changed` übernimmt den
+ * neuen Stand, auch nach dem Löschen eines Fotos (#9). Gilt inzwischen etwas anderes, lädt das Brett neu.
  */
-function useCheck({ game, state, setState, onChanged, onStale }: BoardProps, task: Task | undefined, close: () => void) {
-  const [celebrate, setCelebrate] = useState(0);
-  const lines = (cells: BoardCell[]) => fullLines(cells, game.size, game.freeCell).length;
-  const changed = (change: (cells: BoardCell[]) => BoardCell[], before: BoardCell[]) => {
-    if (lines(change(before)) > lines(before)) setCelebrate((count) => count + 1);
+function useCheck({ setState, onChanged, onStale }: BoardProps, task: Task | undefined, send: Submit, close: () => void) {
+  const changed = (change: (cells: BoardCell[]) => BoardCell[]) => {
     setState((current) => current && { ...current, cells: change(current.cells) });
     onChanged?.();
   };
-  const change = async (checked: boolean): Promise<string | null> => {
+  const check = async (): Promise<string | null> => {
     if (!task) return null;
-    const result = await (checked ? checkCell(task.id) : uncheckCell(task.id));
-    if (result.refused) onStale();
-    if (result.error) return result.error;
-    changed((cells) => withChecked(cells, task.id, result.checkedAt), state.cells);
+    const result = await send({ task, kind: 'check' });
+    // Auf dem zweiten Handy schon abgehakt (#41): Genau das wollte man.
+    if ('error' in result && result.error !== PLAY_MESSAGES.alreadyDone) return result.error;
     close();
     return null;
   };
-  return { change, changed, celebrate };
+  const uncheck = async (): Promise<string | null> => {
+    if (!task) return null;
+    const { error, refused } = await uncheckCell(task.id);
+    if (refused) onStale();
+    if (error) return error;
+    // Mit dem Haken geht auch die Bestätigung weg (#8, S25).
+    changed((cells) => withFields(cells, task.id, { checkedAt: null, confirmation: null }));
+    close();
+    return null;
+  };
+  return { check, uncheck, changed };
 }
 
 /**
- * „Um Bestätigung bitten“ und „Anfrage zurückziehen“ (#8): wie beim Abhaken erst speichern, dann anzeigen und die Karte
- * schließen. Gilt inzwischen etwas anderes, bleibt sie mit der Meldung offen, und das Brett lädt neu (G16).
+ * „Um Bestätigung bitten“ und „Anfrage zurückziehen“ (#8): wie beim Abhaken erst speichern oder, bei einer neuen Anfrage,
+ * auf Netz warten lassen (#41, S54), dann die Karte schließen. Gilt inzwischen etwas anderes, bleibt sie mit der Meldung
+ * offen, und das Brett lädt neu (G16).
  */
-function useConfirming(props: BoardProps, cell: BoardCell | undefined, close: () => void): ConfirmationActions {
+function useConfirming(props: BoardProps, task: Task | undefined, own: BoardCell | undefined, send: Submit, close: () => void): ConfirmationActions {
   const { witnesses = [], setState, onStale } = props;
-  const finish = (error: string | null, refused: boolean, confirmation: CellConfirmation | null): string | null => {
-    if (refused) onStale();
-    if (error || !cell) return error;
-    setState((current) => current && { ...current, cells: withConfirmation(current.cells, cell.taskId, confirmation) });
-    close();
-    return null;
-  };
   return {
     witnesses,
     onAsk: async (witnessId) => {
-      if (!cell) return null;
-      const { requestId, error, refused } = await requestConfirmation(cell.taskId, witnessId);
-      const witness = witnesses.find((entry) => entry.userId === witnessId)?.name ?? null;
-      return finish(error, refused, requestId ? { requestId, status: 'open', witness, answeredBy: null, reason: null } : null);
+      if (!task) return null;
+      const witness = witnesses.find((entry) => entry.userId === witnessId);
+      const result = await send({ task, kind: 'request', witness: witness && { userId: witness.userId, name: witness.name } });
+      if ('error' in result) return result.error;
+      close();
+      return null;
     },
     onWithdraw: async () => {
-      if (!cell?.confirmation) return null;
-      const { error, refused } = await withdrawRequest(cell.confirmation.requestId);
-      return finish(error, refused, null);
+      if (!own?.confirmation) return null;
+      const { error, refused } = await withdrawRequest(own.confirmation.requestId);
+      if (refused) onStale();
+      if (error) return error;
+      setState((current) => current && { ...current, cells: withFields(current.cells, own.taskId, { confirmation: null }) });
+      close();
+      return null;
     },
   };
 }
@@ -305,8 +329,9 @@ function cardNames({ game, ownerId, userId, witnesses = [], ownerName = '–' }:
 
 /** Die Fotos dieses Bretts (#9); ein fertiges Hochladen schließt nur die Karte seines eigenen Felds. */
 function useBoardPhotos(
-  { game, ownerId, state, onStale }: BoardProps,
-  placed: Task[],
+  { game, ownerId, onStale }: BoardProps,
+  { placed, cells }: { placed: Task[]; cells: BoardCell[] },
+  send: Submit,
   onCells: Parameters<typeof usePhotos>[0]['onCells'],
   setOpen: (change: (open: Cell | null) => Cell | null) => void,
 ) {
@@ -314,12 +339,20 @@ function useBoardPhotos(
     gameId: game.id,
     ownerId,
     ended: hasEnded(game),
-    cells: state.cells,
+    tasks: placed,
+    cells,
+    send,
     onCells,
     // Nach langem Hochladen kann inzwischen eine andere Karte offen sein; die bleibt.
     onDone: (taskId) => setOpen((current) => (current && taskAt(placed, current)?.id === taskId ? null : current)),
     onStale,
   });
+}
+
+/** Die Felder, wie sie zu sehen sind: auf dem eigenen Brett samt dem, was auf Netz wartet (#41, S51). */
+function useShownCells({ game, ownerId, userId, state }: BoardProps): BoardCell[] {
+  const { waiting } = useQueue();
+  return ownerId === userId ? withWaiting(state.cells, waiting.filter((entry) => entry.gameId === game.id)) : state.cells;
 }
 
 /** Meldungen zu gescheitertem Hochladen, wenn die Karte des Felds schon zu ist (#9, G20). */
@@ -347,10 +380,13 @@ function PlayBoard(props: BoardProps) {
   const [correcting, setCorrecting] = useState(false);
   const mode = cardModeOf(game, ownerId, userId);
   const task = open ? taskAt(placed, open) : undefined;
-  const own = state.cells.find((cell) => cell.taskId === task?.id);
-  const { change, changed, celebrate } = useCheck(props, task, () => setOpen(null));
-  const confirming = useConfirming(props, own, () => setOpen(null));
-  const photos = useBoardPhotos(props, placed, changed, setOpen);
+  const cells = useShownCells(props);
+  const own = cells.find((cell) => cell.taskId === task?.id);
+  const close = () => setOpen(null);
+  const { send, celebrate } = useSubmit({ game, userId, shown: cells, onChanged: props.onChanged, onStale: props.onStale });
+  const { check, uncheck, changed } = useCheck(props, task, send, close);
+  const confirming = useConfirming(props, task, own, send, close);
+  const photos = useBoardPhotos(props, { placed, cells }, send, changed, setOpen);
   const closeCard = () => {
     photos.closed(task?.id);
     setOpen(null);
@@ -358,11 +394,11 @@ function PlayBoard(props: BoardProps) {
 
   return (
     <>
-      <p className="board-count">{doneLabel(state.cells, game.size, game.freeCell)}</p>
+      <p className="board-count">{doneLabel(cells, game.size, game.freeCell)}</p>
       <PlayGrid
         game={game}
         placed={placed}
-        cells={state.cells}
+        cells={cells}
         onTap={(cell) => {
           setCorrecting(false);
           setOpen(cell);
@@ -384,8 +420,9 @@ function PlayBoard(props: BoardProps) {
           {...cardNames(props)}
           mode={mode}
           onCorrect={game.creatorId === userId && mode === 'play' ? () => setCorrecting(true) : null}
-          onCheck={() => change(true)}
-          onUncheck={() => change(false)}
+          onCheck={check}
+          onUncheck={uncheck}
+          onDiscarded={close}
           onClose={closeCard}
         />
       )}

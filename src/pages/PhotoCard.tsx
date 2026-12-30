@@ -21,8 +21,8 @@ import { VideoRecorder } from './VideoRecorder';
  */
 export type Upload = { noun: Noun; busy: boolean; message: string | null; percent?: number; retry?: EvidenceSource };
 
-/** Was hochgeladen werden soll: ein Foto oder ein Video. */
-export type EvidenceSource = { photo: File } | { video: VideoSource };
+/** Was hochgeladen werden soll: ein Foto oder ein Video; `phoneTime` steht beim zweiten Versuch schon fest (#41). */
+export type EvidenceSource = ({ photo: File } | { video: VideoSource }) & { phoneTime?: string };
 
 /** Was die Karte eines Felds tun kann, das Foto oder Video erlaubt. */
 export type PhotoActions = {
@@ -164,7 +164,7 @@ function RetryUpload({ source, onChoose }: { source: EvidenceSource; onChoose: (
 }
 
 /** „Video wird hochgeladen … 40 %“ bzw. „Foto wird hochgeladen …“. */
-function Uploading({ noun, percent = 0 }: { noun: Noun; percent?: number }) {
+export function Uploading({ noun, percent = 0 }: { noun: Noun; percent?: number }) {
   return <p role="status">{noun === 'Video' ? uploadingVideo(percent) : PHOTO_MESSAGES.uploading}</p>;
 }
 
@@ -188,7 +188,7 @@ type WaysProps = Pick<OwnProps, 'nouns' | 'upload' | 'onChoose'> & { current: No
  * Hinzufügen oder ersetzen. Ersetzt wird nur Foto durch Foto und Video durch Video; für den anderen Weg muss das Feld
  * erst wieder offen sein (#50).
  */
-function ChooseWays({ nouns, current, upload, onChoose }: WaysProps) {
+export function ChooseWays({ nouns, current, upload, onChoose }: WaysProps) {
   const offers = (noun: Noun) => (current ? current === noun : nouns.includes(noun));
   return (
     <>

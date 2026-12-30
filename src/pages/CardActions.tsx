@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { uncheckQuestion } from '../lib/playRules';
 
 /** Eine Aktion, die speichert: liefert die Meldung oder `null`, wenn alles geklappt hat. */
@@ -53,10 +53,17 @@ type ConfirmedProps = {
   onConfirm: SaveAction;
 };
 
-/** Ein Knopf mit Rückfrage in der Karte selbst, damit nicht zwei Fenster übereinanderliegen (#6). */
+/**
+ * Ein Knopf mit Rückfrage in der Karte selbst, damit nicht zwei Fenster übereinanderliegen (#6). Steht darüber ein Foto,
+ * läge sie unter dem Rand der Karte; deshalb rückt sie ins Bild (#41).
+ */
 export function ConfirmedAction({ label, question, confirmLabel, onConfirm }: ConfirmedProps) {
   const { message, busy, act } = useAction();
   const [confirming, setConfirming] = useState(false);
+  const lastButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirming) lastButton.current?.scrollIntoView({ block: 'nearest' });
+  }, [confirming]);
   if (!confirming) {
     return (
       <button type="button" className="outline" onClick={() => setConfirming(true)}>
@@ -71,7 +78,7 @@ export function ConfirmedAction({ label, question, confirmLabel, onConfirm }: Co
       <button type="button" disabled={busy} onClick={() => void act(onConfirm)}>
         {confirmLabel}
       </button>
-      <button type="button" className="secondary" disabled={busy} onClick={() => setConfirming(false)}>
+      <button ref={lastButton} type="button" className="secondary" disabled={busy} onClick={() => setConfirming(false)}>
         Abbrechen
       </button>
     </>

@@ -20,7 +20,7 @@ Für Sebastian, unterwegs mit dem iPhone. Zuerst „Immer zuerst“, dann der Ab
 ### App lädt nicht
 
 - **Es erscheint gar keine Seite, oder eine Fehlermeldung des Browsers:**
-  1. **[iPhone]** Ohne Netz ist das nur normal, wenn die App auf diesem Handy noch nie mit Netz offen war: Einmal mit Netz öffnen, danach startet sie auch ohne und zeigt den letzten Stand (#40). Safari und das Symbol auf dem Home-Bildschirm zählen dabei getrennt.
+  1. **[iPhone]** Ohne Netz ist das nur normal, wenn die App auf diesem Handy noch nie mit Netz offen war: Einmal mit Netz öffnen, danach startet sie auch ohne und zeigt den letzten Stand (#40). Was man dann abhakt, aufnimmt oder anfragt, wartet auf dem Handy und wird gesendet, sobald die App mit Netz offen ist (#41). Safari und das Symbol auf dem Home-Bildschirm zählen dabei getrennt.
   2. **[iPhone]** Haben alle Netz und Cloudflare meldet keine Störung: weiter bei „Seit der letzten Übernahme kaputt“.
 - **Die Seite erscheint, aber bei allen steht „Keine Verbindung …“ oder „Das hat nicht geklappt …“:**
   1. **[iPhone]** https://supabase.com/dashboard öffnen, Projekt `bingo`. Ist es als „Paused“ markiert: Abschnitt „Eingeschlafenes Supabase-Projekt wecken“.
@@ -284,7 +284,8 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 
 - [ ] Die App mit Netz vom Home-Bildschirm öffnen und kurz warten. Dann ganz schließen, Flugmodus einschalten und wieder öffnen: Sie zeigt den letzten Stand mit „Ohne Netz · Stand von …“; statt Fotos und Videos steht „Ohne Netz nicht verfügbar“ (#40).
 - [ ] Flugmodus aus, App offen lassen: Nach spätestens etwa 20 Sekunden verschwindet der Hinweis, und der Stand ist neu (#40).
-- [ ] Im Flugmodus ein Feld abhaken und ein Foto hinzufügen. Flugmodus aus, App öffnen: Beides kommt bei den anderen an (#41).
+- [ ] Im Flugmodus ein Feld abhaken, ein Foto hinzufügen und ein Video aufnehmen: Oben steht „3 Einträge warten auf Netz“. App ganz schließen, Flugmodus aus, App öffnen: „Alles gesendet.“ erscheint, und alles kommt bei den anderen an (#41).
+- [ ] Im Flugmodus ein Foto hinzufügen und inzwischen dasselbe Feld auf einem zweiten Gerät mit demselben Konto erledigen. Flugmodus aus: „… war schon erledigt.“ erscheint; „In Fotos sichern“ öffnet das Menü des iPhones, und mit „Bild sichern“ liegt das Foto in der Mediathek (#41).
 - [ ] Mit schwachem Netz (z. B. Tiefgarage, Keller, Aufzug) ein Feld abhaken: Es klappt, oder eine verständliche Meldung erscheint; nichts ist doppelt oder verschwunden.
 
 **Bedienung** (je Punkt eine Person)

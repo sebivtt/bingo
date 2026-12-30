@@ -3,6 +3,7 @@ import { useOffline } from '../lib/connection';
 import { SAVED, savedTime } from '../lib/saved';
 import { offlineLine } from '../lib/savedRules';
 import { LegalLinks } from './LegalLinks';
+import { QueueNews, QueueStrip } from './Waiting';
 
 /** Der Name der App (NFA-05); im Browser-Titel und unter dem Symbol steht er in index.html und im Manifest. */
 export const APP_NAME = 'Pisten-Bingo';
@@ -73,7 +74,8 @@ export function BrandScreen({ children, titleIsHeading = true, withLegalLinks = 
 
 /**
  * Arbeitsbildschirm: blauvioletter Kopf mit dem Namen der App, darunter der Inhalt auf hellem Grund (Issue #38). `stand`
- * sagt, von welchem gespeicherten Stand der Hinweis ohne Netz spricht (#40); ohne Angabe dem der Startseite.
+ * sagt, von welchem gespeicherten Stand der Hinweis ohne Netz spricht (#40); ohne Angabe dem der Startseite. Darunter, was
+ * auf Netz wartet, und Meldungen zu dem, was nicht angenommen wurde (#41).
  */
 export function WorkScreen({ children, stand = SAVED.home }: { children: ReactNode; stand?: string }) {
   return (
@@ -82,7 +84,11 @@ export function WorkScreen({ children, stand = SAVED.home }: { children: ReactNo
         <p className="topbar-title">{APP_NAME}</p>
       </header>
       <OfflineNotice stand={stand} />
-      <main className="screen-work">{children}</main>
+      <QueueStrip />
+      <main className="screen-work">
+        <QueueNews />
+        {children}
+      </main>
       <LegalLinks />
     </>
   );

@@ -211,15 +211,11 @@ test.describe('Anna fragt', () => {
     await expect(page.getByText('1 von 9 erledigt')).toBeVisible();
   });
 
-  test('G17 ohne Netz beim Anfragen und Zurückziehen: Meldung, nichts ändert sich', async ({ page, context }) => {
+  // Eine Anfrage ohne Netz wartet seit #41 auf dem Handy (warteschlange.spec.ts, S54).
+  test('G17 ohne Netz beim Zurückziehen: Meldung, nichts ändert sich', async ({ page, context }) => {
     const { gameId, people } = await runningGame(page, 'Anna');
     await openGame(page);
     await lift(page).click();
-    await context.setOffline(true);
-    await askButton(page).click();
-    await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
-    expect(await requestOf(gameId, people.Anna)).toBeNull();
-    await context.setOffline(false);
     await askButton(page).click();
     await lift(page).click();
     await context.setOffline(true);

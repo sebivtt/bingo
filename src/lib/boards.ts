@@ -3,7 +3,7 @@ import { loadBoardConfirmations } from './confirmations';
 import { run } from './games';
 import { PHOTO_MESSAGES, type Noun } from './photoRules';
 import { PLAY_MESSAGES, type BoardCell } from './playRules';
-import { callOrRefuse, type Refusals } from './refusals';
+import { callOrRefuse, type CallResult, type Refusals } from './refusals';
 import { supabase } from './supabase';
 import { VIDEO_MESSAGES } from './videoRules';
 
@@ -51,6 +51,7 @@ const REFUSALS: Refusals = {
   ends_on_passed: () => PLAY_MESSAGES.endDatePassed,
   // Etwa nach Mitternacht auf einer noch offenen Seite.
   game_ended: () => PLAY_MESSAGES.gameOver,
+  already_done: () => PLAY_MESSAGES.alreadyDone,
   // Auf einem anderen Gerät ist das Feld inzwischen mit Foto oder Video erledigt (#50, M12).
   photo_changed: () => PHOTO_MESSAGES.changed,
   video_changed: () => VIDEO_MESSAGES.changed,
@@ -63,25 +64,18 @@ export async function startGame(gameId: string): Promise<ActionResult> {
 
 /**
  * „Erledigt“: hakt die Aufgabe auf dem eigenen Brett ab und liefert den gespeicherten Zeitpunkt. Für Bingo und Rangliste
- * zählt der Zeitpunkt auf dem Handy (SPL-03); unplausible ersetzt die Datenbank durch die Ankunft (#7, V24).
+ * zählt der Zeitpunkt auf dem Handy (SPL-03); unplausible ersetzt die Datenbank durch die Ankunft (#7, V24). `id` ist die
+ * feste Kennung des Eintrags (#41).
  */
-export async function checkCell(
-  taskId: string,
-): Promise<{ checkedAt: string | null; error: ActionResult; refused: boolean }> {
-  const { data, error, refused } = await callOrRefuse<string>(
-    'check_cell',
-    { task: taskId, phone_time: new Date().toISOString() },
-    REFUSALS,
-  );
-  if (error) return { checkedAt: null, error, refused };
-  return data ? { checkedAt: data, error: null, refused } : { checkedAt: null, error: MESSAGES.failed, refused };
+export async function checkCell({ id, taskId, phoneTime }: { id: string; taskId: string; phoneTime: string }): Promise<CallResult<string>> {
+  const result = await callOrRefuse<string>('check_cell', { task: taskId, phone_time: phoneTime, entry: id }, REFUSALS);
+  return result.error || result.data ? result : { ...result, error: MESSAGES.failed };
 }
 
 /**
  * „Doch nicht erledigt“: nimmt den Haken auf dem eigenen Brett zurück, auch einen bestätigten (#8, S25). `refused`:
  * Inzwischen gilt etwas anderes, die Anzeige gehört neu geladen.
  */
-export async function uncheckCell(taskId: string): Promise<{ checkedAt: null; error: ActionResult; refused: boolean }> {
-  const { error, refused } = await callOrRefuse('uncheck_cell', { task: taskId }, REFUSALS);
-  return { checkedAt: null, error, refused };
+export function uncheckCell(taskId: string): Promise<CallResult<unknown>> {
+  return callOrRefuse('uncheck_cell', { task: taskId }, REFUSALS);
 }

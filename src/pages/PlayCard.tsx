@@ -5,6 +5,7 @@ import { PLAY_MESSAGES, allowsProof, canCheckHere, isConfirmed, type BoardCell }
 import { CheckButton, UncheckButton, type SaveAction } from './CardActions';
 import { ConfirmationCard, type ConfirmationActions } from './ConfirmationCard';
 import { OtherPhotoCard, OwnPhotoCard, type PhotoActions } from './PhotoCard';
+import { WaitingCard } from './Waiting';
 
 /** Was man auf der Karte darf: auf dem eigenen Brett spielen, ein fremdes nur lesen (S7), nach dem Ende nichts (V15). */
 export type CardMode = 'play' | 'ended' | 'other';
@@ -22,6 +23,8 @@ type Props = {
   /** Liefert die Meldung oder `null`; bei Erfolg schließt sich die Karte. */
   onCheck: SaveAction;
   onUncheck: SaveAction;
+  /** „Nicht senden“ (#41): Der wartende Eintrag ist gelöscht. */
+  onDiscarded: () => void;
   confirming: ConfirmationActions;
   photos: PhotoActions;
   /** Name des Erstellers, für „Tom hat dein Foto entfernt.“ (#9, S34). */
@@ -111,10 +114,15 @@ function allowedNouns({ proofTypes }: Task): Noun[] {
 
 /**
  * Der Teil der eigenen Karte, der vom Nachweis abhängt: einfach abhaken (#6) oder alle erlaubten Wege (#50). Ist das
- * Feld erledigt, zeigen beide Teile nur, was zum benutzten Weg gehört.
+ * Feld erledigt, zeigen beide Teile nur, was zum benutzten Weg gehört. Wartet es auf Netz, zählt nur das (#41).
  */
 function ProofPart(props: Props & { task: Task; checked: boolean }) {
   const { task, own, checked } = props;
+  if (own?.waiting) {
+    const { upload, onChoose } = props.photos;
+    const shared = { upload, onChoose, nouns: allowedNouns(task), playing: props.mode === 'play', onDiscarded: props.onDiscarded };
+    return <WaitingCard {...shared} entry={own.waiting} />;
+  }
   if (canCheckHere(task.proofTypes)) return <PlainCheck {...props} />;
   const nouns = allowedNouns(task);
   const confirmed = checked && (nouns.length === 0 || isConfirmed(own));

@@ -327,7 +327,8 @@ describe('wer das nicht darf', () => {
     const task = await taskId(gameId, 1);
     const old = await addVideo(Ben, gameId);
     const late = await uploaded(Ben, gameId);
-    await endGame(gameId);
+    // Nach der Nachfrist; was in ihr noch ankommen darf, prüft nachfrist.test.ts (#41).
+    await endGame(gameId, 2);
     expect(await upload(Ben, newPath(gameId, Ben.id, task))).not.toBeNull();
     expect((await register(Ben, task, late, { replaces: old })).error?.message).toBe('game_ended');
     expect(await evidenceFor(Ben.client, gameId)).toEqual([{ user_id: Ben.id, path: old, seconds: 20 }]);

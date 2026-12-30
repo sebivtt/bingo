@@ -270,20 +270,7 @@ test.describe('Anna und ihr Foto', () => {
 });
 
 test.describe('wenn etwas nicht klappt', () => {
-  test('G20 ohne Netz: Meldung, Feld offen, nichts im Speicher; mit Netz klappt es', async ({ page, context }) => {
-    const { gameId, people } = await runningGame(page, 'Anna');
-    await openGame(page);
-    const file = await jpeg(page);
-    await cell(page).click();
-    await context.setOffline(true);
-    await choose(page, 'Foto hinzufügen', file);
-    await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
-    await context.setOffline(false);
-    expect(await filesOf(gameId)).toEqual([]);
-    expect(await checkedAt(gameId, people.Anna)).toBeNull();
-    await choose(page, 'Foto hinzufügen', file);
-    await expect(cell(page)).toHaveAccessibleName(/erledigt/);
-  });
+  // Ohne Netz wartet ein neues Foto seit #41 auf dem Handy; „Foto ersetzen“ bringt die Meldung (ohne-netz.spec.ts, V44).
 
   test('G20 der Speicher nimmt das Foto nicht an: eigene Meldung, auch wenn die Karte schon zu ist', async ({ page }) => {
     const { gameId, people } = await runningGame(page, 'Anna');

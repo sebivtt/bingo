@@ -1,5 +1,6 @@
 import { toJpeg } from './photoFile';
 import { photoSize } from './photoRules';
+import type { EvidenceFile } from './queueStore';
 import { withoutVideoMetadata } from './videoMetadata';
 import { VIDEO_MESSAGES, videoProblem, wholeSeconds } from './videoRules';
 
@@ -9,9 +10,6 @@ export type VideoSource = {
   /** Länge der Aufnahme in der App; `null` bei der Mediathek, dann liest die App sie aus der Datei. */
   seconds: number | null;
 };
-
-/** Fertig zum Hochladen. */
-export type PreparedVideo = { video: Blob; ending: 'mp4' | 'mov'; thumbnail: Blob; seconds: number };
 
 /** Pixel an der langen Seite des Vorschaubilds; reicht für den Verlauf und die Karte. */
 const THUMBNAIL_SIDE = 640;
@@ -48,19 +46,19 @@ async function looksLikeVideo(file: Blob): Promise<boolean> {
 }
 
 /** Die Datei zum Hochladen: Aufnahmen unverändert, Videos aus der Mediathek ohne Ortsangaben (S42). */
-async function fileToUpload({ file, seconds }: VideoSource): Promise<Pick<PreparedVideo, 'video' | 'ending'> | null> {
-  if (seconds !== null) return { video: new Blob([file], { type: 'video/mp4' }), ending: 'mp4' };
+async function fileToUpload({ file, seconds }: VideoSource): Promise<Pick<EvidenceFile, 'file' | 'ending'> | null> {
+  if (seconds !== null) return { file: new Blob([file], { type: 'video/mp4' }), ending: 'mp4' };
   const clean = withoutVideoMetadata(new Uint8Array(await file.arrayBuffer()));
   if (!clean) return null;
   // Die Kennung „qt“ am Anfang unterscheidet MOV vom sonst gleich aufgebauten MP4.
   const quicktime = String.fromCharCode(...clean.subarray(8, 10)) === 'qt';
-  return { video: new Blob([clean], { type: quicktime ? 'video/quicktime' : 'video/mp4' }), ending: quicktime ? 'mov' : 'mp4' };
+  return { file: new Blob([clean], { type: quicktime ? 'video/quicktime' : 'video/mp4' }), ending: quicktime ? 'mov' : 'mp4' };
 }
 
 /**
  * Prüft ein Video (G25–G27), macht das Vorschaubild und entfernt Ortsangaben. Liefert die Meldung, wenn es nicht geht.
  */
-export async function prepareVideo(source: VideoSource): Promise<PreparedVideo | { problem: string }> {
+export async function prepareVideo(source: VideoSource): Promise<EvidenceFile | { problem: string }> {
   const url = URL.createObjectURL(source.file);
   const video = document.createElement('video');
   // Stumm und mit `autoplay`, weil das iPhone sonst erst nach einem Tipp auf „Abspielen“ Bilder lädt.
