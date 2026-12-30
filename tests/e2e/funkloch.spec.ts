@@ -13,6 +13,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { withoutSavedState } from '../support/saved-state';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const FAILED = 'Das hat nicht geklappt. Versuch es gleich noch einmal.';
@@ -83,6 +84,7 @@ const returnToApp = (page: Page) =>
 test.describe('Verbindung reißt ab, das Gerät meldet „online“', () => {
   test('G1 „Meine Spiele“: „Keine Verbindung“, danach klappt „Nochmal versuchen“', async ({ page }) => {
     await createGameFor(await signIn(page, 'Tom'));
+    await withoutSavedState(page);
     await loseConnection(page, '/rest/v1/games');
     await page.reload();
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: 20_000 });
@@ -93,6 +95,7 @@ test.describe('Verbindung reißt ab, das Gerät meldet „online“', () => {
 
   test('G1 schon beim Laden des Namens nach dem Öffnen: dieselbe Meldung', async ({ page }) => {
     await signIn(page, 'Tom');
+    await withoutSavedState(page);
     await loseConnection(page, '/rest/v1/');
     await page.reload();
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: 20_000 });
@@ -122,6 +125,7 @@ test.describe('Verbindung reißt ab, das Gerät meldet „online“', () => {
 
   test('bei „Bitte bestätigen“ auf der Startseite (#8): dieselbe Meldung', async ({ page }) => {
     await signIn(page, 'Tom');
+    await withoutSavedState(page);
     await loseConnection(page, '/rest/v1/rpc/open_requests');
     await page.reload();
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: 20_000 });
@@ -267,6 +271,7 @@ test.describe('Funde der unabhängigen Prüfung', () => {
     test.setTimeout(120_000);
     await signIn(page, 'Anna');
     await expireSession(page);
+    await withoutSavedState(page);
     await loseConnection(page);
     await page.reload();
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });

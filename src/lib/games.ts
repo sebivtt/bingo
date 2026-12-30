@@ -1,4 +1,5 @@
 import { MESSAGES, messageFor, type ActionResult } from './auth';
+import { connectionLost } from './connection';
 import { GAME_MESSAGES, type Game, type GameSettings, type ProofType } from './gameRules';
 import { sessionReady } from './session';
 import { supabase } from './supabase';
@@ -61,13 +62,22 @@ function gameMessage(error: unknown): string {
   return messageFor(error, MESSAGES.failed);
 }
 
+type Query<T> = () => PromiseLike<{ data: T; error: unknown }>;
+
 /**
  * Führt eine Abfrage aus und macht aus jedem Fehler, auch einem geworfenen, eine Meldung. Meldet das Gerät selbst
  * „kein Netz“, gibt es die Meldung sofort: Supabase wiederholt Leseabfragen sonst rund 7 Sekunden lang. Bei
  * wackligem Netz, das das Gerät noch als verbunden meldet, helfen diese Wiederholungen dagegen. Dieselbe Meldung gibt
- * es, wenn eine abgelaufene Anmeldung im Funkloch nicht erneuert werden kann (#75).
+ * es, wenn eine abgelaufene Anmeldung im Funkloch nicht erneuert werden kann (#75). Ohne Verbindung erscheint oben der
+ * Hinweis (#40).
  */
-export async function run<T>(query: () => PromiseLike<{ data: T; error: unknown }>): Promise<{ data: T | null; error: ActionResult }> {
+export async function run<T>(query: Query<T>): Promise<{ data: T | null; error: ActionResult }> {
+  const result = await attempt(query);
+  if (result.error === MESSAGES.offline) connectionLost();
+  return result;
+}
+
+async function attempt<T>(query: Query<T>): Promise<{ data: T | null; error: ActionResult }> {
   try {
     if (!(await sessionReady())) return { data: null, error: MESSAGES.offline };
     const { data, error } = await query();
@@ -75,6 +85,26 @@ export async function run<T>(query: () => PromiseLike<{ data: T; error: unknown 
   } catch (error) {
     return { data: null, error: gameMessage(error) };
   }
+}
+
+const listeners = new Set<() => void>();
+
+/** Ruft `listener` nach jeder gelungenen Änderung auf; liefert das Abmelden, passend für `useEffect`. */
+export function onChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Wie `run`, für alles, was etwas ändert: Danach ist der gespeicherte Stand auf dem Handy veraltet und wird neu geladen
+ * (#40); sonst fehlte ohne Netz der eigene letzte Haken.
+ */
+export async function runChange<T>(query: Query<T>): Promise<{ data: T | null; error: ActionResult }> {
+  const result = await run(query);
+  if (!result.error) for (const listener of listeners) listener();
+  return result;
 }
 
 /** Alle Spiele, in denen die angemeldete Person mitspielt (Szenario A1, A8); sortiert wird in der App. */
@@ -95,7 +125,7 @@ export async function loadGame(id: string): Promise<{ game: Game | null; error: 
  * einem Spiel (Szenario G4). Dann wird das schon angelegte Spiel geladen.
  */
 export async function createGame(id: string, settings: GameSettings): Promise<{ game: Game | null; error: ActionResult }> {
-  const created = await run(() => supabase.from('games').insert({ id, ...toRow(settings) }).select(COLUMNS).single());
+  const created = await runChange(() => supabase.from('games').insert({ id, ...toRow(settings) }).select(COLUMNS).single());
   if (created.data) return { game: fromRow(created.data as GameRow), error: null };
   const existing = await loadGame(id);
   return existing.game ? existing : { game: null, error: created.error };
@@ -103,13 +133,13 @@ export async function createGame(id: string, settings: GameSettings): Promise<{ 
 
 /** Speichert nur die geänderten Einstellungen, damit zwei Geräte sich nicht gegenseitig überschreiben (G4). */
 export async function updateGame(id: string, change: Partial<GameSettings>): Promise<{ game: Game | null; error: ActionResult }> {
-  const { data, error } = await run(() => supabase.from('games').update(toRow(change)).eq('id', id).select(COLUMNS).single());
+  const { data, error } = await runChange(() => supabase.from('games').update(toRow(change)).eq('id', id).select(COLUMNS).single());
   return { game: data ? fromRow(data as GameRow) : null, error };
 }
 
 /** Löscht ein Spiel; die Datenbank erlaubt das nur dem Ersteller und nur vor dem Start. */
 export async function deleteGame(id: string): Promise<ActionResult> {
-  const { data, error } = await run(() => supabase.from('games').delete().eq('id', id).select('id'));
+  const { data, error } = await runChange(() => supabase.from('games').delete().eq('id', id).select('id'));
   if (error) return error;
   // Nichts gelöscht heißt: Die Datenbank hat es nicht erlaubt, etwa weil das Spiel inzwischen gestartet ist.
   return data && data.length > 0 ? null : MESSAGES.failed;

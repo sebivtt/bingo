@@ -1,5 +1,5 @@
 import type { ActionResult } from './auth';
-import { run } from './games';
+import { run, runChange } from './games';
 import { INVITE_MESSAGES } from './inviteRules';
 import { deleteLeftovers } from './photos';
 import { supabase } from './supabase';
@@ -42,7 +42,7 @@ const KNOWN_REFUSALS = ['game_ended', 'not_a_player'];
 async function attempt(
   call: () => PromiseLike<{ data: unknown; error: unknown }>,
 ): Promise<{ error: ActionResult; refusal: string | null }> {
-  const { data, error } = await run(async () => {
+  const { data, error } = await runChange(async () => {
     const result = await call();
     const message = (result.error as { message?: unknown } | null)?.message;
     return typeof message === 'string' && KNOWN_REFUSALS.includes(message) ? { data: { refusal: message }, error: null } : result;
@@ -80,6 +80,6 @@ export function leaveGame(gameId: string): Promise<ActionResult> {
 
 /** Neuer Link und Code (M6); liefert den neuen Code. */
 export async function renewInvite(gameId: string): Promise<{ code: string | null; error: ActionResult }> {
-  const { data, error } = await run(() => supabase.rpc('renew_invite', { game: gameId }));
+  const { data, error } = await runChange(() => supabase.rpc('renew_invite', { game: gameId }));
   return { code: typeof data === 'string' ? data : null, error };
 }

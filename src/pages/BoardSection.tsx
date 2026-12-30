@@ -13,12 +13,13 @@ import {
   type Task,
 } from '../lib/boardRules';
 import { tasksNeeded, type Game } from '../lib/gameRules';
+import type { PlayState } from '../lib/lastState';
 import { loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
 import { CellText } from './CellText';
 import { CellDialog, type DialogMode } from './CellDialog';
 import type { Witness } from './ConfirmationCard';
 import { Eyebrow } from './Layout';
-import { OwnBoard, type PlayState, type RankingSync } from './PlaySection';
+import { OwnBoard, type RankingSync } from './PlaySection';
 import { ProofIcons } from './ProofIcons';
 import { StartGame } from './StartGame';
 
@@ -137,7 +138,7 @@ export function BoardSection(props: Props) {
 }
 
 /** Das Brett vor dem Start (Issue #33): füllen, tauschen, zurückholen, starten (#6); Mitspieler nur lesend. */
-function PreparationBoard({ game, initial, userId, size, freeCell, onStarted }: Props) {
+function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, witnesses }: Props) {
   const { tasks, setTasks, error, setError, reload } = useTasks(game, initial.tasks);
   const mode = modeOf(game, userId);
   const { open, setOpen, saved, cleared } = useOpenCell({ tasks, setTasks, size, freeCell }, mode !== 'fill');
@@ -147,7 +148,7 @@ function PreparationBoard({ game, initial, userId, size, freeCell, onStarted }: 
   });
   const visible = game.creatorId === userId || game.startedAt !== null || game.tasksVisibleBeforeStart;
 
-  if (!visible) return <Waiting creatorId={game.creatorId} />;
+  if (!visible) return <Waiting creatorId={game.creatorId} players={witnesses} />;
 
   return (
     <section aria-labelledby="board-title">
@@ -344,21 +345,25 @@ function FillStatus({ game, tasks, size, freeCell, swapping, onCancelSwap, onErr
   );
 }
 
-/** Mitspieler vor dem Start bei ausgeschaltetem Schalter: „Tom bereitet das Brett noch vor.“ (V6). */
-function Waiting({ creatorId }: { creatorId: string }) {
+/**
+ * Mitspieler vor dem Start bei ausgeschaltetem Schalter: „Tom bereitet das Brett noch vor.“ (V6). Lässt sich der Name
+ * ohne Netz nicht laden, gilt der aus der Mitspielerliste (#40).
+ */
+function Waiting({ creatorId, players }: { creatorId: string; players: Witness[] }) {
+  const known = players.find((player) => player.userId === creatorId)?.name ?? null;
   const [name, setName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     void loadCreatorName(creatorId).then((result) => {
       if (!active) return;
-      setName(result.name);
-      setError(result.error);
+      setName(result.name ?? known);
+      setError(known ? null : result.error);
     });
     return () => {
       active = false;
     };
-  }, [creatorId]);
+  }, [creatorId, known]);
 
   return (
     <section className="card" aria-busy={(!name && !error) || undefined}>

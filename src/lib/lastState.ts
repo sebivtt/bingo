@@ -1,0 +1,163 @@
+import type { ActionResult } from './auth';
+import type { GameWinner, Standing } from './bingoRules';
+import type { Task } from './boardRules';
+import { loadBoard } from './boards';
+import type { OpenRequest } from './confirmationRules';
+import { loadNewBingos, loadOpenRequests, type Visit } from './confirmations';
+import { loadFeed, type FeedPage } from './feed';
+import type { Game } from './gameRules';
+import { listGames, loadGame, run } from './games';
+import { loadInviteCode } from './invites';
+import { loadPlayers, type ListedPlayer } from './players';
+import type { BoardCell } from './playRules';
+import { SAVED, beginLoad, save, savedData, savedGameKeys, savedOwner } from './saved';
+import { vanishedGames } from './savedRules';
+import { loadStandings, loadWinners } from './standings';
+import { supabase } from './supabase';
+import { loadTasks } from './tasks';
+
+// Was eine Seite zusammen lädt, damit es auch zusammen auf dem Handy liegt (Issue #40): ein Stand, ein Zeitpunkt.
+
+export type GameTitle = Pick<Game, 'id' | 'title'>;
+
+/** Startseite: Spiele, Gewinner der beendeten (#7), offene Anfragen und neue Bingos (#8). */
+export type HomeState = {
+  games: Game[];
+  winners: [string, GameWinner][];
+  requests: OpenRequest[];
+  visit: Visit;
+  /** Spiele, aus denen man seit dem letzten Laden entfernt wurde (G35). */
+  removedFrom: GameTitle[];
+};
+
+/**
+ * Was die Spielseite neben dem Spiel selbst zeigt; eigenes Brett (#6), Rangliste (#7), Anfragen um Bestätigung (#8)
+ * und Verlauf (#9) gibt es erst nach dem Start. Den Einladungscode liefert die Datenbank nur dem Ersteller.
+ */
+export type GameParts = {
+  tasks: Task[];
+  cells: BoardCell[];
+  inviteCode: string | null;
+  players: ListedPlayer[];
+  standings: Standing[];
+  requests: OpenRequest[];
+  feed: FeedPage;
+};
+
+/** Ein Spiel mit allem, was die Spielseite zeigt. */
+export type WholeGame = { game: Game; parts: GameParts };
+
+/** Aufgaben und Brett einer Person. */
+export type PlayState = { tasks: Task[]; cells: BoardCell[] };
+
+type Result<T> = { data: T | null; error: ActionResult };
+
+const firstError = (results: { error: ActionResult }[]) => results.find((result) => result.error)?.error ?? null;
+
+/** Spiele, die auf dem Handy gespeichert sind, von der Startseite oder weil man sie geöffnet hatte. */
+function savedGames(): GameTitle[] {
+  const opened = savedGameKeys().flatMap((key) => savedData<WholeGame>(key)?.game ?? []);
+  return [...new Map([...(savedData<HomeState>(SAVED.home)?.games ?? []), ...opened].map((game) => [game.id, game])).values()];
+}
+
+/** Die gespeicherten Spiele, aus denen man inzwischen entfernt wurde; ausgetreten oder gelöscht zählt nicht. */
+async function removedSince(current: Game[]): Promise<Result<GameTitle[]>> {
+  const gone = vanishedGames(savedGames(), current);
+  const answers = await Promise.all(gone.map((game) => run(() => supabase.rpc('was_removed', { game: game.id }))));
+  return { data: gone.filter((_, index) => answers[index]?.data === true), error: firstError(answers) };
+}
+
+/** Lädt die Startseite; was es nicht mehr gibt, löscht erst die Seite vom Handy, wenn sie die Meldung dazu zeigt (G35). */
+export async function loadHome(since: string | null): Promise<Result<HomeState>> {
+  const [games, winners, requests, bingos] = await Promise.all([
+    listGames(),
+    loadWinners(),
+    loadOpenRequests(),
+    loadNewBingos(since),
+  ]);
+  const failed = firstError([games, winners, requests, bingos]);
+  if (failed) return { data: null, error: failed };
+  const removed = await removedSince(games.games);
+  if (removed.error) return { data: null, error: removed.error };
+  return {
+    data: {
+      games: games.games,
+      winners: [...winners.winners],
+      requests: requests.requests,
+      visit: bingos.visit,
+      removedFrom: removed.data ?? [],
+    },
+    error: null,
+  };
+}
+
+/**
+ * Lädt alles für die Spielseite zusammen, damit sie erst erscheint, wenn alles da ist; sonst gäbe es ohne Netz mehrere
+ * Meldungen auf einmal. Ohne `data` und ohne Fehler gibt es das Spiel nicht (mehr), oder man darf es nicht sehen.
+ */
+export async function loadWholeGame(gameId: string, userId: string): Promise<Result<WholeGame>> {
+  const [result, tasks, board, invite, players, ranking, open, feed] = await Promise.all([
+    loadGame(gameId),
+    loadTasks(gameId),
+    loadBoard(gameId, userId),
+    loadInviteCode(gameId),
+    loadPlayers(gameId),
+    loadStandings(gameId),
+    loadOpenRequests(gameId),
+    loadFeed(gameId),
+  ]);
+  const failed = firstError([result, tasks, board, invite, players, ranking, open, feed]);
+  if (failed || !result.game) return { data: null, error: failed };
+  const parts = {
+    tasks: tasks.tasks,
+    cells: board.cells,
+    inviteCode: invite.code,
+    players: players.players,
+    standings: ranking.standings,
+    requests: open.requests,
+    feed: feed.page,
+  };
+  return { data: { game: result.game, parts }, error: null };
+}
+
+/** Lädt Aufgaben und Brett einer Person. */
+export async function loadPlayState(gameId: string, ownerId: string): Promise<Result<PlayState>> {
+  const [tasks, board] = await Promise.all([loadTasks(gameId), loadBoard(gameId, ownerId)]);
+  const error = firstError([tasks, board]);
+  return { data: error ? null : { tasks: tasks.tasks, cells: board.cells }, error };
+}
+
+/**
+ * Lädt ein Spiel im Hintergrund und speichert es; mit `boards` auch die Bretter der anderen (S48). `false`, wenn es an
+ * der Verbindung oder etwas anderem scheitert; der vorige Stand bleibt dann. Eine Meldung hülfe niemandem.
+ */
+export async function saveGame(gameId: string, userId: string, boards: boolean): Promise<boolean> {
+  const owner = savedOwner();
+  const from = beginLoad();
+  const { data, error } = await loadWholeGame(gameId, userId);
+  if (!data) return !error;
+  save(owner, SAVED.game(gameId), data, from);
+  // Bretter der anderen gibt es erst nach dem Start (#6, S7).
+  if (!boards || !data.game.startedAt) return true;
+  const others = data.parts.players.filter((player) => !player.removed && player.userId !== userId);
+  const loaded = await Promise.all(others.map((player) => loadBoard(gameId, player.userId)));
+  loaded.forEach(({ cells, error: failed }, index) => {
+    if (!failed) save(owner, SAVED.board(gameId, others[index]!.userId), { tasks: data.parts.tasks, cells } satisfies PlayState, from);
+  });
+  return !firstError(loaded);
+}
+
+let savingAll = 0;
+
+/**
+ * Speichert alle Spiele nacheinander, damit schwaches Netz für das bleibt, was man gerade antippt. Beginnt es von vorn,
+ * endet der vorige Durchgang.
+ */
+export async function saveGames(games: Game[], userId: string): Promise<void> {
+  const owner = savedOwner();
+  savingAll += 1;
+  const current = savingAll;
+  for (const game of games) {
+    if (current !== savingAll || owner !== savedOwner() || !(await saveGame(game.id, userId, true))) return;
+  }
+}

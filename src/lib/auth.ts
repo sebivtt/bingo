@@ -2,7 +2,7 @@ import { isAuthApiError } from '@supabase/supabase-js';
 import { isConnectionLoss } from './connectionRules';
 import { sessionReady } from './session';
 import { signInLimit } from './signInLimits';
-import { supabase } from './supabase';
+import { forgetStoredSession, supabase } from './supabase';
 
 /** Wortlaut der Meldungen (Issue #3, „Beispiel“, und #67); `tooSoon` und `failed` kamen mit dem Pull Request zu #3 dazu. */
 export const MESSAGES = {
@@ -178,8 +178,15 @@ export async function saveDisplayName(userId: string, name: string): Promise<Act
   }
 }
 
+/** So lange darf das Abmelden dauern, bevor die App die Anmeldung selbst vom Gerät löscht. */
+const SIGN_OUT_PATIENCE_MS = 1000;
+
 /** Meldet nur dieses Gerät ab (Issue #3, F2, S6); andere Geräte bleiben angemeldet, auch ohne Netz. */
 export async function signOutThisDevice(): Promise<void> {
   // Die Anmeldung auf dem Gerät ist auch dann weg, wenn der Server nicht erreichbar ist; mehr ist hier nicht zu tun.
-  await supabase.auth.signOut({ scope: 'local' });
+  const done = supabase.auth.signOut({ scope: 'local' }).then(() => true);
+  const tooLate = new Promise<false>((resolve) => setTimeout(() => resolve(false), SIGN_OUT_PATIENCE_MS));
+  // Eine abgelaufene Anmeldung will die Bibliothek ohne Netz erst rund 26 Sekunden lang erneuern. Wer die App vorher
+  // schließt, wäre beim nächsten Öffnen wieder angemeldet (#40, V45).
+  if (!(await Promise.race([done, tooLate]))) forgetStoredSession();
 }

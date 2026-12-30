@@ -1,6 +1,9 @@
 // Regeln zu Fotos, die ohne Datenbank gelten (Issue #9, NAW-01, NAW-03): Größe und Wortlaut. Wer hochladen, ansehen und
 // löschen darf, prüfen Datenbank und Speicher selbst (supabase/migrations/20261230120000_photos.sql).
 
+/** Statt eines Fotos oder Videos, das ohne Netz nicht zu sehen ist (Issue #40, G34). */
+export const OFFLINE_EVIDENCE = 'Ohne Netz nicht verfügbar';
+
 /** Wortlaut aus dem Issue #9, „Beispiel“; `changed` und `unavailable` hat die KI ergänzt. */
 export const PHOTO_MESSAGES = {
   uploading: 'Foto wird hochgeladen …',

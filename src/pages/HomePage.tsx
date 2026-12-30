@@ -1,11 +1,15 @@
 import { useEffect, useId, useState } from 'react';
 import { winnerSummary, type GameWinner } from '../lib/bingoRules';
-import { bingoLine, type NewBingo, type OpenRequest } from '../lib/confirmationRules';
-import { loadNewBingos, loadOpenRequests, markVisit } from '../lib/confirmations';
-import { listGames } from '../lib/games';
+import { bingoLine, type NewBingo } from '../lib/confirmationRules';
+import { markVisit } from '../lib/confirmations';
+import { onReconnect } from '../lib/connection';
+import { onChange } from '../lib/games';
+import { INVITE_MESSAGES } from '../lib/inviteRules';
+import { loadHome, saveGames, type GameTitle, type HomeState } from '../lib/lastState';
+import { newerVersionReady } from '../registerServiceWorker';
 import { deleteLeftovers } from '../lib/photos';
 import { sortGames, summaryLine, type Game } from '../lib/gameRules';
-import { loadWinners } from '../lib/standings';
+import { SAVED, keepOnlyGames, loadOrSaved } from '../lib/saved';
 import { ConfirmationRequests } from './ConfirmationRequests';
 import { InstallCard } from './InstallHints';
 import { Eyebrow, WorkScreen } from './Layout';
@@ -28,10 +32,7 @@ type Props = {
   onSignOut: () => void;
 };
 
-type GamesState =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'loaded'; games: Game[]; winners: Map<string, GameWinner>; requests: OpenRequest[]; bingos: NewBingo[] };
+type GamesState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'loaded'; home: HomeState };
 
 /**
  * Lädt die Spiele, in denen man mitspielt, die Gewinner der beendeten (#7), offene Anfragen und neue Bingos (#8);
@@ -39,10 +40,13 @@ type GamesState =
  * Beim Zurückkehren in die App lädt es neu (Prüfung zu #7, Befund 4). Scheitert das, bleibt die Liste ohne Meldung
  * stehen: Angetippt hat man nichts, und das nächste Zurückkehren versucht es wieder. Der Besuch ist erst vermerkt, wenn
  * die Seite geladen ist; sonst ginge ein neues Bingo im Funkloch verloren. Danach räumt die App liegen gebliebene
- * Dateien aus dem Speicher (#9, G44).
+ * Dateien aus dem Speicher (#9, G44) und speichert alle Spiele auf dem Handy.
+ * Ohne Netz zeigt sie den gespeicherten Stand und lädt neu, sobald das Netz zurück ist (#40). `removedFrom` sind Spiele,
+ * aus denen man entfernt wurde; sie bleiben stehen, bis man die Startseite verlässt, auch wenn inzwischen neu geladen ist.
  */
-function useMyGames(visit: VisitMemory) {
+function useMyGames(userId: string, visit: VisitMemory) {
   const [state, setState] = useState<GamesState>({ status: 'loading' });
+  const [removedFrom, setRemovedFrom] = useState<GameTitle[]>([]);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
@@ -52,28 +56,38 @@ function useMyGames(visit: VisitMemory) {
     const load = (background: boolean) => {
       begun += 1;
       const current = begun;
-      void Promise.all([listGames(), loadWinners(), loadOpenRequests(), loadNewBingos(visit.since())]).then((parts) => {
-        const message = parts.find((part) => part.error)?.error;
-        if (!active || current < shown || (message && background)) return;
+      void loadOrSaved(SAVED.home, () => loadHome(visit.since()), ({ data: home, error, old }) => {
+        if (!active || current < shown || (background && (error || old))) return;
         shown = current;
-        if (message) return setState({ status: 'error', message });
-        const [{ games }, { winners }, { requests }, { visit: found }] = parts;
-        setState({ status: 'loaded', games, winners, requests, bingos: found.bingos });
-        visit.setSince(found.since);
-        if (found.until) void markVisit(found.until);
+        if (!home) return setState({ status: 'error', message: error ?? '' });
+        setState({ status: 'loaded', home });
+        if (old) return;
+        // Zwei Ladevorgänge zugleich können dasselbe Spiel melden.
+        setRemovedFrom((shownBefore) => [
+          ...shownBefore,
+          ...home.removedFrom.filter((game) => !shownBefore.some((other) => other.id === game.id)),
+        ]);
+        keepOnlyGames(home.games.map((game) => game.id));
+        visit.setSince(home.visit.since);
+        if (home.visit.until) void markVisit(home.visit.until);
         void deleteLeftovers();
+        void saveGames(sortGames(home.games, new Date()), userId);
       });
     };
     const returned = () => {
       if (document.visibilityState !== 'visible') return;
+      // Eine neue Fassung der App liegt bereit: Zurückkehren ist wie neu öffnen, und hier geht nichts Eingetipptes verloren.
+      if (newerVersionReady()) return window.location.reload();
       // Zurückkehren ist ein neuer Besuch.
       visit.setSince(null);
       load(true);
     };
     load(false);
     document.addEventListener('visibilitychange', returned);
+    const unsubscribe = [onReconnect(() => load(true)), onChange(() => load(true))];
     return () => {
       active = false;
+      for (const stop of unsubscribe) stop();
       document.removeEventListener('visibilitychange', returned);
     };
     // `visit` ändert sich bei jedem Zeichnen, meint aber immer denselben Speicher.
@@ -81,6 +95,7 @@ function useMyGames(visit: VisitMemory) {
   }, [attempt]);
   return {
     state,
+    removedFrom,
     retry: () => {
       setState({ status: 'loading' });
       setAttempt((count) => count + 1);
@@ -90,7 +105,7 @@ function useMyGames(visit: VisitMemory) {
 
 type ListProps = {
   games: Game[];
-  winners: Map<string, GameWinner>;
+  winners: [string, GameWinner][];
   userId: string;
   onOpenGame: (id: string) => void;
 };
@@ -101,6 +116,7 @@ type ListProps = {
  */
 function GameList({ games, winners, userId, onOpenGame }: ListProps) {
   const now = new Date();
+  const winnerOf = new Map(winners);
   if (games.length === 0) {
     return (
       <section className="card">
@@ -115,7 +131,7 @@ function GameList({ games, winners, userId, onOpenGame }: ListProps) {
           <button type="button" className="game-entry" onClick={() => onOpenGame(game.id)}>
             <span className="game-title">{game.title}</span>
             <span className="game-summary">
-              {summaryLine(game, userId, now, winnerSummary(game, winners.get(game.id), now))}
+              {summaryLine(game, userId, now, winnerSummary(game, winnerOf.get(game.id), now))}
             </span>
           </button>
         </li>
@@ -142,6 +158,16 @@ function NewBingos({ bingos }: { bingos: NewBingo[] }) {
   );
 }
 
+/** Spiele, aus denen man entfernt wurde, seit die App sie zuletzt geladen hat (#40, G35). */
+function RemovedFrom({ games }: { games: GameTitle[] }) {
+  return games.map(({ id, title }) => (
+    <section key={id} className="card removed-card" role="alert">
+      <h2>{title}</h2>
+      <p>{INVITE_MESSAGES.removed}</p>
+    </section>
+  ));
+}
+
 /**
  * Startseite nach der Anmeldung (Issue #3, Bildschirm 4) mit „Meine Spiele“ (Issue #32), als Arbeitsbildschirm (#38);
  * „Spiel beitreten“ neben „Neues Spiel“ (Issue #36). Ganz oben der Hinweis zum Home-Bildschirm, sobald man in einem Spiel
@@ -149,15 +175,16 @@ function NewBingos({ bingos }: { bingos: NewBingo[] }) {
  */
 export function HomePage(props: Props) {
   const { name, userId, visit, onNewGame, onJoinGame, onOpenGame, onChangeName, onSignOut } = props;
-  const { state, retry } = useMyGames(visit);
+  const { state, removedFrom, retry } = useMyGames(userId, visit);
   return (
     <WorkScreen>
       <h1>Hallo {name}</h1>
+      <RemovedFrom games={removedFrom} />
       {state.status === 'loaded' && (
         <>
-          {state.games.length > 0 && <InstallCard />}
-          <ConfirmationRequests requests={state.requests} showGame />
-          <NewBingos bingos={state.bingos} />
+          {state.home.games.length > 0 && <InstallCard />}
+          <ConfirmationRequests requests={state.home.requests} showGame />
+          <NewBingos bingos={state.home.visit.bingos} />
         </>
       )}
       <Eyebrow>Meine Spiele</Eyebrow>
@@ -181,7 +208,7 @@ export function HomePage(props: Props) {
         </section>
       )}
       {state.status === 'loaded' && (
-        <GameList games={state.games} winners={state.winners} userId={userId} onOpenGame={onOpenGame} />
+        <GameList games={state.home.games} winners={state.home.winners} userId={userId} onOpenGame={onOpenGame} />
       )}
       <button type="button" className="secondary" onClick={onChangeName}>
         Name ändern

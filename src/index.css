@@ -173,6 +173,40 @@ button {
   background: var(--violet);
 }
 
+/* „Ohne Netz · Stand von …“ (#40): dunkler Streifen unter dem Kopf; ohne Hinweis nimmt er keinen Platz ein. */
+.offline-notice {
+  width: 100%;
+  color: var(--white);
+  background: var(--navy);
+}
+
+.offline-notice p {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-s) calc(env(safe-area-inset-right) + var(--gutter)) var(--space-s)
+    calc(env(safe-area-inset-left) + var(--gutter));
+  overflow-wrap: anywhere;
+}
+
+/* In dunkler Darstellung ist die Seite selbst nachtblau; der Streifen hebt sich dann wie eine Karte ab. */
+@media (prefers-color-scheme: dark) {
+  .offline-notice {
+    background: var(--navy-card);
+  }
+}
+
+/* Auf den blauvioletten Seiten als Karte, weil es dort keinen Kopf gibt, an den der Streifen anschließen könnte. */
+.screen-brand .offline-notice {
+  width: calc(100% - 2 * var(--gutter));
+  max-width: var(--content-width);
+  border-radius: var(--radius-control);
+  text-align: center;
+}
+
+.screen-brand .offline-notice:not(:empty) {
+  margin-bottom: var(--space-xl);
+}
+
 /* 1,75rem: auch bei der kleinsten Textgröße des iPhones (14 px) noch große Schrift nach WCAG. */
 .topbar-title {
   max-width: var(--content-width);
@@ -619,7 +653,8 @@ button.danger.leave {
 
 /* --- Hinweis zum Home-Bildschirm (#73) --- */
 
-.install-card h2 {
+.install-card h2,
+.removed-card h2 {
   margin: 0 0 var(--space-s);
   font-family: var(--font-display);
   font-size: 1.5rem;
@@ -1153,6 +1188,15 @@ button.photo-button {
 .photo-loading {
   min-height: 8rem;
   background: color-mix(in srgb, currentcolor 15%, transparent);
+}
+
+/* Statt eines Fotos oder Videos ohne Netz (#40): dieselbe graue Fläche wie beim Laden, mit dem Satz in der Mitte. */
+.photo-offline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-m);
+  text-align: center;
 }
 
 .photo-missing {

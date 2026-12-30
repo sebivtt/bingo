@@ -443,9 +443,10 @@ test.describe('Verlauf', () => {
     await expect(more).toHaveCount(0);
   });
 
-  for (const [what, address] of [
-    ['der Link ließ sich nicht holen', /\/storage\/v1\/object\/sign\/evidence$/],
-    ['das Bild brach beim Laden ab', /\/storage\/v1\/object\/sign\/evidence\/.+token=/],
+  for (const [what, address, message] of [
+    // Reißt schon die Abfrage nach dem Link ab, gilt das als „kein Netz“ (#40, G34).
+    ['der Link ließ sich nicht holen', /\/storage\/v1\/object\/sign\/evidence$/, 'Ohne Netz nicht verfügbar'],
+    ['das Bild brach beim Laden ab', /\/storage\/v1\/object\/sign\/evidence\/.+token=/, 'Das Foto lädt gerade nicht.'],
   ] as const) {
     test(`${what}: Nach dem Zurückkehren in die App ist das Foto da (Prüfung, Befund 1)`, async ({ page }) => {
       const { gameId, people } = await runningGame(page, 'Tom');
@@ -453,7 +454,7 @@ test.describe('Verlauf', () => {
       await page.route(address, (route) => route.abort());
       await openGame(page);
       await feed(page).scrollIntoViewIfNeeded();
-      await expect(entries(page).first()).toContainText('Das Foto lädt gerade nicht.');
+      await expect(entries(page).first()).toContainText(message);
       await page.unrouteAll();
       await nextSecond(page);
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

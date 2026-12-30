@@ -1,6 +1,6 @@
 import type { ActionResult } from './auth';
 import type { GameWinner, Standing } from './bingoRules';
-import { run } from './games';
+import { run, runChange } from './games';
 import { supabase } from './supabase';
 
 // Zugang der App zu Rangliste, Gewinnern und Spielende (Issue #7). Gerechnet und geprüft wird in der Datenbank
@@ -41,5 +41,5 @@ export async function loadWinners(): Promise<{ winners: Map<string, GameWinner>;
 
 /** „Spiel beenden“: endgültig, nur für den Ersteller. War es schon vorbei, ist das kein Fehler. */
 export async function endGame(gameId: string): Promise<ActionResult> {
-  return (await run(() => supabase.rpc('end_game', { game: gameId }))).error;
+  return (await runChange(() => supabase.rpc('end_game', { game: gameId }))).error;
 }
