@@ -14,8 +14,8 @@ export const PHOTO_MESSAGES = {
 const LONG_SIDE_MAX = 1600;
 
 /** Größe eines Fotos nach dem Verkleinern; kleinere bleiben, wie sie sind. */
-export function photoSize(width: number, height: number): { width: number; height: number } {
-  const scale = Math.min(1, LONG_SIDE_MAX / Math.max(width, height));
+export function photoSize(width: number, height: number, longSide = LONG_SIDE_MAX): { width: number; height: number } {
+  const scale = Math.min(1, longSide / Math.max(width, height));
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
@@ -48,14 +48,17 @@ export function withoutMetadata(jpeg: Uint8Array): Uint8Array<ArrayBuffer> {
   return result;
 }
 
+/** Wovon ein Satz spricht; Videos (#10) haben denselben Wortlaut wie Fotos. */
+export type Noun = 'Foto' | 'Video';
+
 /** Beschreibung eines Fotos für die Vorlesefunktion, z. B. „Foto zu ‚Kopfstand mit Skiern‘“. */
-export function photoLabel(taskText: string): string {
-  return `Foto zu ‚${taskText}‘`;
+export function photoLabel(taskText: string, noun: Noun = 'Foto'): string {
+  return `${noun} zu ‚${taskText}‘`;
 }
 
 /** Rückfrage vor dem Löschen des eigenen Fotos; nach dem Spielende bleibt der Haken (S35). */
-export function deletePhotoQuestion(taskText: string, ended: boolean): string {
-  return ended ? 'Foto löschen?' : `Foto löschen und Haken bei ‚${taskText}‘ zurücknehmen?`;
+export function deletePhotoQuestion(taskText: string, ended: boolean, noun: Noun = 'Foto'): string {
+  return ended ? `${noun} löschen?` : `${noun} löschen und Haken bei ‚${taskText}‘ zurücknehmen?`;
 }
 
 /** „Annas“, nach einem Zischlaut mit Auslassungszeichen: „Jonas’“. */
@@ -64,12 +67,12 @@ function possessive(name: string): string {
 }
 
 /** Rückfrage des Erstellers vor dem Entfernen eines fremden Fotos (S34); nach dem Spielende bleibt der Haken (S35). */
-export function removePhotoQuestion(name: string, ended: boolean): string {
-  const question = `${possessive(name)} Foto entfernen?`;
+export function removePhotoQuestion(name: string, ended: boolean, noun: Noun = 'Foto'): string {
+  const question = `${possessive(name)} ${noun} entfernen?`;
   return ended ? question : `${question} Das Feld ist dann wieder offen.`;
 }
 
 /** Hinweis an die Person, deren Foto der Ersteller entfernt hat (S34). */
-export function removedByLabel(creatorName: string): string {
-  return `${creatorName} hat dein Foto entfernt.`;
+export function removedByLabel(creatorName: string, noun: Noun = 'Foto'): string {
+  return `${creatorName} hat dein ${noun} entfernt.`;
 }

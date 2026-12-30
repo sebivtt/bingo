@@ -5,58 +5,99 @@ import { PHOTO_MESSAGES } from './photoRules';
 import { PLAY_MESSAGES } from './playRules';
 import { callOrRefuse, type Refusals } from './refusals';
 import { supabase } from './supabase';
+import { VIDEO_MESSAGES, isVideo, thumbnailOf } from './videoRules';
 
-// Zugang der App zu den Fotos (Issue #9). Die Datei liegt im Speicher, welches Foto zu welchem Feld gehört, in der
-// Datenbank; beide prüfen die Rechte selbst (supabase/migrations/20261230120000_photos.sql).
+// Zugang der App zu den Fotos (Issue #9); was für Videos (#10) genauso gilt, auch. Die Datei liegt im Speicher, welche zu
+// welchem Feld gehört, in der Datenbank; beide prüfen die Rechte selbst (supabase/migrations/20261230120000_photos.sql und
+// 20261230150000_videos.sql).
 
-const files = () => supabase.storage.from('evidence');
+/** Fotos und Vorschaubilder liegen im einen Speicher, Videos im anderen (#10). */
+export const bucketOf = (path: string) => (isVideo(path) ? 'evidence-videos' : 'evidence');
+const files = (bucket = 'evidence') => supabase.storage.from(bucket);
 
-/** Wie lange ein Link zu einem Foto gilt, in Sekunden (Akzeptanzkriterium „etwa eine Stunde“). */
-const LINK_SECONDS = 3600;
+/** Teilt Pfade nach ihrem Speicher auf; ohne leere Teile. */
+function byBucket(paths: string[]): [string, string[]][] {
+  return ['evidence', 'evidence-videos'].flatMap((bucket): [string, string[]][] => {
+    const own = paths.filter((path) => bucketOf(path) === bucket);
+    return own.length > 0 ? [[bucket, own]] : [];
+  });
+}
 
-const REFUSALS: Refusals = {
-  photo_missing: () => PHOTO_MESSAGES.uploadFailed,
-  photo_changed: () => PHOTO_MESSAGES.changed,
-  photo_gone: () => PHOTO_MESSAGES.changed,
+/** Wie lange ein Link zu einem Foto oder Video gilt, in Sekunden (Akzeptanzkriterium „etwa eine Stunde“). */
+export const LINK_SECONDS = 3600;
+
+/** Ablehnungen der Datenbank; sie heißen bei Videos genauso, nur der Satz in der App ist ein anderer (#10). */
+const refusals = (messages: { uploadFailed: string; changed: string }): Refusals => ({
+  photo_missing: () => messages.uploadFailed,
+  photo_changed: () => messages.changed,
+  photo_gone: () => messages.changed,
   game_ended: () => PLAY_MESSAGES.gameOver,
-};
+});
 
-/** Zu welchem eigenen Feld ein Foto gehört; `replaces` ist das bisherige, falls es eins gibt. */
+/** Zu welchem eigenen Feld ein Foto oder Video gehört; `replaces` ist das bisherige, falls es eins gibt. */
 export type PhotoTarget = { gameId: string; userId: string; taskId: string; replaces: string | null };
 
 /** Ergebnis einer Änderung; `refused`: Inzwischen gilt etwas anderes, die Anzeige gehört neu geladen. */
 export type PhotoResult = { error: ActionResult; refused: boolean };
+
+/** Ergebnis des Hochladens: die Datei, bei Videos ihre Länge, und seit wann das Feld erledigt ist. */
+export type SaveResult = PhotoResult & { photo: string; seconds: number | null; checkedAt: string | null };
 
 /**
  * Löscht freigegebene Dateien aus dem Speicher. Scheitert das (z. B. im Funkloch), ist für die Person nichts zu tun:
  * Sehen kann die Dateien schon niemand mehr, und `deleteLeftovers` holt es beim nächsten Öffnen nach.
  */
 async function deleteFiles(paths: string[]): Promise<void> {
-  await run(() => files().remove(paths));
+  await Promise.all(byBucket(paths).map(([bucket, own]) => run(() => files(bucket).remove(own))));
 }
 
+/** Löscht ein freigegebenes Foto oder ein Video samt Vorschaubild. */
+export const deleteEvidence = (path: string) => deleteFiles(isVideo(path) ? [path, thumbnailOf(path)] : [path]);
+
 /**
- * Löscht Dateien, die zu keinem Foto mehr gehören: nach einem gescheiterten Löschen, nach dem Entfernen oder Austreten
- * und nach dem Löschen eines Kontos (S60, S61). Läuft im Hintergrund, wiederholbar und ohne Meldung (G44).
+ * Löscht Dateien, die zu keinem Foto oder Video mehr gehören: nach einem gescheiterten Löschen, nach dem Entfernen oder
+ * Austreten und nach dem Löschen eines Kontos (S60–S63). Läuft im Hintergrund, wiederholbar und ohne Meldung (G44).
  */
 export async function deleteLeftovers(): Promise<void> {
   const { data } = await run(() => supabase.rpc('evidence_leftovers'));
-  const paths = (data ?? []) as string[];
-  if (paths.length > 0) await deleteFiles(paths);
+  await deleteFiles((data ?? []) as string[]);
 }
 
+/** Name für eine neue Datei zu diesem Feld; nichts wird je überschrieben. */
+export const newPath = ({ gameId, userId, taskId }: PhotoTarget, ending: string) =>
+  `${gameId}/${userId}/${taskId}/${crypto.randomUUID()}.${ending}`;
+
 /**
- * „Foto hinzufügen“ und „Foto ersetzen“: verkleinern, hochladen, dann dem Feld zuordnen; erst damit ist es erledigt. Es
- * zählt der Zeitpunkt auf dem Handy, sobald das Foto hochgeladen ist (S31). Nimmt der Speicher das Foto nicht an, fragt
- * die App trotzdem die Datenbank: Sie weiß, warum, z. B. weil das Spiel vorbei ist (V35).
+ * Ordnet eine hochgeladene Datei ihrem Feld zu; erst damit ist es erledigt. Es zählt der Zeitpunkt auf dem Handy, sobald
+ * hochgeladen ist (S31). Nahm der Speicher die Datei nicht an, fragt die App trotzdem die Datenbank: Sie weiß, warum,
+ * z. B. weil das Spiel vorbei ist (V35). `call` ist die Funktion der Datenbank mit ihren eigenen Angaben.
  */
-export async function savePhoto(
+export async function register(
   target: PhotoTarget,
-  file: File,
-): Promise<PhotoResult & { photo: string; checkedAt: string | null }> {
-  const { gameId, userId, taskId, replaces } = target;
-  const photo = `${gameId}/${userId}/${taskId}/${crypto.randomUUID()}.jpg`;
-  const failed = (error: string, refused = false) => ({ photo, checkedAt: null, error, refused });
+  { photo, seconds }: { photo: string; seconds: number | null },
+  call: { name: string; args: Record<string, unknown> },
+  messages: { uploadFailed: string; changed: string },
+): Promise<SaveResult> {
+  const { taskId, replaces } = target;
+  const saved = await callOrRefuse<string>(
+    call.name,
+    { task: taskId, replaces, phone_time: new Date().toISOString(), ...call.args },
+    refusals(messages),
+  );
+  if (saved.data) {
+    if (replaces) void deleteEvidence(replaces);
+    return { photo, seconds, checkedAt: saved.data, error: null, refused: false };
+  }
+  // Nur nach einer klaren Ablehnung: Ging bloß die Antwort verloren, gilt die Datei vielleicht schon.
+  if (saved.refused) void deleteEvidence(photo);
+  const error = saved.error === MESSAGES.offline || saved.refused ? saved.error! : messages.uploadFailed;
+  return { photo, seconds, checkedAt: null, error, refused: saved.refused };
+}
+
+/** „Foto hinzufügen“ und „Foto ersetzen“: verkleinern, hochladen, dann dem Feld zuordnen. */
+export async function savePhoto(target: PhotoTarget, file: File): Promise<SaveResult> {
+  const photo = newPath(target, 'jpg');
+  const failed = (error: string) => ({ photo, seconds: null, checkedAt: null, error, refused: false });
   const image = await shrinkPhoto(file);
   if (!image) return failed(PHOTO_MESSAGES.notAPhoto);
   // Zwischenspeicher sollen ein Foto höchstens so lange behalten, wie ein Link gilt: Es kann gelöscht werden (V33).
@@ -64,24 +105,14 @@ export async function savePhoto(
     files().upload(photo, image, { contentType: 'image/jpeg', cacheControl: String(LINK_SECONDS) }),
   );
   if (uploaded.error === MESSAGES.offline) return failed(MESSAGES.offline);
-  const saved = await callOrRefuse<string>(
-    'add_photo',
-    { task: taskId, photo, replaces, phone_time: new Date().toISOString() },
-    REFUSALS,
-  );
-  if (saved.data) {
-    if (replaces) void deleteFiles([replaces]);
-    return { photo, checkedAt: saved.data, error: null, refused: false };
-  }
-  // Nur nach einer klaren Ablehnung: Ging bloß die Antwort verloren, gilt das Foto vielleicht schon.
-  if (saved.refused) void deleteFiles([photo]);
-  return failed(saved.error === MESSAGES.offline || saved.refused ? saved.error! : PHOTO_MESSAGES.uploadFailed, saved.refused);
+  return register(target, { photo, seconds: null }, { name: 'add_photo', args: { photo } }, PHOTO_MESSAGES);
 }
 
-/** Löscht das eigene Foto oder entfernt als Ersteller ein fremdes; im laufenden Spiel ist das Feld danach offen. */
+/** Löscht das eigene Foto oder Video oder entfernt als Ersteller ein fremdes; im laufenden Spiel ist das Feld danach offen. */
 export async function removePhoto(photo: string): Promise<PhotoResult> {
-  const { error, refused } = await callOrRefuse('remove_photo', { photo }, REFUSALS);
-  if (!error) void deleteFiles([photo]);
+  const messages = isVideo(photo) ? VIDEO_MESSAGES : PHOTO_MESSAGES;
+  const { error, refused } = await callOrRefuse('remove_photo', { photo }, refusals(messages));
+  if (!error) void deleteEvidence(photo);
   return { error, refused };
 }
 
@@ -99,13 +130,15 @@ export function forgetLink(url: string): void {
   for (const [photo, link] of links) if (link.url === url) links.delete(photo);
 }
 
-/** Zeitlich begrenzte Links zu Fotos; ein Foto, das sich gerade nicht holen lässt, fehlt im Ergebnis. */
+/** Zeitlich begrenzte Links zu Fotos, Videos und Vorschaubildern; was sich gerade nicht holen lässt, fehlt im Ergebnis. */
 export async function photoLinks(photos: string[]): Promise<Map<string, string>> {
   const now = Date.now();
   const missing = photos.filter((photo) => (links.get(photo)?.until ?? 0) < now);
   if (missing.length > 0) {
-    const { data } = await run(() => files().createSignedUrls(missing, LINK_SECONDS));
-    for (const { path, signedUrl } of data ?? []) {
+    const signed = await Promise.all(
+      byBucket(missing).map(([bucket, own]) => run(() => files(bucket).createSignedUrls(own, LINK_SECONDS))),
+    );
+    for (const { path, signedUrl } of signed.flatMap(({ data }) => data ?? [])) {
       if (path && signedUrl) links.set(path, { url: signedUrl, until: now + LINK_SECONDS * 1000 - LINK_MARGIN_MS });
     }
   }

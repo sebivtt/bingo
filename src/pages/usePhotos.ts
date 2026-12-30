@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Task } from '../lib/boardRules';
 import { removePhoto, savePhoto } from '../lib/photos';
 import type { BoardCell } from '../lib/playRules';
-import type { PhotoActions, Upload } from './PhotoCard';
+import { saveVideo } from '../lib/videos';
+import type { EvidenceSource, PhotoActions, Upload } from './PhotoCard';
 
 type Options = {
   gameId: string;
@@ -19,7 +20,7 @@ type Options = {
 };
 
 /**
- * Hochladen, Ersetzen und Löschen von Fotos auf einem Brett (Issue #9). Das Hochladen gehört zum Brett, nicht zur Karte:
+ * Hochladen, Ersetzen und Löschen von Fotos und Videos auf einem Brett (Issues #9, #10). Das Hochladen gehört zum Brett, nicht zur Karte:
  * Schließt man sie, läuft es weiter, und eine Meldung geht nicht verloren (G20).
  */
 export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onStale }: Options) {
@@ -37,18 +38,21 @@ export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onSt
     );
   const setUpload = (taskId: string, upload: Upload) => setUploads((current) => ({ ...current, [taskId]: upload }));
 
-  async function choose(cell: BoardCell, file: File) {
+  async function choose(cell: BoardCell, source: EvidenceSource) {
     const { taskId } = cell;
     if (uploads[taskId]?.busy) return;
     setUpload(taskId, { busy: true, message: null });
-    const { photo, checkedAt, error, refused } = await savePhoto(
-      { gameId, userId: ownerId, taskId, replaces: cell.photo ?? null },
-      file,
-    );
-    setUpload(taskId, { busy: false, message: error });
+    const target = { gameId, userId: ownerId, taskId, replaces: cell.photo ?? null };
+    const { photo, seconds, checkedAt, error, refused } =
+      'photo' in source
+        ? await savePhoto(target, source.photo)
+        : await saveVideo(target, source.video, (percent) => setUpload(taskId, { busy: true, message: null, percent }));
+    // Ohne Dateinamen kam es nicht bis zum Hochladen: Das Video ist zu lang, zu groß oder unbrauchbar.
+    const retry = error && 'video' in source && photo !== '' ? source : undefined;
+    setUpload(taskId, { busy: false, message: error, retry });
     if (refused) onStale();
     if (error) return;
-    change(taskId, { photo, checkedAt, photoRemoved: false });
+    change(taskId, { photo, seconds, checkedAt, photoRemoved: false });
     onDone(taskId);
   }
 
@@ -57,7 +61,7 @@ export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onSt
     const { error, refused } = await removePhoto(cell.photo);
     if (refused) onStale();
     if (error) return error;
-    change(cell.taskId, ended ? { photo: null } : { photo: null, checkedAt: null });
+    change(cell.taskId, ended ? { photo: null, seconds: null } : { photo: null, seconds: null, checkedAt: null });
     onDone(cell.taskId);
     return null;
   }
@@ -66,8 +70,8 @@ export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onSt
     /** Was die Karte dieses Felds tun kann. */
     actionsFor: (cell: BoardCell | undefined): PhotoActions => ({
       upload: cell && uploads[cell.taskId],
-      onChoose: (file) => {
-        if (cell) void choose(cell, file);
+      onChoose: (source) => {
+        if (cell) void choose(cell, source);
       },
       onRemove: () => (cell ? remove(cell) : Promise.resolve(null)),
     }),
@@ -77,10 +81,10 @@ export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onSt
         const message = task.id === openTaskId ? null : uploads[task.id]?.message;
         return message ? [`${task.text}: ${message}`] : [];
       }),
-    /** Die Karte geht zu: Ihre Meldung ist gelesen; ein laufendes Hochladen bleibt. */
+    /** Die Karte geht zu: Ihre Meldung ist gelesen; ein laufendes Hochladen und ein gescheitertes Video bleiben. */
     closed: (taskId: string | undefined) =>
       setUploads((current) =>
-        taskId && current[taskId] && !current[taskId].busy ? { ...current, [taskId]: { busy: false, message: null } } : current,
+        taskId && current[taskId] && !current[taskId].busy ? { ...current, [taskId]: { ...current[taskId], message: null } } : current,
       ),
   };
 }

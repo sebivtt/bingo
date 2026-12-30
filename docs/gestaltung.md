@@ -15,6 +15,7 @@ Wie Pisten-Bingo aussieht (NFA-05, Issue #38). Vorlage ist die Vereinspräsentat
 | `--white` | Weiß | Karten (hell), Eingabefelder, Schrift auf Blauviolett |
 | `--navy-card` | `#2C2F6B` | Karten in dunkler Darstellung |
 | `--error-on-light`, `--error-on-dark` | Rot | Fehlermeldungen |
+| `--record` | kräftiges Rot `#D92D20` | Nur der Aufnahmeknopf für Videos |
 
 Die Bildschirme nutzen nicht diese Farben direkt, sondern Rollen (`--color-page`, `--color-card`, `--color-text`, `--color-link`, `--color-line`, `--color-error`). Die dunkle Darstellung tauscht nur die Rollen; sie folgt der Einstellung des iPhones.
 
@@ -29,6 +30,7 @@ Wo die Farbe nicht aus `src/index.css` kommen kann (`index.html`, `public/manife
 - **Ergebnis und Rangliste (#7):** Das Ergebnis steht als Karte oben im Spiel, der Satz in Anton. In der Rangliste ist die eigene Zeile sonnengelb, die anderen Namen sind unterstrichen zum Antippen.
 - **„Bitte bestätigen“ und „Neu seit deinem letzten Besuch“ (#8):** auf der Startseite über „Meine Spiele“, die Anfragen auch oben im Spiel; ohne Inhalt fehlt der Abschnitt ganz. Jede Anfrage ist eine Karte mit „Bestätigen“ (gefüllt) und „Ablehnen“ (umrandet) nebeneinander, bei großer Schrift untereinander; der Grund klappt in derselben Karte auf. Neue Bingos stehen als Zeilen in einer gemeinsamen Karte.
 - **Foto und Verlauf (#9):** Die Karte eines Foto-Felds zeigt das Foto ganz, höchstens knapp halb so hoch wie der Bildschirm, damit die Knöpfe darunter erreichbar bleiben. „Foto hinzufügen“ ist gefüllt, „Foto ersetzen“, „Doch nicht erledigt“ und „Foto entfernen“ sind umrandet. Der Verlauf steht unter der Rangliste in einer Karte, Einträge durch eine Linie getrennt, Fotos darin als Ausschnitt in fester Höhe, damit beim Laden nichts springt. Bildschirmfüllend steht das Foto immer auf Nachtblau.
+- **Video (#10):** wie Fotos, dazu unten links auf dem Vorschaubild „▶ 0:20“. „Video aufnehmen“ ist gefüllt, „Aus Mediathek wählen“ umrandet; gibt es schon ein Video, stehen beide erst nach „Video ersetzen“ da. Aufnehmen, Ansehen und Abspielen füllen den ganzen Bildschirm in Dunkelblau. Der Aufnahmeknopf ist als einziger rot: rund zum Starten, eckig zum Stoppen. Die Frontkamera zeigt sich gespiegelt, gespeichert wird ungespiegelt.
 
 ## Schriften
 

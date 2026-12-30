@@ -459,3 +459,25 @@ NAW-01 und NAW-05 bekommen in `docs/anforderungen.md` die Sätze aus dem Issue #
 9. **Zusätzlicher Wortlaut:** „Das Foto hat sich inzwischen geändert.“, „Das Foto lädt gerade nicht.“ und nach dem Spielende der Knopf „Foto löschen“, weil „Doch nicht erledigt“ dann nicht mehr stimmt.
 10. **Datenschutzerklärung der Vereinsseite:** Ihr Abschnitt „Bingo“ nennt Fotos, wer sie sieht, Ort, Dauer und Löschen schon (`sebivtt/scpp-homepage#111`); ein weiteres Issue ist nicht nötig.
 11. **Befunde der unabhängigen Prüfung:** Befund 1 (mittel): Fotos im Verlauf blieben nach einem Funkloch oder nach über einer Stunde kaputt, bis man das Spiel neu öffnete; jetzt holt die App beim Zurückkehren neue Links. Befund 2 (mittel): Safari las ein Video als Foto. Befund 4 (gering): lange gültige Links, siehe Nr. 6. Befund 5 (gering): „Mehr laden“ während des Neuladens konnte Einträge verschlucken. Bewusst nicht behoben, Befund 3 (gering): Wer an der App vorbei die eigene Datei genau beim Eintragen löscht, hat ein erledigtes Feld ohne Foto. Das gelingt nur mit Absicht und bringt nicht mehr als ein schwarzes Bild.
+
+## 2026-12-30 Video als Nachweis (#10)
+
+NAW-02 und NAW-03 bekommen in `docs/anforderungen.md` den Wortlaut aus dem Issue #10 (von Sebastian am 04.12.2026 freigegeben, Frage 7 im „Protokoll der Klärung (04.12.2026)“ in #10). Klärung und Szenarien im Issue. Ergänzt „Foto als Nachweis und Verlauf (#9)“; was dort über Dateinamen, Aufräumen und Links steht, gilt auch für Videos.
+
+**Von Sebastian entschieden** (30.12.2026, „Mit löschen“, wie bei #9): Wird das Konto eines Erstellers gelöscht, verschwinden mit seinen Spielen auch die Videos aller Mitspieler darin.
+
+### Von der KI entschieden
+
+1. **Eigener Speicher für Videos:** `evidence-videos` nimmt selbst nur MP4 und MOV bis 25 MB an. Im gemeinsamen Speicher hätte die Grenze für Fotos von 5 auf 25 MB steigen müssen. Das Vorschaubild liegt unter demselben Namen bei den Fotos; sehen und löschen darf es, wer das beim Video darf.
+2. **Ortsangaben werden überschrieben, nicht herausgeschnitten:** Behalten wird nur, was zu Bild und Ton gehört; alles andere (Ort, Gerät, Zeitpunkt der Aufnahme, zusätzliche Spuren des iPhones) wird mit Nullen überschrieben. Bild und Ton bleiben Byte für Byte gleich. Lässt sich der Aufbau eines Videos nicht sicher lesen, nimmt die App es nicht an, statt Ortsangaben zu riskieren. Verworfen: das Video im Browser neu berechnen (langsam und auf dem iPhone unsicher, „Technik“ Nr. 6).
+3. **Kein neues Paket:** Aufnehmen, Vorschaubild und Fortschritt kann der Browser selbst.
+4. **Aufnahme nur als MP4,** weil das iPhone dieses Format sicher abspielt. Kann ein Browser das nicht aufnehmen, sagt die App es und verweist auf die Mediathek.
+5. **Kamera wechseln nur vor der Aufnahme;** mittendrin bräche sie ab.
+6. **Bis 30,5 Sekunden gelten als 30,** weil auf 30 Sekunden gekürzte Videos oft ein paar Bilder länger sind. Angezeigt wird dann „0:30“.
+7. **Die Länge steht in der Datenbank,** wie die App sie meldet; geprüft ist dort nur, dass sie höchstens 30 ist (Protokoll vom 04.12.2026 in #10).
+8. **„Video ersetzen“ zeigt erst danach „Video aufnehmen“ und „Aus Mediathek wählen“,** damit die Karte eines erledigten Felds übersichtlich bleibt.
+9. **Zusätzlicher Wortlaut:** „Das Video hat sich inzwischen geändert.“, „Das Video lädt gerade nicht.“, „Dieses Video lässt sich hier nicht verwenden. Nimm es hier auf.“, „Hier lässt sich gerade kein Video aufnehmen. Wähle eins aus der Mediathek.“ und nach dem Spielende der Knopf „Video löschen“.
+10. **Datenschutzerklärung der Vereinsseite:** Ihr Abschnitt „Bingo“ nennt Videos schon (`sebivtt/scpp-homepage#111`); ein weiteres Issue ist nicht nötig.
+11. **Ein gescheitertes Video bleibt, solange das Spiel offen ist:** Die Karte zeigt dann „Nochmal hochladen“. Schließt man die App oder das Spiel, ist eine Aufnahme aus der App weg; das löst erst die Warteschlange (#41).
+12. **Befunde der unabhängigen Prüfung:** Befund 1 (mittel): Eine Aufnahme war nach gescheitertem Hochladen verloren, siehe Nr. 11. Befund 2 (mittel): Eine abgebrochene Dateiauswahl oder Escape bei der Aufnahme schloss die ganze Karte, auch bei Fotos. Befund 3 (gering): Unbekannte Blöcke in der Beschreibung eines Videos blieben stehen; jetzt bleibt auch dort nur Bekanntes. Befund 4 (gering, vermutet): Das iPhone zeigt vor dem Abspielen der eigenen Aufnahme wohl eine leere Fläche; mit dem üblichen Kniff behoben, auf dem iPhone anzusehen.
+13. **Was GitHub bei Videos nicht prüft:** Der Safari-Testbrowser auf GitHub (Linux) kann das Videoformat des iPhones weder aufnehmen noch abspielen. Aufnehmen, Hochladen, Vorschaubild und Abspielen prüft dort deshalb Chromium; die Tests mit Videos aus der Mediathek werden dort übersprungen und laufen nur auf dem Mac. Wer etwas an Videos ändert, lässt vorher `npx playwright test tests/e2e/video.spec.ts --project=iphone-webkit` auf dem Mac laufen.

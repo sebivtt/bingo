@@ -4,7 +4,8 @@ import { FEED_MESSAGES, FEED_PAGE, feedLine, feedTime, refreshAmount, type FeedE
 import { photoLabel } from '../lib/photoRules';
 import { ActionMessage, useAction } from './CardActions';
 import { Eyebrow } from './Layout';
-import { Photo, PhotoViewer, usePhotoLinks } from './Photo';
+import { Photo, PhotoViewer, usePhotoLinks, type LinkOf } from './Photo';
+import { VideoButton, filesOfVideo } from './Video';
 
 /**
  * Hält den Verlauf; `refresh` lädt ihn neu (nach einem eigenen Haken und beim Zurückkehren in die App), so weit er schon
@@ -53,13 +54,19 @@ export function useFeed(gameId: string, initial: FeedPage) {
   return { page, error, refresh, more };
 }
 
+/** Die Dateien, für die ein Eintrag Links braucht. */
+function filesOfEntry({ photo, seconds }: FeedEntry): string[] {
+  if (!photo) return [];
+  return seconds == null ? [photo] : filesOfVideo(photo);
+}
+
 type Props = { page: FeedPage; onMore: () => Promise<string | null> };
 
-/** Abschnitt „Verlauf“ (Issue #9, NAW-05): was alle geschafft haben, neueste zuerst; ein Tipp aufs Foto zeigt es groß. */
+/** Abschnitt „Verlauf“ (Issue #9, NAW-05): was alle geschafft haben, neueste zuerst; ein Tipp zeigt das Foto groß oder spielt das Video (#10). */
 export function FeedSection({ page, onMore }: Props) {
   const { message, busy, act } = useAction();
   const [viewing, setViewing] = useState<{ entry: FeedEntry; link: string } | null>(null);
-  const linkOf = usePhotoLinks(page.entries.flatMap((entry) => entry.photo ?? []), page);
+  const linkOf = usePhotoLinks(page.entries.flatMap(filesOfEntry), page);
   const now = new Date();
   return (
     <section aria-labelledby="feed-title">
@@ -73,9 +80,7 @@ export function FeedSection({ page, onMore }: Props) {
             <li key={entry.key}>
               <p>{feedLine(entry)}</p>
               <p className="feed-time">{feedTime(entry.happenedAt, now)}</p>
-              {entry.photo && (
-                <FeedPhoto entry={entry} link={linkOf(entry.photo)} onOpen={(link) => setViewing({ entry, link })} />
-              )}
+              <FeedEvidence entry={entry} linkOf={linkOf} onOpen={(link) => setViewing({ entry, link })} />
             </li>
           ))}
         </ul>
@@ -95,6 +100,18 @@ export function FeedSection({ page, onMore }: Props) {
         />
       )}
     </section>
+  );
+}
+
+type EvidenceProps = { entry: FeedEntry; linkOf: LinkOf; onOpen: (link: string) => void };
+
+/** Foto oder Video eines Eintrags; ohne beides nichts. */
+function FeedEvidence({ entry, linkOf, onOpen }: EvidenceProps) {
+  const { photo, seconds, taskText } = entry;
+  if (!photo) return null;
+  if (seconds == null) return <FeedPhoto entry={entry} link={linkOf(photo)} onOpen={onOpen} />;
+  return (
+    <VideoButton video={photo} seconds={seconds} text={taskText ?? ''} title={feedLine(entry)} linkOf={linkOf} className="feed-photo" />
   );
 }
 

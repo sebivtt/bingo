@@ -16,6 +16,29 @@ async function readImage(url: string): Promise<HTMLImageElement | null> {
 }
 
 /**
+ * Malt ein Bild oder das gezeigte Bild eines Videos neu und macht ein JPEG ohne Metadaten daraus; `null`, wenn der
+ * Browser das nicht kann.
+ */
+export async function toJpeg(
+  source: CanvasImageSource,
+  { width, height }: { width: number; height: number },
+  quality = QUALITY,
+): Promise<Blob | null> {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  // JPEG kennt keine durchsichtigen Stellen; ohne Untergrund würden sie schwarz.
+  context.fillStyle = 'white';
+  context.fillRect(0, 0, width, height);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(source, 0, 0, width, height);
+  const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+  return jpeg && new Blob([withoutMetadata(new Uint8Array(await jpeg.arrayBuffer()))], { type: 'image/jpeg' });
+}
+
+/**
  * Verkleinert ein Foto und macht ein JPEG daraus, auch aus HEIC, dem Format der iPhone-Kamera (NAW-03, S38). Das Bild
  * wird dafür neu gemalt; dabei bleiben Ortsangaben zurück, und die Ausrichtung stimmt schon. Was der Browser selbst an
  * Metadaten hineinschreibt, kommt danach heraus.
@@ -28,19 +51,7 @@ export async function shrinkPhoto(file: File): Promise<Blob | null> {
   try {
     const image = await readImage(url);
     if (!image || image.naturalWidth === 0) return null;
-    const { width, height } = photoSize(image.naturalWidth, image.naturalHeight);
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext('2d');
-    if (!context) return null;
-    // JPEG kennt keine durchsichtigen Stellen; ohne Untergrund würden sie schwarz.
-    context.fillStyle = 'white';
-    context.fillRect(0, 0, width, height);
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(image, 0, 0, width, height);
-    const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', QUALITY));
-    return jpeg && new Blob([withoutMetadata(new Uint8Array(await jpeg.arrayBuffer()))], { type: 'image/jpeg' });
+    return await toJpeg(image, photoSize(image.naturalWidth, image.naturalHeight));
   } finally {
     URL.revokeObjectURL(url);
   }
