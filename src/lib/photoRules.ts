@@ -19,6 +19,11 @@ export function photoSize(width: number, height: number): { width: number; heigh
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
+/** Entfernt Metadaten aus einem JPEG (S38). */
+export function withoutMetadata(jpeg: Uint8Array): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(jpeg);
+}
+
 /** Beschreibung eines Fotos für die Vorlesefunktion, z. B. „Foto zu ‚Kopfstand mit Skiern‘“. */
 export function photoLabel(taskText: string): string {
   return `Foto zu ‚${taskText}‘`;

@@ -19,6 +19,11 @@ export type FeedEntry = {
   photo: string | null;
 };
 
+/** Wie viele Einträge beim Neuladen zu holen sind (G24). */
+export function refreshAmount(shown: number): number {
+  return Math.max(20, shown);
+}
+
 /** Wortlaut aus dem Issue #9, „Beispiel“. */
 export const FEED_MESSAGES = { empty: 'Noch nichts geschafft. Los geht’s!' } as const;
 

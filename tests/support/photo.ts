@@ -1,4 +1,8 @@
 // Erfundene Fotos für die Rauchtests (Issue #9): eine Farbfläche, im Browser gemalt, mit erfundenen Ortsangaben.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 
 /** Steht an der Stelle der Ortsangaben; darf nach dem Hochladen nirgends mehr vorkommen. */
@@ -44,4 +48,19 @@ export async function cameraPhoto(page: Page, color = 'seagreen', width = 2400, 
   );
   const jpeg = Buffer.from(encoded, 'base64');
   return Buffer.concat([jpeg.subarray(0, 2), cameraMetadata(), jpeg.subarray(2)]);
+}
+
+/** Dasselbe Foto im Format der iPhone-Kamera, mit dem Werkzeug `sips`, das jeder Mac mitbringt. */
+export function heicPhoto(jpeg: Buffer): Buffer {
+  const folder = mkdtempSync(join(tmpdir(), 'bingo-heic-'));
+  try {
+    const [from, to] = [join(folder, 'foto.jpg'), join(folder, 'foto.heic')];
+    writeFileSync(from, jpeg);
+    execFileSync('sips', ['-s', 'format', 'heic', from, '--out', to], { stdio: 'ignore' });
+    const heic = readFileSync(to);
+    if (heic.toString('latin1', 4, 12) !== 'ftypheic') throw new Error('sips hat kein HEIC geliefert');
+    return heic;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }

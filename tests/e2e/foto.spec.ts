@@ -2,7 +2,7 @@
 // die lokale Supabase. Tom (Ersteller), Anna, Ben, Carla, alle Adressen, Aufgaben und Fotos sind erfunden.
 // Der mit `@chromium` markierte Test läuft zusätzlich mit Chromium in Android-Größe (Issue #90).
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   addPlayer,
@@ -17,7 +17,10 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
-import { LOCATION_MARK, cameraPhoto } from '../support/photo';
+import { LOCATION_MARK, cameraPhoto, heicPhoto } from '../support/photo';
+
+// Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
+const test = base.extend({ serviceWorkers: 'block' });
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const UPLOAD_FAILED = 'Das Foto konnte nicht hochgeladen werden. Versuch es noch einmal.';
@@ -145,6 +148,22 @@ test.describe('Anna und ihr Foto', () => {
     await cell(page).click();
     await expect(card(page).getByText('Erledigt', { exact: true })).toBeVisible();
     // Quer gespeichert (2400 × 1800), aber hochkant aufgenommen.
+    await expect.poll(() => pixels(page)).toEqual({ width: 1200, height: 1600 });
+  });
+
+  test('S38 ein Foto im HEIC-Format kommt als JPEG an', async ({ page }) => {
+    test.skip(process.platform !== 'darwin', 'HEIC erzeugen und lesen kann nur ein Mac, wie das iPhone');
+    const { gameId } = await runningGame(page, 'Anna');
+    await openGame(page);
+    await cell(page).click();
+    await choose(page, 'Foto hinzufügen', { name: 'IMG_0002.HEIC', mimeType: 'image/heic', buffer: heicPhoto(await cameraPhoto(page)) });
+    await expect(cell(page)).toHaveAccessibleName(/erledigt/);
+    const { data } = await adminClient().storage.from('evidence').download((await filesOf(gameId))[0]!);
+    const stored = Buffer.from(await data!.arrayBuffer());
+    expect([stored[0], stored[1]]).toEqual([0xff, 0xd8]);
+    expect(stored.includes(LOCATION_MARK)).toBe(false);
+    expect(stored.includes('Exif')).toBe(false);
+    await cell(page).click();
     await expect.poll(() => pixels(page)).toEqual({ width: 1200, height: 1600 });
   });
 

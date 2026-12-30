@@ -1,12 +1,13 @@
 // Regeln und Wortlaut zu Foto und Verlauf ohne Datenbank (Issue #9). Alle Namen und Aufgaben sind erfunden.
 import { describe, expect, it } from 'vitest';
-import { FEED_MESSAGES, feedLine, feedTime, type FeedEntry } from '../../src/lib/feedRules';
+import { FEED_MESSAGES, feedLine, feedTime, refreshAmount, type FeedEntry } from '../../src/lib/feedRules';
 import {
   PHOTO_MESSAGES,
   deletePhotoQuestion,
   photoSize,
   removePhotoQuestion,
   removedByLabel,
+  withoutMetadata,
 } from '../../src/lib/photoRules';
 import { needsPhoto } from '../../src/lib/playRules';
 
@@ -20,6 +21,28 @@ describe('Foto verkleinern (NAW-03)', () => {
     expect(photoSize(800, 600)).toEqual({ width: 800, height: 600 });
     expect(photoSize(1600, 1600)).toEqual({ width: 1600, height: 1600 });
     expect(photoSize(10000, 2)).toEqual({ width: 1600, height: 1 });
+  });
+});
+
+/** Ein Abschnitt eines JPEG: Kennung, Länge, Inhalt. */
+const segment = (marker: number, content: string) => {
+  const body = new TextEncoder().encode(content);
+  return [0xff, marker, 0, body.length + 2, ...body];
+};
+
+describe('Metadaten entfernen (S38)', () => {
+  // Safari schreibt beim Verkleinern selbst wieder einen Exif-Block und einen von Photoshop ins Bild.
+  const picture = [...segment(0xdb, 'Tabelle'), 0xff, 0xda, 0, 2, 1, 0xff, 0, 0xe1, 2, 0xff, 0xd9];
+
+  it('Exif, Photoshop und Kommentare gehen, das Bild selbst bleibt Byte für Byte', () => {
+    const kept = segment(0xe0, 'JFIF');
+    const jpeg = [0xff, 0xd8, ...kept, ...segment(0xe1, 'Exif'), ...segment(0xed, 'Photoshop'), ...segment(0xfe, 'Kommentar'), ...picture];
+    expect([...withoutMetadata(new Uint8Array(jpeg))]).toEqual([0xff, 0xd8, ...kept, ...picture]);
+  });
+
+  it('das Farbprofil bleibt, sonst stimmten die Farben nicht', () => {
+    const jpeg = [0xff, 0xd8, ...segment(0xe2, 'ICC_PROFILE'), ...picture];
+    expect([...withoutMetadata(new Uint8Array(jpeg))]).toEqual(jpeg);
   });
 });
 
@@ -89,5 +112,19 @@ describe('Verlauf', () => {
 
   it('leerer Verlauf', () => {
     expect(FEED_MESSAGES.empty).toBe('Noch nichts geschafft. Los geht’s!');
+  });
+});
+
+describe('Verlauf neu laden (G24)', () => {
+  it('so weit, wie er aufgeklappt war, mindestens 20', () => {
+    expect(refreshAmount(0)).toBe(20);
+    expect(refreshAmount(20)).toBe(20);
+    expect(refreshAmount(60)).toBe(60);
+  });
+
+  it('nie so viele, dass die Datenbank den Eintrag kappt, an dem die App „Mehr laden“ erkennt', () => {
+    // Die Datenbank liefert höchstens 200 auf einmal; die App fragt nach einem mehr, als sie zeigt.
+    expect(refreshAmount(200) + 1).toBe(200);
+    expect(refreshAmount(740) + 1).toBe(200);
   });
 });
