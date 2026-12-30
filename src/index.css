@@ -722,6 +722,39 @@ button.danger.leave {
   margin-bottom: var(--space-m);
 }
 
+/*
+ * Schrift und Zeichen im Feld (#86): Sie wachsen mit der Textgröße des iPhones (rem), aber nur bis zu einem Anteil der
+ * Feldbreite (1cqi = 1 % der Breite des Felds ohne Rand). Die Anteile sind so gewählt, dass alles übereinander passt:
+ * Zeilenzahl × 1,15 × Schrift + Platz für Zeichen oder Band ≤ 100. Wer einen Wert ändert, prüft die Summe.
+ */
+.board {
+  --cell-font: min(0.7rem, 18cqi);
+  --cell-lines: 4;
+  --cell-lines-with-sign: 4;
+  --cell-sign: min(0.75rem, 16cqi);
+  --cell-band: 17cqi;
+  --cell-band-font: min(0.65rem, 17cqi);
+}
+
+.board[data-size='5'] {
+  --cell-font: min(0.7rem, 19.3cqi);
+  --cell-lines-with-sign: 3;
+  --cell-sign: min(0.75rem, 20cqi);
+  --cell-band: 25cqi;
+  --cell-band-font: min(0.65rem, 22cqi);
+}
+
+/* Stichwörter: lange bekommen eine kleinere Schrift, damit alle 12 Zeichen in drei Zeilen passen. */
+.board[data-size='6'],
+.board[data-size='7'] {
+  --cell-font: min(0.6rem, 21.5cqi);
+  --cell-lines: 3;
+  --cell-lines-with-sign: 3;
+  --cell-sign: min(0.75rem, 20cqi);
+  --cell-band: 25cqi;
+  --cell-band-font: min(0.55rem, 22cqi);
+}
+
 .board .cell {
   position: relative;
   display: flex;
@@ -729,25 +762,19 @@ button.danger.leave {
   align-items: center;
   min-width: 0;
   aspect-ratio: 1;
-  padding: 0.15rem;
-  border-radius: 0.4rem;
+  /* So breit wie der Rahmen einer vollen Reihe, damit er nie auf dem Text liegt. */
+  padding: 3px;
+  border-radius: min(0.4rem, 7px);
   overflow: hidden;
-  font-size: 0.7rem;
+  container-type: inline-size;
   font-weight: 600;
-  line-height: 1.15;
   text-align: center;
   color: var(--color-text);
   background: var(--color-card);
   box-shadow: inset 0 0 0 1px var(--color-line);
 }
 
-.board[data-size='6'] .cell,
-.board[data-size='7'] .cell {
-  font-size: 0.6rem;
-}
-
 .board .cell.free {
-  justify-content: center;
   font-weight: 700;
   color: var(--navy);
   background: var(--sun);
@@ -762,46 +789,36 @@ button.danger.leave {
 
 .cell-check {
   position: absolute;
-  top: 0.1rem;
-  left: 0.3rem;
-  font-size: 0.8rem;
+  top: 3px;
+  left: 3px;
+  font-size: var(--cell-sign);
   font-weight: 700;
   line-height: 1;
 }
 
-/* Platz für den Haken, damit er bei kleinen Feldern (6×6, 7×7) den Text nicht verdeckt. */
-.board .cell.done {
-  padding-top: 0.7rem;
-}
-
-.board[data-size='6'] .cell-check,
-.board[data-size='7'] .cell-check {
-  top: 0.05rem;
-  left: 0.15rem;
-  font-size: 0.6rem;
-}
-
-.board[data-size='6'] .cell.done,
-.board[data-size='7'] .cell.done {
-  padding-top: 0.55rem;
+/* Eine Zeile oben im Feld für Haken (links) und Nachweise (rechts), damit sie nie auf dem Text liegen (#86). */
+.board .cell:has(.cell-check, .proof-icons)::before {
+  content: '';
+  flex: none;
+  height: var(--cell-sign);
 }
 
 /* Wartet auf Bestätigung (#8): kleines Band am unteren Rand; das Feld selbst sieht weiter offen aus. */
 .cell-waiting {
+  display: flex;
   flex: none;
+  align-items: center;
   align-self: stretch;
-  margin: 0.1rem -0.15rem -0.15rem;
-  padding: 0.1rem 0;
-  font-size: 0.65rem;
+  justify-content: center;
+  /* Das Band reicht über den Innenrand bis an die Kante des Felds. */
+  height: calc(var(--cell-band) + 3px);
+  max-height: 1.2rem;
+  margin: 0 -3px -3px;
+  font-size: var(--cell-band-font);
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1;
   color: var(--navy);
   background: var(--lavender);
-}
-
-.board[data-size='6'] .cell-waiting,
-.board[data-size='7'] .cell-waiting {
-  font-size: 0.55rem;
 }
 
 /* Volle Reihe (#7): Sonnengelb wie jedes erledigte Feld, dazu ein kräftiger Rahmen, damit sie heraussticht. */
@@ -857,33 +874,56 @@ button.danger.leave {
   box-shadow: inset 0 0 0 3px var(--violet-strong);
 }
 
-/* Text höchstens vier Zeilen, in der Mitte des Felds unter den Zeichen. */
+/* Nur ganze Zeilen, in der Mitte des Felds; was nicht passt, endet mit „…“. */
 .cell-text {
   display: -webkit-box;
-  margin-block: auto;
+  flex: none;
+  /*
+   * Safari rechnet den Trennstrich beim Umbrechen nicht mit; er ragt bis zu 0,44em über die Zeile. Der Kasten reicht
+   * deshalb bis an die Kante des Felds und hält rechts (und für die Mitte auch links) so viel Platz frei.
+   */
+  width: calc(100% + 6px);
+  margin: auto -3px;
+  padding-inline: max(3px, 0.44em);
   overflow: hidden;
   overflow-wrap: anywhere;
+  font-size: var(--cell-font);
+  line-height: 1.15;
   -webkit-hyphens: auto;
   hyphens: auto;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: var(--cell-lines);
 }
 
-/* Zeichen für den Nachweis oben rechts; bei wenig Platz werden sie kleiner statt aus dem Feld zu ragen. */
+.board .cell:has(.cell-check, .proof-icons, .cell-waiting) .cell-text {
+  -webkit-line-clamp: var(--cell-lines-with-sign);
+}
+
+/*
+ * Kurze Stichwörter brauchen neben Zeichen höchstens zwei Zeilen und dürfen deshalb größer sein. Der dritte Wert greift
+ * nur auf sehr schmalen Feldern (iPhone SE): Sehr kleine Schrift läuft bei Apple breiter, „Schwarz“ bräche sonst um.
+ */
+.board .cell-text.short {
+  --cell-font: min(0.6rem, 24.6cqi, 30cqi - 2.25px);
+  --cell-lines-with-sign: 2;
+  /* Etwas enger und bis an den Rand, damit Wörter wie „Schwarz“ und „Schnaps“ in eine Zeile passen. */
+  padding-inline: 3px;
+  letter-spacing: -0.04em;
+}
+
+/* Zeichen für den Nachweis oben rechts, in einer Zeile mit dem Haken. */
 .proof-icons {
+  position: absolute;
+  top: 3px;
+  right: 3px;
   display: flex;
-  flex: none;
-  align-self: flex-end;
   gap: 1px;
-  max-width: 100%;
 }
 
 .proof-icons svg {
-  flex: 0 1 auto;
-  min-width: 0;
-  width: 0.75rem;
-  height: auto;
-  aspect-ratio: 1;
+  flex: none;
+  width: var(--cell-sign);
+  height: var(--cell-sign);
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
