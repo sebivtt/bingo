@@ -1,5 +1,6 @@
 import { isAuthApiError } from '@supabase/supabase-js';
 import { isConnectionLoss } from './connectionRules';
+import { sessionReady } from './session';
 import { supabase } from './supabase';
 
 /** Wortlaut der Meldungen (Issue #3, „Beispiel“); `tooSoon` und `failed` sind dazugekommen (Pull Request zu #3). */
@@ -136,6 +137,7 @@ export type DisplayNameResult = { name: string | null; error: ActionResult };
 /** Lädt den eigenen Anzeigenamen; fremde liefert die Datenbank ohnehin nicht (Issue #3, S9). */
 export async function loadDisplayName(userId: string): Promise<DisplayNameResult> {
   try {
+    if (!(await sessionReady())) return { name: null, error: MESSAGES.offline };
     const { data, error } = await supabase.from('profiles').select('display_name').eq('id', userId).maybeSingle();
     if (error) return { name: null, error: messageFor(error, MESSAGES.failed) };
     return { name: (data?.display_name as string | undefined) ?? null, error: null };
@@ -147,6 +149,7 @@ export async function loadDisplayName(userId: string): Promise<DisplayNameResult
 /** Speichert den eigenen Anzeigenamen, beim ersten Mal wie bei einer Änderung (Issue #3, F4, S5). */
 export async function saveDisplayName(userId: string, name: string): Promise<ActionResult> {
   try {
+    if (!(await sessionReady())) return MESSAGES.offline;
     const { error } = await supabase.from('profiles').upsert({ id: userId, display_name: name });
     return error ? messageFor(error, MESSAGES.failed) : null;
   } catch (error) {

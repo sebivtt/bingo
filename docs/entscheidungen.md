@@ -400,3 +400,15 @@ Klärung und Szenarien im Issue #86. Ausnahme von 2026-12-05 „Erscheinungsbild
 4. **Kurze Stichwörter** (bis 8 Zeichen, höchstens zwei davon breit, also Großbuchstaben, Ziffern oder Emojis) stehen in größerer Schrift als lange. Nur so bleiben kurze auf einem normalen iPhone so groß wie bisher und passen alle 12 Zeichen ins Feld.
 5. **Platz für den Trennstrich am Rand:** Safari rechnet ihn beim Umbrechen nicht mit, er würde sonst abgeschnitten. In einer vollen Reihe kann er deshalb auf dem Rahmen stehen; er bleibt sichtbar.
 6. **Nachmessen für die wenigen übrigen Texte** (`src/pages/CellText.tsx`): Safari bricht ein Wort vor der ersten Trennstelle nicht um, auch wenn das Stück davor zu breit ist („Schwimm-bad“ bei 7×7), und viele Trennstellen brauchen zu viele Zeilen („Win-ter-wun-der“). Das Stylesheet allein erkennt das nicht. Solche Texte bekommen eine kleinere Schrift; reicht auch das nicht, wird ohne Trennstrich umgebrochen. Eine kleinere Schrift für alle langen Stichwörter hätte jedes davon schlechter lesbar gemacht. (Unabhängige Prüfung, Befunde 1 und 2, mittel.)
+
+## 2026-12-30 Funkloch, obwohl das Handy „online“ meldet (#75)
+
+Klärung und Szenarien im Issue #75. Ergänzt 2026-12-05 „Meine Spiele und Spiel anlegen (#32)“, Nr. 7.
+
+### Von der KI entschieden (technisch)
+
+1. **Woran die App ein Funkloch erkennt:** Reißt eine Abfrage an die Datenbank ab, liefert Supabase einen Fehler mit leerer Kennung; lehnt die Datenbank ab, steht dort immer eine Kennung wie „42501“. Danach richtet sich die Meldung (`src/lib/connectionRules.ts`), nicht nach dem Wortlaut des Fehlers, der je Browser anders ist.
+2. **Vor jeder Abfrage prüft die App, ob die Anmeldung noch gilt** (`src/lib/session.ts`). Ist sie abgelaufen und lässt sich ohne Verbindung nicht erneuern, steht „Keine Verbindung“ da, und die Abfrage geht gar nicht erst unangemeldet hinaus.
+3. **Erneuern über einen frischen Zugang mit demselben Speicher.** Die Bibliothek von Supabase merkt sich ein gescheitertes Erneuern 60 Sekunden lang und versucht es so lange nicht wieder. Ein frischer Zugang weiß davon nichts. Verworfen: die Seite neu laden (man stünde danach auf „Meine Spiele“, Eingetipptes wäre weg) und selbst erneuern mit anschließendem `setSession` (braucht eine zweite Anfrage; meldet man sich genau dabei ab, könnte die Anmeldung wieder auftauchen).
+4. **Der frische Zugang versucht es nur einmal,** damit die Meldung beim Wiederholen sofort kommt. Beim ersten Mal bleibt es bei den rund 26 Sekunden, in denen die Bibliothek es selbst mehrfach versucht; Wartezeiten sind Thema von #83.
+5. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger.

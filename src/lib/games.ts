@@ -1,5 +1,6 @@
 import { MESSAGES, messageFor, type ActionResult } from './auth';
 import { GAME_MESSAGES, type Game, type GameSettings, type ProofType } from './gameRules';
+import { sessionReady } from './session';
 import { supabase } from './supabase';
 
 // Zugang der App zu den Spielen (Issue #32). Welche Spiele jemand sieht und ändern darf, entscheidet die Datenbank
@@ -63,11 +64,13 @@ function gameMessage(error: unknown): string {
 /**
  * Führt eine Abfrage aus und macht aus jedem Fehler, auch einem geworfenen, eine Meldung. Meldet das Gerät selbst
  * „kein Netz“, gibt es die Meldung sofort: Supabase wiederholt Leseabfragen sonst rund 7 Sekunden lang. Bei
- * wackligem Netz, das das Gerät noch als verbunden meldet, helfen diese Wiederholungen dagegen.
+ * wackligem Netz, das das Gerät noch als verbunden meldet, helfen diese Wiederholungen dagegen. Dieselbe Meldung gibt
+ * es, wenn eine abgelaufene Anmeldung im Funkloch nicht erneuert werden kann (#75).
  */
 export async function run<T>(query: () => PromiseLike<{ data: T; error: unknown }>): Promise<{ data: T | null; error: ActionResult }> {
   if (!navigator.onLine) return { data: null, error: MESSAGES.offline };
   try {
+    if (!(await sessionReady())) return { data: null, error: MESSAGES.offline };
     const { data, error } = await query();
     return error ? { data: null, error: gameMessage(error) } : { data, error: null };
   } catch (error) {
