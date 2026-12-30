@@ -9,7 +9,7 @@ import {
 } from '../lib/photoRules';
 import type { VideoSource } from '../lib/videoFile';
 import { uploadingVideo } from '../lib/videoRules';
-import { ActionMessage, ConfirmedAction, type SaveAction } from './CardActions';
+import { ActionMessage, ConfirmedAction, useAction, type SaveAction } from './CardActions';
 import { Photo, usePhotoLinks } from './Photo';
 import { VideoButton, filesOfVideo } from './Video';
 import { VideoRecorder } from './VideoRecorder';
@@ -211,16 +211,20 @@ function OwnActions({ nouns, text, photo, seconds, done, playing, upload, onChoo
   );
 }
 
-/** Teil der eigenen Karte eines Felds, das Foto (#9) oder Video (#10) erlaubt: Bild, Stand und was man tun kann. */
+/**
+ * Teil der eigenen Karte eines Felds, das Foto (#9) oder Video (#10) erlaubt: Bild, Stand und was man tun kann. Hält auch
+ * die Meldung zum Löschen: Gilt inzwischen etwas anderes, verschwindet dabei der Knopf (#50).
+ */
 export function OwnPhotoCard(props: OwnProps) {
-  const { text, photo, seconds, done, removed, upload } = props;
+  const { text, photo, seconds, done, removed, upload, onRemove } = props;
+  const { message, act } = useAction();
   return (
     <>
       {photo && <CardEvidence photo={photo} seconds={seconds} text={text} />}
       {done === 'evidence' && <p className="card-done">Erledigt</p>}
       {removed && <p>{removedByLabel(removed.by, removed.noun)}</p>}
-      <ActionMessage message={upload?.message ?? null} />
-      {upload?.busy ? <Uploading noun={upload.noun} percent={upload.percent} /> : <OwnActions {...props} />}
+      <ActionMessage message={message ?? upload?.message ?? null} />
+      {upload?.busy ? <Uploading noun={upload.noun} percent={upload.percent} /> : <OwnActions {...props} onRemove={() => act(onRemove).then(() => null)} />}
     </>
   );
 }

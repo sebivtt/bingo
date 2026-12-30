@@ -42,6 +42,8 @@ export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onSt
     const { taskId } = cell;
     if (uploads[taskId]?.busy) return;
     const noun = 'photo' in source ? 'Foto' : 'Video';
+    // Eine Aufnahme aus der App gibt es sonst nirgends; sie bleibt auch, wenn danach etwas anderes scheitert (#50).
+    const kept = uploads[taskId]?.retry;
     setUpload(taskId, { noun, busy: true, message: null });
     const target = { gameId, userId: ownerId, taskId, replaces: cell.photo ?? null };
     const { photo, seconds, checkedAt, error, refused } =
@@ -49,7 +51,8 @@ export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onSt
         ? await savePhoto(target, source.photo)
         : await saveVideo(target, source.video, (percent) => setUpload(taskId, { noun, busy: true, message: null, percent }));
     // Ohne Dateinamen kam es nicht bis zum Hochladen: Das Video ist zu lang, zu groß oder unbrauchbar.
-    const retry = error && 'video' in source && photo !== '' ? source : undefined;
+    const failed = 'video' in source && photo !== '' ? source : kept;
+    const retry = error ? failed : undefined;
     setUpload(taskId, { noun, busy: false, message: error, retry });
     if (refused) onStale();
     if (error) return;

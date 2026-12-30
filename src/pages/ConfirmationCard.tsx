@@ -48,7 +48,8 @@ function statusLine(done: Props['done'], confirmation: CellConfirmation | null):
 
 /**
  * Teil der Karte eines Felds, das eine Bestätigung erlaubt (Issue #8): Stand der Anfrage und, was man tun kann. War
- * inzwischen jemand anderes schneller, bleibt die Meldung stehen, während die Karte den neuen Stand zeigt (G16).
+ * inzwischen jemand anderes schneller, bleibt die Meldung stehen, während die Karte den neuen Stand zeigt (G16);
+ * deshalb gehört auch die Meldung zu „Doch nicht erledigt“ hierher und nicht an den Knopf, der dabei verschwindet.
  */
 export function ConfirmationCard(props: Props) {
   const { text, done, confirmation, playing, witnesses, onAsk, onWithdraw, onUncheck, children } = props;
@@ -60,7 +61,7 @@ export function ConfirmationCard(props: Props) {
       {line && <p className="card-done">{line}</p>}
       <ActionMessage message={message} />
       {children}
-      {done === 'confirmed' && playing && <UncheckButton text={text} onUncheck={onUncheck} />}
+      {done === 'confirmed' && playing && <UncheckButton text={text} onUncheck={() => act(onUncheck).then(() => null)} />}
       {waiting && (
         <button type="button" className="outline" disabled={busy} onClick={() => void act(onWithdraw)}>
           Anfrage zurückziehen
