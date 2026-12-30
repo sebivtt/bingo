@@ -539,9 +539,12 @@ async function expectViewerFits(page: Page, where: string) {
       [...document.querySelectorAll('dialog[open] > *')]
         .filter((element) => {
           const box = element.getBoundingClientRect();
-          return box.left < 0 || box.top < 0 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1 || box.height < 40 || element.scrollWidth > element.clientWidth + 1;
+          const offScreen = box.left < 0 || box.top < 0 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1;
+          const tooWide = element.scrollWidth > element.clientWidth + 1;
+          // Nur das Foto gibt nach, wenn Text und Knöpfe viel Platz brauchen; es darf nicht ganz verschwinden.
+          return offScreen || tooWide || (element instanceof HTMLImageElement && box.height < 40);
         })
-        .map((element) => `${element.tagName} „${element.textContent!.slice(0, 30)}“`),
+        .map((element) => `${element.tagName} „${element.textContent!.slice(0, 30)}“ ${JSON.stringify(element.getBoundingClientRect())}`),
     );
     expect(outside, `${where}, ${size}`).toEqual([]);
   }
