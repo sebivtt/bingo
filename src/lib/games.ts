@@ -68,7 +68,6 @@ function gameMessage(error: unknown): string {
  * es, wenn eine abgelaufene Anmeldung im Funkloch nicht erneuert werden kann (#75).
  */
 export async function run<T>(query: () => PromiseLike<{ data: T; error: unknown }>): Promise<{ data: T | null; error: ActionResult }> {
-  if (!navigator.onLine) return { data: null, error: MESSAGES.offline };
   try {
     if (!(await sessionReady())) return { data: null, error: MESSAGES.offline };
     const { data, error } = await query();
