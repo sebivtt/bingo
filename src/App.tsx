@@ -27,8 +27,11 @@ import { SignInPage } from './pages/SignInPage';
  */
 type SessionState = Session | null | undefined | 'offline';
 
-/** Liest die Anmeldung dieses Geräts und hält sie aktuell; wertet zuerst einen Link aus der Mail aus. */
-function useSession(): { session: SessionState; linkError: string | null } {
+/**
+ * Liest die Anmeldung dieses Geräts und hält sie aktuell; wertet zuerst einen Link aus der Mail aus. `linkError` ist die
+ * Meldung dazu; sie gilt, bis man angemeldet ist oder `dismissLinkError` sie verwirft.
+ */
+function useSession(): { session: SessionState; linkError: string | null; dismissLinkError: () => void } {
   const [session, setSession] = useState<SessionState>(undefined);
   const [linkError, setLinkError] = useState<string | null>(null);
 
@@ -59,16 +62,22 @@ function useSession(): { session: SessionState; linkError: string | null } {
     };
   }, []);
 
-  return { session, linkError };
+  return { session, linkError, dismissLinkError: () => setLinkError(null) };
 }
 
 /**
  * Ohne Anmeldung: Mail-Adresse eingeben oder, wenn schon ein Code unterwegs ist, den Code. Kam man über einen
- * Einladungslink, steht davor die Einladungsseite ohne Titel und Namen (Issue #36, E3).
+ * Einladungslink, steht davor die Einladungsseite ohne Titel und Namen (Issue #36, E3). `notice` ist die Meldung zu einem
+ * Link aus der Mail; `onCodeUnderWay` verwirft sie, denn ihr „Fordere einen neuen an“ ist dann erledigt (Issue 106).
  */
-function SignedOut({ notice }: { notice: string | null }) {
+function SignedOut({ notice, onCodeUnderWay }: { notice: string | null; onCodeUnderWay: () => void }) {
   const [pending, setPending] = useState<PendingSignIn | null>(loadPendingSignIn);
   const [invited, setInvited] = useState(() => loadPendingInvite() !== null);
+
+  const codeUnderWay = (next: PendingSignIn) => {
+    onCodeUnderWay();
+    setPending(next);
+  };
 
   if (invited && !pending) return <SignedOutInvitePage onSignIn={() => setInvited(false)} />;
 
@@ -77,7 +86,7 @@ function SignedOut({ notice }: { notice: string | null }) {
       <CodePage
         pending={pending}
         notice={notice}
-        onResent={setPending}
+        onResent={codeUnderWay}
         onOtherEmail={() => {
           forgetPendingSignIn();
           setPending(null);
@@ -85,7 +94,7 @@ function SignedOut({ notice }: { notice: string | null }) {
       />
     );
   }
-  return <SignInPage notice={notice} onSent={setPending} />;
+  return <SignInPage notice={notice} onSent={codeUnderWay} />;
 }
 
 /** Meldung, wenn beim Start etwas nicht geladen werden konnte, mit „Nochmal versuchen“; blauviolett wie die Startseite. */
@@ -242,10 +251,10 @@ function SignedIn({ userId }: { userId: string }) {
 export function App() {
   // Vor allem anderen, damit die Einladung auch die Anmeldung übersteht (E3).
   useState(takeInviteFromAddress);
-  const { session, linkError } = useSession();
+  const { session, linkError, dismissLinkError } = useSession();
   if (session === undefined) return <BrandScreen busy />;
   if (session === 'offline') return <StartProblem message={MESSAGES.offline} onRetry={() => window.location.reload()} />;
-  if (session === null) return <SignedOut notice={linkError} />;
+  if (session === null) return <SignedOut notice={linkError} onCodeUnderWay={dismissLinkError} />;
   // Der Schlüssel sorgt dafür, dass ein anderes Konto nie den Namen des vorigen sieht.
   return <SignedIn key={session.user.id} userId={session.user.id} />;
 }
