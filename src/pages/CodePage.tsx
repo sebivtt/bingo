@@ -37,10 +37,10 @@ export function CodePage({ pending, notice, onResent, onOtherEmail }: Props) {
 
   async function resend() {
     setBusy(true);
-    const error = await sendCode(pending.email);
+    const { pending: latest, error } = await sendCode(pending.email);
     setBusy(false);
     setMessage(error);
-    if (!error) onResent({ email: pending.email, sentAt: Date.now() });
+    if (latest) onResent(latest);
   }
 
   return (
@@ -48,6 +48,7 @@ export function CodePage({ pending, notice, onResent, onOtherEmail }: Props) {
       <Eyebrow step={2}>Code eingeben</Eyebrow>
       <form onSubmit={submit} noValidate>
         <p>Wir haben dir einen Code an {pending.email} geschickt.</p>
+        <p>Nichts da? Schau auch im Spam- oder Werbeordner nach.</p>
         <input
           aria-label="Code"
           inputMode="numeric"

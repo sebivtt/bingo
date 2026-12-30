@@ -42,7 +42,7 @@ Für Sebastian, unterwegs mit dem iPhone. Zuerst „Immer zuerst“, dann der Ab
 Wer schon angemeldet ist, spielt weiter; betroffen sind nur neue Anmeldungen.
 
 1. **[iPhone]** Im Spam- und Werbeordner nachsehen und die eingetippte Mail-Adresse prüfen.
-2. **[iPhone]** Eine Minute warten, dann einmal „Neuen Code schicken“. Nicht öfter: Jede Mail zählt gegen die Grenzen.
+2. **[iPhone]** Steht in der App „Gerade melden sich viele gleichzeitig an …“, ein paar Minuten warten. Sonst eine Minute warten, dann einmal „Neuen Code schicken“. Nicht öfter: Jede Mail zählt gegen die Grenzen.
 3. **[iPhone]** Kommt weiter nichts: „Wenn etwas schiefgeht“, Punkt „Anmelde-Mail kommt nicht an“. Dort steht auch, was hilft, wenn sich niemand mehr anmelden kann.
 
 ### Fotos laden nicht
@@ -178,11 +178,29 @@ Danach den Ablauf „Vorschau“ eines offenen Pull Requests neu starten („Act
 Supabase verschickt die Anmelde-Mails (#3) nicht selbst, sondern über Resend, weil der eingebaute Versand von Supabase nur wenige Mails je Stunde und nur an Mitglieder der Organisation erlaubt. Text der Mail: Schritt D8.
 
 - **Resend, kostenlose Stufe:** 100 Mails am Tag und 3.000 im Monat für beide Projekte zusammen, bis zu drei eigene Adressen (genutzt: `scpisteundprosecco.de`). Die Liste der verschickten Mails (mit Empfänger-Adresse) hält Resend 30 Tage vor, und zwar in den USA. Als Versandregion ist Irland gewählt; ob jede Mail tatsächlich von dort abgeht, ist nicht nachgeprüft. Sebastian hat das am 04.12.2026 für NFA-03 hingenommen (#22).
-- **Supabase:** je Projekt höchstens 30 Mails pro Stunde (einstellbar unter „Authentication“ → „Rate Limits“ → „Rate limit for sending emails“) und je Mail-Adresse höchstens eine Mail pro Minute. Für eine Gruppe, die sich zum Urlaubsbeginn gleichzeitig anmeldet, reicht das; melden sich mehr als 30 Personen in einer Stunde an, den Wert vorübergehend erhöhen, höchstens bis 100: Die 100 Mails am Tag von Resend teilen sich beide Projekte, und auch erneut angeforderte Mails zählen mit.
+- **Supabase:** je Projekt höchstens 30 Mails pro Stunde (einstellbar unter „Authentication“ → „Rate Limits“ → „Rate limit for sending emails“) und je Mail-Adresse höchstens eine Mail pro Minute. Eine Person braucht bis zu zwei Codes, einen für Safari und einen für die App auf dem Home-Bildschirm; für eine Gruppe, die sich gleichzeitig anmeldet, reichen 30 deshalb nicht. Was vor der Anreise zu tun ist: „Vor der Anreise“ unten.
+- **Supabase, gemeinsames WLAN:** Anmeldungen und Code-Prüfungen sind zusätzlich je Internet-Adresse („IP address“) begrenzt, voreingestellt auf je 30 in 5 Minuten. In einem WLAN haben alle dieselbe Adresse. Lokal nachgestellt (30.12.2026): 20 Personen auf einmal kommen alle hinein; fordern sie gleich darauf für das zweite Gerät noch einen Code an, müssen 10 von ihnen ein paar Minuten warten.
 - **Antworten** auf die Mails kommen nirgends an: Für `bingo@scpisteundprosecco.de` gibt es kein Postfach.
 - **Einträge bei Cloudflare:** Resend nutzt die Unteradresse `send.scpisteundprosecco.de` und den Schlüsseleintrag `resend._domainkey`. Die Hauptadresse bleibt für ein späteres Vereinspostfach frei (#24); ein solches braucht eigene Einträge, und der SPF-Eintrag von Resend stört es nicht.
 - Die lokale Datenbank auf dem Mac verschickt keine echten Mails; sie landen in einem Test-Postfach unter http://127.0.0.1:54324 (`docs/entscheidungen.md`, „Anmeldung (#3)“).
-- Die App sperrt „Neuen Code schicken“ 60 Sekunden lang, passend zur Grenze von Supabase je Mail-Adresse. Fordert jemand kurz nacheinander auf zwei Geräten einen Code an, erscheint auf dem zweiten der Hinweis, es in einer Minute noch einmal zu versuchen.
+- Die App sperrt „Neuen Code schicken“ 60 Sekunden lang, passend zur Grenze von Supabase je Mail-Adresse. Fordert jemand kurz nacheinander auf zwei Geräten einen Code an, kommt nur eine Mail. Ihr Code gilt für eines der beiden Geräte; auf dem anderen nach einer Minute „Neuen Code schicken“ antippen.
+- Ist die Stundengrenze oder die Grenze je Internet-Adresse erreicht, zeigt die App: „Gerade melden sich viele gleichzeitig an. Versuch es in ein paar Minuten noch einmal.“ (#67)
+
+### Vor der Anreise
+
+Die höhere Stundengrenze gilt nur vorübergehend, damit Fremde nicht dauerhaft viele Mails auslösen können. Höchstens 100: Mehr verschickt Resend am Tag ohnehin nicht, für beide Projekte zusammen, und auch erneut angeforderte Mails zählen mit.
+
+**Kurz vor der Abreise:**
+
+1. https://supabase.com/dashboard öffnen und das Projekt `bingo` wählen (nicht `bingo-test`).
+2. Links „Authentication“, dann „Rate Limits“ öffnen. Zu sehen ist eine Liste mit Zahlenfeldern.
+3. Bei „Rate limit for sending emails“ steht `30`. Den Wert auf `100` ändern.
+4. Auf derselben Seite die beiden Grenzen je „IP address“ ansehen: die für „sign-ups and sign-ins“ und die für „token verifications“ (genauer Wortlaut nicht nachgeprüft). Steht dort 30 oder mehr, nichts ändern; steht dort weniger, `30` eintragen.
+5. „Save changes“. Die Seite neu laden: Bei „Rate limit for sending emails“ steht jetzt `100`.
+
+**Der Gruppe weitergeben, möglichst ein paar Tage vorher:** Meldet euch schon zu Hause an und legt die App auf den Home-Bildschirm (Abschnitt „Die App auf dem iPhone“). Dann braucht am ersten Abend kaum noch jemand eine Mail.
+
+**Nach dem ersten Wochenende:** dieselbe Seite öffnen, „Rate limit for sending emails“ auf `30` zurückstellen, „Save changes“.
 
 ## Die App auf dem iPhone
 
@@ -303,7 +321,7 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet. Cloudflare → „Workers und Pages“ → `bingo` → „Einstellungen“ → „Domains und Routen“ → „Vorschau-URLs“ einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert beim Datenbankschritt:** meist schläft das Projekt (oben). Steht in der Meldung etwas von unbekannten Migrationen, hat ein nicht übernommener Pull Request die Testdatenbank verändert. Dann schreibt die KI eine SQL-Anweisung, die diese Änderung zurücknimmt, und Sebastian führt sie in Supabase im Projekt `bingo-test` unter „SQL Editor“ aus (nie in `bingo`).
 - **Regel für Migrationen:** Eine Migration, die schon in einem Pull Request hochgeladen wurde, wird nicht mehr geändert, auch nicht im selben Pull Request; Korrekturen kommen als neue Migration dazu. Sonst hat die Testdatenbank den alten Stand, weil sie die Migration schon kennt, und die Vorschau zeigt etwas anderes als später die echte App.
-- **Anmelde-Mail kommt nicht an:** Bei Resend unter „Emails“ nachsehen. Fehlt die Mail dort, kam sie nie bei Resend an. Meist ist dann eine Grenze erreicht (Abschnitt „Mailversand: Grenzen und Einstellungen“): bei Supabase 30 Mails pro Stunde oder eine Mail je Person und Minute (warten oder die Stundengrenze erhöhen), bei Resend 100 Mails am Tag (dann geht es am nächsten Tag weiter). Erst wenn keine Grenze erreicht sein kann: Schlüssel und Einstellungen aus Schritt D6 prüfen; ist der Schlüssel gelöscht oder falsch, bei Resend einen neuen anlegen und eintragen. Steht sie dort als „Bounced“ oder „Complained“, die Adresse prüfen; liegt sie im Spam, bei Cloudflare die Einträge aus Schritt D3 mit Resend vergleichen („Domains“ → `scpisteundprosecco.de`, alle grün?).
+- **Anmelde-Mail kommt nicht an:** Bei Resend unter „Emails“ nachsehen. Fehlt die Mail dort, kam sie nie bei Resend an. Meist ist dann eine Grenze erreicht (Abschnitt „Mailversand: Grenzen und Einstellungen“): bei Supabase die Mails pro Stunde (die App zeigt „Gerade melden sich viele gleichzeitig an …“; warten oder die Stundengrenze erhöhen, höchstens auf 100) oder eine Mail je Person und Minute (warten), bei Resend 100 Mails am Tag (dann geht es am nächsten Tag weiter). Erst wenn keine Grenze erreicht sein kann: Schlüssel und Einstellungen aus Schritt D6 prüfen; ist der Schlüssel gelöscht oder falsch, bei Resend einen neuen anlegen und eintragen. Steht sie dort als „Bounced“ oder „Complained“, die Adresse prüfen; liegt sie im Spam, bei Cloudflare die Einträge aus Schritt D3 mit Resend vergleichen („Domains“ → `scpisteundprosecco.de`, alle grün?).
 - **Veröffentlichen scheitert bei „Ist das noch der neueste Stand von main?“:** GitHub konnte kurz nicht nachsehen, welcher Stand der neueste ist. Es wurde nichts verändert, die bisherige App läuft weiter. Den Lauf neu starten („Actions“ → Lauf → „Re-run jobs“); hilft das nicht, Issue anlegen. Endet der Schritt dagegen grün mit dem Hinweis „Übersprungen“, ist `main` schon weiter, und dessen eigener Lauf veröffentlicht, sobald seine Prüfungen grün sind (#62).
 - **Veröffentlichen scheitert nach dem Datenbankschritt:** Die echte Datenbank ist schon neu, die App noch alt. Deshalb muss jede Datenbankänderung auch mit der bisherigen App funktionieren. Den Lauf neu starten; hilft das nicht, Issue anlegen.
 - **Niemand kann sich mehr anmelden, und bei Supabase steht unter „Logs“ → „Auth“ ein Fehler mit `users_discard_password` oder `discard_password`:** Dann verträgt sich die Regel, die Passwörter verwirft (#56), nicht mehr mit einer neuen Fassung von Supabase. Im betroffenen Projekt unter „SQL Editor“ `drop trigger users_discard_password on auth.users;` ausführen; danach geht das Anmelden wieder. Sofort ein Issue anlegen, denn bis zur Reparatur fehlt dieser Schutz.
