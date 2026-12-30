@@ -1,6 +1,6 @@
 // Abhaken bei mehreren erlaubten Nachweisen (Issue #50, Szenarien M1–M9, M14–M16, M18), in iPhone-Größe mit WebKit gegen
 // die lokale Supabase. Tom (Ersteller), Anna, Ben, Carla, alle Adressen, Aufgaben, Fotos und Videos sind erfunden.
-// Der mit `@chromium` markierte Test läuft zusätzlich mit Chromium: Auf GitHub kann nur er aufnehmen
+// Die mit `@chromium` markierten Tests laufen zusätzlich mit Chromium: Auf GitHub kann nur er aufnehmen
 // (tests/support/video-support.ts).
 import { randomUUID } from 'node:crypto';
 import { test as base, expect, type Page } from '@playwright/test';
@@ -138,6 +138,16 @@ async function choosePhoto(page: Page, name = 'Foto hinzufügen') {
   await (await chooser).setFiles(file);
 }
 
+/** Nimmt mit der erfundenen Kamera kurz auf und verwendet das Video. */
+async function recordVideo(page: Page) {
+  await button(page, 'Video aufnehmen').click();
+  const recorder = page.getByRole('dialog', { name: 'Video aufnehmen' });
+  await recorder.getByRole('button', { name: 'Aufnahme starten' }).click();
+  await page.waitForTimeout(1500);
+  await recorder.getByRole('button', { name: 'Aufnahme stoppen' }).click();
+  await recorder.getByRole('button', { name: 'Verwenden' }).click();
+}
+
 /** Bittet in der App um Bestätigung; danach wartet das Feld. */
 async function askInApp(page: Page, text = KOPFSTAND) {
   await cell(page, text).click();
@@ -201,12 +211,7 @@ test.describe('Anna wählt den Weg', () => {
     await askInApp(page, FILM);
     await cell(page, FILM).click();
     await expect(buttons(page)).toHaveText(['Video aufnehmen', 'Aus Mediathek wählen', 'Anfrage zurückziehen', 'Schließen']);
-    await button(page, 'Video aufnehmen').click();
-    const recorder = page.getByRole('dialog', { name: 'Video aufnehmen' });
-    await recorder.getByRole('button', { name: 'Aufnahme starten' }).click();
-    await page.waitForTimeout(1500);
-    await recorder.getByRole('button', { name: 'Aufnahme stoppen' }).click();
-    await recorder.getByRole('button', { name: 'Verwenden' }).click();
+    await recordVideo(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(cell(page, FILM)).toHaveAccessibleName(/, erledigt/);
     expect(await requestOf(gameId, people.Anna, FILM)).toBeNull();
@@ -355,7 +360,44 @@ test.describe('gleichzeitig und ohne Glück', () => {
     await button(page, 'Doch nicht erledigt').click();
     await button(page, 'Zurücknehmen').click();
     await expect(button(page, 'Foto ersetzen')).toBeVisible();
+    await expect(card(page).getByRole('alert')).toHaveText('Das Foto hat sich inzwischen geändert.');
     expect(await checkedAt(gameId, people.Anna)).not.toBeNull();
+  });
+
+  test('und umgekehrt: Das Foto ist inzwischen gegen eine Bestätigung getauscht; die Meldung bleibt stehen (Prüfung, Befund 2)', async ({ page }) => {
+    const { gameId, people } = await runningGame(page, 'Anna');
+    const other = await clientOf(people.Anna);
+    const photo = await photoFrom(page, { ...people.Anna, client: other }, gameId);
+    await openGame(page);
+    await cell(page).click();
+    await expect(button(page, 'Foto ersetzen')).toBeVisible();
+    expect((await other.rpc('remove_photo', { photo })).error).toBeNull();
+    await askAs({ ...people.Anna, client: other }, gameId);
+    await answerAs(people.Carla, gameId, people.Anna, true);
+    await button(page, 'Doch nicht erledigt').click();
+    await button(page, 'Löschen').click();
+    await expect(card(page).getByText('Bestätigt von Carla', { exact: true })).toBeVisible();
+    await expect(card(page).getByRole('alert')).toHaveText('Das Foto hat sich inzwischen geändert.');
+    expect(await checkedAt(gameId, people.Anna)).not.toBeNull();
+  });
+
+  test('ein gescheitertes Video bleibt zum nochmal Hochladen, auch wenn danach ein Foto scheitert (Prüfung, Befund 1) @chromium', async ({ page }) => {
+    await needsRecording(page);
+    await fakeCamera(page);
+    await runningGame(page, 'Anna');
+    await openGame(page);
+    await page.route(/\/storage\/v1\/object\/evidence/, (route) => route.abort('internetdisconnected'));
+    await cell(page, ALL).click();
+    await recordVideo(page);
+    await expect(button(page, 'Nochmal hochladen')).toBeVisible();
+    await choosePhoto(page);
+    await expect(card(page).getByRole('alert')).toHaveText('Keine Verbindung. Versuch es gleich noch einmal.');
+    await expect(button(page, 'Nochmal hochladen')).toBeVisible();
+    await page.unrouteAll();
+    await button(page, 'Nochmal hochladen').click();
+    await expect(card(page)).toHaveCount(0);
+    await cell(page, ALL).click();
+    await expect(button(page, 'Video ersetzen')).toBeVisible();
   });
 
   test('M18 Anna löscht ihr Foto nach dem Ende: „Erledigt“ bleibt, ohne „Bestätigt“ und ohne weitere Wege', async ({ page }) => {
