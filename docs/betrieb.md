@@ -247,7 +247,7 @@ Fest eingeplant (`docs/entscheidungen.md`, 2026-12-29 „Anleitung für den Urla
 | 5 Videos je Person, in der App aufgenommen | 0,9 GB | 27 GB |
 | 5 Videos je Person, alle aus der Mediathek und so groß wie erlaubt | 3,8 GB | 114 GB |
 
-Wer etwas mehrmals ansieht, lädt es vermutlich neu; die Schätzung ist also eher zu niedrig. Für die kostenlose Stufe ist das zu viel. „Pro“ reicht im Normalfall gut; nur wenn viele große Videos mehrmals angesehen werden, kann das Datenvolumen knapp werden. Deshalb regelmäßig nachsehen. Mengen und Preise: https://supabase.com/pricing, nachgelesen am 29.12.2026.
+Wer etwas mehrmals ansieht, lädt es vermutlich neu; die Schätzung ist also eher zu niedrig. Auch „Sichern“ (#42) lädt die Dateien noch einmal: Sichern alle ihre eigenen, kommt etwa so viel dazu, wie der Speicher groß ist. Für die kostenlose Stufe ist das zu viel. „Pro“ reicht im Normalfall gut; nur wenn viele große Videos mehrmals angesehen werden, kann das Datenvolumen knapp werden. Deshalb regelmäßig nachsehen. Mengen und Preise: https://supabase.com/pricing, nachgelesen am 29.12.2026.
 
 ## Ruhephase im Urlaub
 
@@ -277,6 +277,7 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 - [ ] Ein Foto aufnehmen und eines aus der Mediathek wählen; beide sind im Verlauf bei den anderen zu sehen (#9).
 - [ ] Ein Video in der App aufnehmen und eines aus der Mediathek wählen; beide laufen bei den anderen mit Ton (#10).
 - [ ] Bei einem Feld mit Foto oder Bestätigung erst um Bestätigung bitten, dann doch ein Foto hinzufügen: Es ist sofort erledigt, und die Anfrage ist bei den anderen weg (#50).
+- [ ] Im Verlauf ein fremdes Foto und ein fremdes Video öffnen und „Sichern“ tippen: Das Menü des iPhones öffnet sich, und nach „Bild sichern“ bzw. „Video sichern“ liegen beide in der Mediathek. Dann „Meine Fotos und Videos sichern“ → „Paket 1 sichern“ (#42).
 - [ ] Eine volle Reihe schaffen: Das Bingo erscheint bei allen, der Gewinner stimmt.
 - [ ] Am Tag nach dem Enddatum nach 12:00 Uhr: Das Spiel ist beendet, die Rangliste endgültig und bei allen gleich.
 

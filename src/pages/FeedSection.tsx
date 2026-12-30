@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { loadFeed, type FeedPage } from '../lib/feed';
 import { FEED_MESSAGES, FEED_PAGE, feedLine, feedTime, refreshAmount, type FeedEntry } from '../lib/feedRules';
 import { photoLabel } from '../lib/photoRules';
@@ -60,10 +60,15 @@ function filesOfEntry({ photo, seconds }: FeedEntry): string[] {
   return seconds == null ? [photo] : filesOfVideo(photo);
 }
 
-type Props = { page: FeedPage; onMore: () => Promise<string | null> };
+type Props = {
+  page: FeedPage;
+  onMore: () => Promise<string | null>;
+  /** Steht über den Einträgen: „Meine Fotos und Videos sichern“ (#42). */
+  children?: ReactNode;
+};
 
 /** Abschnitt „Verlauf“ (Issue #9, NAW-05): was alle geschafft haben, neueste zuerst; ein Tipp zeigt das Foto groß oder spielt das Video (#10). */
-export function FeedSection({ page, onMore }: Props) {
+export function FeedSection({ page, onMore, children }: Props) {
   const { message, busy, act } = useAction();
   const [viewing, setViewing] = useState<{ entry: FeedEntry; link: string } | null>(null);
   const linkOf = usePhotoLinks(page.entries.flatMap(filesOfEntry), page);
@@ -74,6 +79,7 @@ export function FeedSection({ page, onMore }: Props) {
         <span id="feed-title">Verlauf</span>
       </Eyebrow>
       <div className="card">
+        {children}
         {page.entries.length === 0 && <p>{FEED_MESSAGES.empty}</p>}
         <ul className="feed">
           {page.entries.map((entry) => (
@@ -91,8 +97,9 @@ export function FeedSection({ page, onMore }: Props) {
           </button>
         )}
       </div>
-      {viewing && (
+      {viewing?.entry.photo && (
         <PhotoViewer
+          photo={viewing.entry.photo}
           link={viewing.link}
           label={photoLabel(viewing.entry.taskText ?? '')}
           title={feedLine(viewing.entry)}

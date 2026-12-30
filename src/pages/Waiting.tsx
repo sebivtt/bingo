@@ -3,6 +3,7 @@ import { MESSAGES } from '../lib/auth';
 import { photoLabel, type Noun } from '../lib/photoRules';
 import { discard, useQueue, type Queue } from '../lib/queue';
 import { readFile, type EvidenceFile } from '../lib/queueStore';
+import { shareFiles } from '../lib/saving';
 import {
   ALL_SENT,
   REQUEST_WAITS,
@@ -65,20 +66,10 @@ function useStoredFile({ id, kind }: WaitingEntry): EvidenceFile | null {
 
 /** Gibt die Datei an das Teilen-Menü des Geräts; dort steht „Bild sichern“ bzw. „Video sichern“. */
 async function saveToPhotos(entry: WaitingEntry, file: File): Promise<string | null> {
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-    } catch (error) {
-      // Menü geschlossen, ohne zu sichern: Alles bleibt, wie es war.
-      return error instanceof DOMException && error.name === 'AbortError' ? null : MESSAGES.failed;
-    }
-    return discard(entry.id);
-  }
-  // Ohne Teilen-Menü (Computer): herunterladen. Ob das klappte, erfährt die App nicht; deshalb bleibt der Eintrag bis „Verwerfen“.
-  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-  return null;
+  const result = await shareFiles([file]);
+  if (result === 'shared') return discard(entry.id);
+  // Menü geschlossen, ohne zu sichern, oder heruntergeladen: Ob das klappte, erfährt die App nicht. Der Eintrag bleibt.
+  return result === 'closed' || result === 'downloaded' ? null : MESSAGES.failed;
 }
 
 /** „In Fotos sichern“ und „Verwerfen“ zu einem nicht angenommenen Foto oder Video (V46). */

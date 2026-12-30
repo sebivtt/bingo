@@ -4,14 +4,15 @@ import { OFFLINE_EVIDENCE, photoLabel } from '../lib/photoRules';
 import { forgetLink } from '../lib/photos';
 import { VIDEO_MESSAGES, clock, thumbnailOf } from '../lib/videoRules';
 import { FullScreen, Photo, type LinkOf } from './Photo';
+import { SaveButton } from './Saving';
 
 /** Die Dateien, für die ein Video Links braucht: Vorschaubild und Video. */
 export const filesOfVideo = (video: string) => [thumbnailOf(video), video];
 
-type ViewerProps = { link: string; title: string; onClose: () => void };
+type ViewerProps = { video: string; link: string; title: string; onClose: () => void };
 
-/** Spielt ein Video bildschirmfüllend mit Ton (S47). */
-function VideoViewer({ link, title, onClose }: ViewerProps) {
+/** Spielt ein Video bildschirmfüllend mit Ton (S47), mit „Sichern“ (#42). */
+function VideoViewer({ video, link, title, onClose }: ViewerProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const [broken, setBroken] = useState(false);
   const offline = useOffline();
@@ -36,7 +37,8 @@ function VideoViewer({ link, title, onClose }: ViewerProps) {
           }}
         />
       )}
-      <button type="button" onClick={onClose}>
+      <SaveButton path={video} />
+      <button type="button" className="secondary" onClick={onClose}>
         Schließen
       </button>
     </FullScreen>
@@ -72,7 +74,7 @@ export function VideoButton({ video, seconds, text, title, linkOf, className }: 
           ▶ {clock(seconds)}
         </span>
       </button>
-      {playing && <VideoViewer link={playing} title={title} onClose={() => setPlaying(null)} />}
+      {playing && <VideoViewer video={video} link={playing} title={title} onClose={() => setPlaying(null)} />}
     </>
   );
 }

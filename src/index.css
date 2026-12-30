@@ -1153,6 +1153,15 @@ button.danger.leave {
   border-top: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
 }
 
+/* „Meine Fotos und Videos sichern“ über den Einträgen (#42), aufgeklappt mit den Paketen. */
+.save-own {
+  margin-bottom: var(--space-xl);
+}
+
+.card .save-own > * + * {
+  margin: var(--space-m) 0 0;
+}
+
 .card .feed p {
   margin: 0;
   overflow-wrap: anywhere;
@@ -1218,6 +1227,19 @@ button.photo-button {
   border: none;
   color: var(--white);
   background: var(--navy);
+  /* Immer Nachtblau, auch in heller Darstellung: Violett und dunkles Rot wären darauf kaum zu lesen. */
+  --color-link: var(--white);
+  --color-error: var(--error-on-dark);
+}
+
+/* Stand und Meldung beim Sichern (#42); den Abstand macht das Fenster. */
+.photo-viewer p[role] {
+  margin: 0;
+  text-align: center;
+}
+
+.photo-viewer button.secondary {
+  margin: 0;
 }
 
 .photo-full {
@@ -1306,10 +1328,6 @@ button.record.running::before {
   white-space: nowrap;
 }
 
-/* Violett wäre auf dem dunkelblauen Grund kaum zu lesen. */
-.recorder button.secondary {
-  color: var(--white);
-}
 
 /* Wie die übrigen Felder; mindestens 16 px Schrift, sonst vergrößert Safari die Seite beim Tippen. */
 textarea {

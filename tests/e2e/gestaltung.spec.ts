@@ -528,8 +528,28 @@ test.describe('Bestätigung (#8)', () => {
   }
 });
 
+/**
+ * Das offene Foto füllt den Bildschirm, liegt also zu Recht außerhalb der Karte, aus der es kommt: Hier muss alles auf dem
+ * Bildschirm stehen, auch die Knöpfe unten, und vom Foto etwas übrig bleiben.
+ */
+async function expectViewerFits(page: Page, where: string) {
+  for (const size of ['100%', '200%']) {
+    await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
+    const outside = await page.evaluate(() =>
+      [...document.querySelectorAll('dialog[open] > *')]
+        .filter((element) => {
+          const box = element.getBoundingClientRect();
+          return box.left < 0 || box.top < 0 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1 || box.height < 40 || element.scrollWidth > element.clientWidth + 1;
+        })
+        .map((element) => `${element.tagName} „${element.textContent!.slice(0, 30)}“`),
+    );
+    expect(outside, `${where}, ${size}`).toEqual([]);
+  }
+  await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+}
+
 /** Sichern (#42): das offene Foto mit Meldung und die Pakete mit Meldung im Verlauf. `check` prüft beide. */
-async function visitSaving(page: Page, userId: string, check: (where: string) => Promise<void>) {
+async function visitSaving(page: Page, userId: string, check: (where: string) => Promise<void>, checkViewer = check) {
   const gameId = await createGameFor(userId, { title: 'Sichern', size: 3 });
   await addTasks(gameId, fullBoard(3).map((task) => ({ ...task, proof_types: ['photo'] })));
   await startGame(gameId);
@@ -553,7 +573,7 @@ async function visitSaving(page: Page, userId: string, check: (where: string) =>
   await page.getByRole('button', { name: /groß zeigen$/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Sichern' }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
-  await check('Foto bildschirmfüllend mit Meldung');
+  await checkViewer('Foto bildschirmfüllend mit Meldung');
 }
 
 test.describe('Fotos und Videos sichern (#42)', () => {
@@ -574,7 +594,7 @@ test.describe('Fotos und Videos sichern (#42)', () => {
       await page.setViewportSize(viewport);
       const id = await signIn(page, 'Anna');
       await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
-      await visitSaving(page, id, (where) => expectNothingEscapes(page, where));
+      await visitSaving(page, id, (where) => expectNothingEscapes(page, where), (where) => expectViewerFits(page, where));
     });
   }
 });

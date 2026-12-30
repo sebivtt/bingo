@@ -14,6 +14,7 @@ import {
 } from '../lib/boardRules';
 import { tasksNeeded, type Game } from '../lib/gameRules';
 import type { PlayState } from '../lib/lastState';
+import type { BoardCell } from '../lib/playRules';
 import { loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
 import { CellText } from './CellText';
 import { CellDialog, type DialogMode } from './CellDialog';
@@ -34,6 +35,8 @@ type Props = {
   /** Nach „Spiel starten“ lädt die Spielseite neu (#6). */
   onStarted: () => void;
   ranking: RankingSync;
+  /** Nach dem Start: das eigene Brett, sooft es sich ändert (#42). */
+  onCells: (cells: BoardCell[]) => void;
   /** Die anderen Mitspieler, für „Wer war dabei?“ (#8). */
   witnesses: Witness[];
 };
@@ -131,6 +134,7 @@ export function BoardSection(props: Props) {
         userId={props.userId}
         initial={props.initial}
         ranking={props.ranking}
+        onCells={props.onCells}
         witnesses={props.witnesses}
       />
     );

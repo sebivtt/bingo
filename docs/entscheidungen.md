@@ -537,3 +537,21 @@ Teil 2 von OFF-01; Klärung und Szenarien im Issue #41. OFF-01 lautet in `docs/a
 13. **Datenschutzerklärung der Vereinsseite betroffen:** Fotos und Videos liegen jetzt bis zum Senden auf dem Handy, nicht Angenommenes bis zum Sichern oder Verwerfen. Das zieht `sebivtt/scpp-homepage#136` nach.
 14. **Bekannte Grenze:** Kam ein Eintrag beim Server an und ging nur die Antwort verloren, weiß die App das nicht. Tippt man genau dann „Nicht senden“, bleibt er gesendet; nach dem nächsten Laden zeigt das Feld ihn, und mit Netz lässt er sich zurücknehmen. Ersetzt man ihn, gilt das neue Foto oder Video; nur nach dem Spielende bleibt es beim ersten, weil Ersetzen dann nicht mehr geht.
 15. **Befunde der unabhängigen Prüfung:** Befund 1 (mittel): War ein Foto nach dem Ende entfernt worden, nahm die Datenbank in der Nachfrist für das erledigte Feld eine Anfrage an; bestätigt, hätte sie den Zeitpunkt vorverlegt. Befund 2 (mittel): War ein ersetztes Foto doch schon angekommen, galt es weiter, und das neue wurde als „schon erledigt“ abgelehnt. Befund 4 (gering): Ein Foto, das beim Abmelden gerade gespeichert wurde, blieb auf dem Handy. Befund 5 (gering): Zu einem Feld konnten eine Anfrage und ein Foto zugleich warten. Alle vier behoben. Befund 3 (gering) ist die Grenze in Nr. 14.
+
+## 2026-12-30 Fotos und Videos sichern (#42)
+
+Teil 1 von NAW-06; Klärung in #12, Szenarien im Issue #42. NAW-06 selbst wird in `docs/anforderungen.md` erst mit #115 ergänzt, weil der freigegebene Text alle Teile beschreibt. Ergänzt „Foto als Nachweis und Verlauf (#9)“ und „Video als Nachweis (#10)“ und nutzt das Teilen-Menü aus „Ohne Netz: Warteschlange … (#41)“, Nr. 11, mit.
+
+### Von der KI entschieden
+
+1. **Keine neuen Rechte, keine Änderung an der Datenbank:** Gesichert wird über dieselben befristeten Links wie beim Ansehen. Wer etwas nicht sehen darf, kann es auch nicht sichern.
+2. **Ein Foto lädt schon beim Öffnen, ein Video erst beim Tippen auf „Sichern“.** Das iPhone öffnet das Teilen-Menü nur kurz nach einem Tipp; bei Fotos ist die Datei dann schon da. Ein Video vorab zu laden, kostete bei jedem Ansehen das doppelte Datenvolumen (`docs/betrieb.md`, „Bezahlte Stufe im Urlaubsmonat“).
+3. **Dauert das Laden zu lange,** steht da „Fertig geladen. Tipp noch einmal auf ‚Sichern‘.“; der zweite Tipp lädt nichts mehr. Das trifft vor allem Pakete und große Videos bei schwachem Netz.
+4. **„Meine Fotos und Videos sichern“ steht oben im Verlauf,** nicht unter den Einträgen: Mit vielen Fotos müsste man sonst sehr weit scrollen. Ein Tipp klappt die Pakete darunter auf.
+5. **Älteste zuerst:** Ein neues Foto kommt hinten dazu und verschiebt kein Paket, das man schon gesichert hat. Welche Pakete schon gesichert sind, merkt sich die App nicht; das Gerät sagt ihr nicht, was man im Teilen-Menü gewählt hat.
+6. **Lädt eine Datei eines Pakets nicht, wird das ganze Paket nicht geteilt,** damit nichts unbemerkt fehlt. Was schon geladen ist, bleibt bis zum nächsten Tipp. Hat der Ersteller inzwischen ein Foto entfernt, sieht die App nach, und der nächste Tipp sichert die übrigen.
+7. **Android:** Chrome nimmt im Teilen-Menü nach dem Wissen der KI höchstens 10 Dateien auf einmal (nicht auf einem echten Gerät nachgestellt). Lehnt es ein Paket ab, lädt die App die Dateien stattdessen herunter. Am Computer ohne Teilen-Menü ebenso.
+8. **Dateinamen** wie `pisten-bingo-3.jpg`, ohne Namen von Spiel oder Person.
+9. **Zusätzlicher Wortlaut:** „Paket 1 wird geladen … 3 von 20“, „Foto wird geladen …“, „Video wird geladen … 40 %“, „Paket 1 konnte nicht gesichert werden. Versuch es noch einmal.“ und der Satz aus Nr. 3. Bei einem einzigen Foto steht nur „1 Foto.“
+10. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger; wer sichert, konnte das Foto oder Video schon sehen.
+11. **Bekannte Grenze:** Ein Paket aus 20 großen Videos aus der Mediathek kann bis zu 500 MB haben und den Arbeitsspeicher eines iPhones überfordern. Dann hilft, die Videos einzeln zu sichern. Wahrscheinlich ist das nicht: In der App aufgenommene Videos haben höchstens rund 6 MB.

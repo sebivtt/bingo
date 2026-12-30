@@ -215,7 +215,7 @@ test.describe('einzeln', () => {
     await openVideo(page);
     await refuseSharing(page, 'NotAllowedError');
     await save(page).click();
-    await expect(viewer(page).getByRole('alert')).toHaveText('Fertig geladen. Tipp noch einmal auf „Sichern“.');
+    await expect(viewer(page).getByRole('status')).toHaveText('Fertig geladen. Tipp noch einmal auf „Sichern“.');
     const loaded = loadedFiles(page);
     await save(page).click();
     await expect.poll(() => sharedPacks(page)).toEqual([1]);
@@ -331,7 +331,8 @@ test.describe('„Meine Fotos und Videos sichern“', () => {
     const admin = adminClient();
     await admin.from('evidence').update({ path: null }).eq('path', own[1]!.path);
     await admin.storage.from('evidence').remove([own[1]!.path]);
-    // Auch einen schon geholten Link gibt es dann nicht mehr.
+    // Beim Server fragen statt im Zwischenspeicher des Browsers, wo ein schon angesehenes Foto noch liegt.
+    await page.route(PHOTO_FILE, (route) => route.continue());
     await pack(page, 1).click();
     await expect(feed(page).getByRole('alert')).toHaveText(PACK_FAILED);
     await expect(feed(page).getByText(/^2 Fotos\./)).toBeVisible();
@@ -349,9 +350,10 @@ test.describe('„Meine Fotos und Videos sichern“', () => {
     const downloads: string[] = [];
     page.on('download', (download) => downloads.push(download.suggestedFilename()));
     await pack(page, 1).click();
-    await expect(feed(page).getByRole('alert')).toHaveText('Fertig geladen. Tipp noch einmal auf „Paket 1 sichern“.');
+    await expect(feed(page).getByRole('status')).toHaveText('Fertig geladen. Tipp noch einmal auf „Paket 1 sichern“.');
     await pack(page, 1).click();
     await expect.poll(() => downloads.length).toBe(12);
+    expect(new Set(downloads).size).toBe(12);
     await expect(feed(page).getByRole('alert')).toHaveCount(0);
   });
 });
