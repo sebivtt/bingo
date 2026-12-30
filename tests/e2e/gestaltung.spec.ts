@@ -1,5 +1,6 @@
 // Erscheinungsbild im Vereinsstil und Name „Pisten-Bingo“ (Issue #38, NFA-05, Szenarien S1–S6, V1–V3, G1–G3),
 // in iPhone-Größe mit WebKit gegen die lokale Supabase. Alle Personen und Adressen sind erfunden.
+import { randomUUID } from 'node:crypto';
 import { devices, expect, test, type Page } from '@playwright/test';
 import {
   addPlayer,
@@ -15,6 +16,8 @@ import {
   signedInClient,
   uniqueEmail,
 } from '../support/local-supabase';
+import { cameraPhoto } from '../support/photo';
+import { fakeShareMenu, refuseSharing } from '../support/waiting';
 
 // Farben aus dem Issue, wie der Browser sie meldet. Absichtlich ausgeschrieben: geprüft wird gegen das Issue.
 const VIOLET = 'rgb(97, 107, 249)';
@@ -521,6 +524,57 @@ test.describe('Bestätigung (#8)', () => {
       const id = await signIn(page, 'Anna');
       await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
       await visitConfirmations(page, id, (where) => expectNothingEscapes(page, where));
+    });
+  }
+});
+
+/** Sichern (#42): das offene Foto mit Meldung und die Pakete mit Meldung im Verlauf. `check` prüft beide. */
+async function visitSaving(page: Page, userId: string, check: (where: string) => Promise<void>) {
+  const gameId = await createGameFor(userId, { title: 'Sichern', size: 3 });
+  await addTasks(gameId, fullBoard(3).map((task) => ({ ...task, proof_types: ['photo'] })));
+  await startGame(gameId);
+  const admin = adminClient();
+  const { data } = await admin.from('board_cells').select('task_id').eq('game_id', gameId).limit(1).single();
+  const own = { game_id: gameId, user_id: userId, task_id: (data as { task_id: string }).task_id };
+  const path = `${gameId}/${userId}/${own.task_id}/${randomUUID()}.jpg`;
+  await admin.storage.from('evidence').upload(path, new Uint8Array(await cameraPhoto(page, 'steelblue', 640, 480)), { contentType: 'image/jpeg' });
+  const now = new Date().toISOString();
+  await admin.from('board_cells').update({ checked_at: now, arrived_at: now }).match(own);
+  const { error } = await admin.from('evidence').insert({ ...own, path });
+  if (error) throw error;
+  await fakeShareMenu(page);
+  await page.reload();
+  await page.getByRole('listitem').filter({ hasText: 'Sichern' }).getByRole('button').click();
+  await page.getByRole('button', { name: 'Meine Fotos und Videos sichern' }).click();
+  await refuseSharing(page, 'DataError', 'DataError');
+  await page.getByRole('button', { name: 'Paket 1 sichern' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await check('Pakete mit Meldung');
+  await page.getByRole('button', { name: /groß zeigen$/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sichern' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  await check('Foto bildschirmfüllend mit Meldung');
+}
+
+test.describe('Fotos und Videos sichern (#42)', () => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(colorScheme === 'light' ? 'hell' : 'dunkel', () => {
+      test.use({ colorScheme });
+
+      test('V1 kein Text unter der Mindest-Lesbarkeit', async ({ page }) => {
+        const id = await signIn(page, 'Anna');
+        await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+        await visitSaving(page, id, async (where) => expect(await contrastProblems(page), where).toEqual([]));
+      });
+    });
+  }
+
+  for (const viewport of [{ width: 390, height: 844 }, devices['iPhone SE'].viewport]) {
+    test(`G2 große Schrift bricht nicht aus, ${viewport.width} Punkte breit`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const id = await signIn(page, 'Anna');
+      await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+      await visitSaving(page, id, (where) => expectNothingEscapes(page, where));
     });
   }
 });
