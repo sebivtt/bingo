@@ -644,6 +644,8 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
   });
 
   test('kommt auf „Erledigt“ keine Antwort, wartet der Haken nach wenigen Sekunden', async ({ page }) => {
+    // Von selbst sieht die App nur alle 15 bzw. 30 Sekunden wieder nach.
+    test.setTimeout(90_000);
     const game = await carlaInGame(page);
     await page.route(server(), () => undefined);
     await cell(page, 4).click();
@@ -669,6 +671,8 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
   });
 
   test('G41 der Server ist gestört: Nach mehreren Versuchen die Meldung, der Rest geht hinaus, und die App versucht es weiter', async ({ page, context }) => {
+    // Von selbst sieht die App nur alle 15 bzw. 30 Sekunden wieder nach.
+    test.setTimeout(90_000);
     const game = await carlaInGame(page);
     await goOffline(page, context);
     await addPhoto(page);

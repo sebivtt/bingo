@@ -12,6 +12,7 @@ import { loadPlayers, type ListedPlayer } from './players';
 import type { BoardCell } from './playRules';
 import { SAVED, beginLoad, save, savedData, savedGameKeys, savedOwner } from './saved';
 import { vanishedGames } from './savedRules';
+import { sentCount } from './sent';
 import { loadStandings, loadWinners } from './standings';
 import { supabase } from './supabase';
 import { loadTasks } from './tasks';
@@ -92,10 +93,24 @@ export async function loadHome(since: string | null): Promise<Result<HomeState>>
 }
 
 /**
+ * Lädt noch einmal, wenn inzwischen etwas Eigenes hinausging (#41): Der geladene Stand kennt es vielleicht noch nicht, und
+ * das Feld sähe wieder offen aus.
+ */
+async function afterSending<T>(gameId: string, load: () => Promise<Result<T>>): Promise<Result<T>> {
+  const before = sentCount(gameId);
+  const result = await load();
+  return result.error || before === sentCount(gameId) ? result : afterSending(gameId, load);
+}
+
+/**
  * Lädt alles für die Spielseite zusammen, damit sie erst erscheint, wenn alles da ist; sonst gäbe es ohne Netz mehrere
  * Meldungen auf einmal. Ohne `data` und ohne Fehler gibt es das Spiel nicht (mehr), oder man darf es nicht sehen.
  */
-export async function loadWholeGame(gameId: string, userId: string): Promise<Result<WholeGame>> {
+export function loadWholeGame(gameId: string, userId: string): Promise<Result<WholeGame>> {
+  return afterSending(gameId, () => loadWholeGameOnce(gameId, userId));
+}
+
+async function loadWholeGameOnce(gameId: string, userId: string): Promise<Result<WholeGame>> {
   const [result, tasks, board, invite, players, ranking, open, feed] = await Promise.all([
     loadGame(gameId),
     loadTasks(gameId),
@@ -121,10 +136,12 @@ export async function loadWholeGame(gameId: string, userId: string): Promise<Res
 }
 
 /** Lädt Aufgaben und Brett einer Person. */
-export async function loadPlayState(gameId: string, ownerId: string): Promise<Result<PlayState>> {
-  const [tasks, board] = await Promise.all([loadTasks(gameId), loadBoard(gameId, ownerId)]);
-  const error = firstError([tasks, board]);
-  return { data: error ? null : { tasks: tasks.tasks, cells: board.cells }, error };
+export function loadPlayState(gameId: string, ownerId: string): Promise<Result<PlayState>> {
+  return afterSending(gameId, async () => {
+    const [tasks, board] = await Promise.all([loadTasks(gameId), loadBoard(gameId, ownerId)]);
+    const error = firstError([tasks, board]);
+    return { data: error ? null : { tasks: tasks.tasks, cells: board.cells }, error };
+  });
 }
 
 /**

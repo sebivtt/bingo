@@ -1,19 +1,22 @@
 import { MESSAGES, type ActionResult } from './auth';
 import { alreadyAnswered } from './confirmationRules';
+import { answerWithin } from './connection';
 import { run } from './games';
-import { shrinkPhoto } from './photoFile';
 import { PHOTO_MESSAGES } from './photoRules';
 import { PLAY_MESSAGES } from './playRules';
+import type { EvidenceFile } from './queueStore';
 import { callOrRefuse, type Refusals } from './refusals';
 import { supabase } from './supabase';
+import { uploadWithProgress } from './upload';
 import { VIDEO_MESSAGES, isVideo, thumbnailOf } from './videoRules';
+import { problemOf } from './waitingRules';
 
 // Zugang der App zu den Fotos (Issue #9); was für Videos (#10) genauso gilt, auch. Die Datei liegt im Speicher, welche zu
 // welchem Feld gehört, in der Datenbank; beide prüfen die Rechte selbst (supabase/migrations/20261230120000_photos.sql und
 // 20261230150000_videos.sql).
 
 /** Fotos und Vorschaubilder liegen im einen Speicher, Videos im anderen (#10). */
-export const bucketOf = (path: string) => (isVideo(path) ? 'evidence-videos' : 'evidence');
+const bucketOf = (path: string) => (isVideo(path) ? 'evidence-videos' : 'evidence');
 const files = (bucket = 'evidence') => supabase.storage.from(bucket);
 
 /** Teilt Pfade nach ihrem Speicher auf; ohne leere Teile. */
@@ -25,7 +28,7 @@ function byBucket(paths: string[]): [string, string[]][] {
 }
 
 /** Wie lange ein Link zu einem Foto oder Video gilt, in Sekunden (Akzeptanzkriterium „etwa eine Stunde“). */
-export const LINK_SECONDS = 3600;
+const LINK_SECONDS = 3600;
 
 /** Ablehnungen der Datenbank; sie heißen bei Videos genauso, nur der Satz in der App ist ein anderer (#10). */
 const refusals = (messages: { uploadFailed: string; changed: string }): Refusals => ({
@@ -37,14 +40,25 @@ const refusals = (messages: { uploadFailed: string; changed: string }): Refusals
   already_confirmed: (name) => alreadyAnswered('confirmed', name),
 });
 
-/** Zu welchem eigenen Feld ein Foto oder Video gehört; `replaces` ist das bisherige, falls es eins gibt. */
-export type PhotoTarget = { gameId: string; userId: string; taskId: string; replaces: string | null };
+/** Ein Foto oder Video zu einem eigenen Feld, fertig zum Hochladen. */
+export type NewEvidence = {
+  /** Feste Kennung, zugleich der Dateiname: Noch einmal gesendet, gibt es trotzdem nur eine Datei (#41, G36). */
+  id: string;
+  gameId: string;
+  userId: string;
+  taskId: string;
+  /** Wann man „Verwenden“ getippt hat; das zählt (#7, #41). */
+  phoneTime: string;
+  evidence: EvidenceFile;
+  /** Das bisherige Foto oder Video, falls es eins gibt. */
+  replaces: string | null;
+};
 
 /** Ergebnis einer Änderung; `refused`: Inzwischen gilt etwas anderes, die Anzeige gehört neu geladen. */
 export type PhotoResult = { error: ActionResult; refused: boolean };
 
 /** Ergebnis des Hochladens: die Datei, bei Videos ihre Länge, und seit wann das Feld erledigt ist. */
-export type SaveResult = PhotoResult & { photo: string; seconds: number | null; checkedAt: string | null };
+export type SaveResult = PhotoResult & { photo: string; seconds: number | null; checkedAt: string | null; reason: string | null };
 
 /**
  * Löscht freigegebene Dateien aus dem Speicher. Scheitert das (z. B. im Funkloch), ist für die Person nichts zu tun:
@@ -66,49 +80,51 @@ export async function deleteLeftovers(): Promise<void> {
   await deleteFiles((data ?? []) as string[]);
 }
 
-/** Name für eine neue Datei zu diesem Feld; nichts wird je überschrieben. */
-export const newPath = ({ gameId, userId, taskId }: PhotoTarget, ending: string) =>
-  `${gameId}/${userId}/${taskId}/${crypto.randomUUID()}.${ending}`;
-
-/**
- * Ordnet eine hochgeladene Datei ihrem Feld zu; erst damit ist es erledigt. Es zählt der Zeitpunkt auf dem Handy, sobald
- * hochgeladen ist (S31). Nahm der Speicher die Datei nicht an, fragt die App trotzdem die Datenbank: Sie weiß, warum,
- * z. B. weil das Spiel vorbei ist (V35). `call` ist die Funktion der Datenbank mit ihren eigenen Angaben.
- */
-export async function register(
-  target: PhotoTarget,
-  { photo, seconds }: { photo: string; seconds: number | null },
-  call: { name: string; args: Record<string, unknown> },
-  messages: { uploadFailed: string; changed: string },
-): Promise<SaveResult> {
-  const { taskId, replaces } = target;
-  const saved = await callOrRefuse<string>(
-    call.name,
-    { task: taskId, replaces, phone_time: new Date().toISOString(), ...call.args },
-    refusals(messages),
-  );
-  if (saved.data) {
-    if (replaces) void deleteEvidence(replaces);
-    return { photo, seconds, checkedAt: saved.data, error: null, refused: false };
-  }
-  // Nur nach einer klaren Ablehnung: Ging bloß die Antwort verloren, gilt die Datei vielleicht schon.
-  if (saved.refused) void deleteEvidence(photo);
-  const error = saved.error === MESSAGES.offline || saved.refused ? saved.error! : messages.uploadFailed;
-  return { photo, seconds, checkedAt: null, error, refused: saved.refused };
+/** Lädt Vorschaubild und Datei hoch; das kleine Vorschaubild zuerst: Scheitert schon das, spart sich die App das große Video. */
+async function upload(photo: string, { file, thumbnail }: EvidenceFile, onProgress: (percent: number) => void): Promise<ActionResult> {
+  // Zwischenspeicher sollen ein Foto höchstens so lange behalten, wie ein Link gilt: Es kann gelöscht werden (V33).
+  const send = async (path: string, content: Blob, progress: (percent: number) => void) =>
+    (await run(() => uploadWithProgress(bucketOf(path), path, content, LINK_SECONDS, progress))).error;
+  const error = thumbnail && (await send(thumbnailOf(photo), thumbnail, () => undefined));
+  return error || send(photo, file, onProgress);
 }
 
-/** „Foto hinzufügen“ und „Foto ersetzen“: verkleinern, hochladen, dann dem Feld zuordnen. */
-export async function savePhoto(target: PhotoTarget, file: File): Promise<SaveResult> {
-  const photo = newPath(target, 'jpg');
-  const failed = (error: string) => ({ photo, seconds: null, checkedAt: null, error, refused: false });
-  const image = await shrinkPhoto(file);
-  if (!image) return failed(PHOTO_MESSAGES.notAPhoto);
-  // Zwischenspeicher sollen ein Foto höchstens so lange behalten, wie ein Link gilt: Es kann gelöscht werden (V33).
-  const uploaded = await run(() =>
-    files().upload(photo, image, { contentType: 'image/jpeg', cacheControl: String(LINK_SECONDS) }),
+/** So lange darf die Datenbank nach dem Hochladen für ihre Antwort brauchen, in Millisekunden. */
+const ANSWER_MS = 20_000;
+
+/**
+ * Lädt ein Foto oder Video hoch und ordnet es seinem Feld zu; erst damit ist es erledigt (S31, S39, S42). Nahm der
+ * Speicher die Datei nicht an, fragt die App trotzdem die Datenbank: Sie weiß, warum, z. B. weil das Spiel vorbei ist
+ * (V35). Dasselbe noch einmal zu senden, schadet nicht (#41, G36).
+ */
+export async function sendEvidence(entry: NewEvidence, onProgress: (percent: number) => void): Promise<SaveResult> {
+  const { id, gameId, userId, taskId, phoneTime, evidence, replaces } = entry;
+  const { ending, seconds } = evidence;
+  const photo = `${gameId}/${userId}/${taskId}/${id}.${ending}`;
+  const [name, args, messages] = isVideo(photo)
+    ? (['add_video', { video: photo, seconds }, VIDEO_MESSAGES] as const)
+    : (['add_photo', { photo }, PHOTO_MESSAGES] as const);
+  const failed = (error: string, refused = false, reason: string | null = null) => {
+    return { photo, seconds, checkedAt: null, error, refused, reason };
+  };
+  if ((await upload(photo, evidence, onProgress)) === MESSAGES.offline) {
+    // Ersetzen wartet nicht auf Netz (#41): Was schon im Speicher liegt, braucht niemand mehr (G30).
+    if (replaces) void deleteEvidence(photo);
+    return failed(MESSAGES.offline);
+  }
+  const saved = await answerWithin(
+    callOrRefuse<string>(name, { task: taskId, replaces, phone_time: phoneTime, ...args }, refusals(messages)),
+    ANSWER_MS,
   );
-  if (uploaded.error === MESSAGES.offline) return failed(MESSAGES.offline);
-  return register(target, { photo, seconds: null }, { name: 'add_photo', args: { photo } }, PHOTO_MESSAGES);
+  if (!saved) return failed(MESSAGES.offline);
+  if (saved.data) {
+    if (replaces) void deleteEvidence(replaces);
+    return { photo, seconds, checkedAt: saved.data, error: null, refused: false, reason: null };
+  }
+  // Nur nach einer klaren Ablehnung: Ging bloß die Antwort verloren, gilt die Datei vielleicht schon.
+  if (saved.refused || problemOf(saved.reason)) void deleteEvidence(photo);
+  const clear = saved.error === MESSAGES.offline || saved.refused;
+  return failed(clear ? saved.error! : messages.uploadFailed, saved.refused, saved.reason);
 }
 
 /** Löscht das eigene Foto oder Video oder entfernt als Ersteller ein fremdes; im laufenden Spiel ist das Feld danach offen. */

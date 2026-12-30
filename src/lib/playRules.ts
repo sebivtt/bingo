@@ -31,6 +31,7 @@ export type BoardCell = {
 export const PLAY_MESSAGES = {
   endDatePassed: 'Das Enddatum ist schon vorbei. Wähle ein neues.',
   gameOver: 'Das Spiel ist vorbei.',
+  alreadyDone: 'Das Feld ist schon erledigt.',
   freeCell: 'Freifeld – von Anfang an erledigt.',
 } as const;
 

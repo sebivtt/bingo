@@ -78,7 +78,7 @@ export async function storeEntry(entry: WaitingEntry, evidence: EvidenceFile | n
 }
 
 /** Foto oder Video eines Eintrags; `null`, wenn keins (mehr) dazugehört. */
-export async function readFile(entry: WaitingEntry): Promise<EvidenceFile | null> {
+export async function readFile(entry: Pick<WaitingEntry, 'id' | 'kind'>): Promise<EvidenceFile | null> {
   if (!hasFile(entry)) return null;
   const stored = await inOneStep('readonly', (step) => step.objectStore(FILES).get(entry.id) as IDBRequest<StoredFile | undefined>);
   if (!stored) return null;

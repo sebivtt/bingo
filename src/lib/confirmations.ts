@@ -10,7 +10,7 @@ import {
 import { run } from './games';
 import { PHOTO_MESSAGES } from './photoRules';
 import { PLAY_MESSAGES } from './playRules';
-import { callOrRefuse, type Refusals } from './refusals';
+import { callOrRefuse, type CallResult, type Refusals } from './refusals';
 import { supabase } from './supabase';
 import { VIDEO_MESSAGES } from './videoRules';
 
@@ -90,17 +90,16 @@ export async function loadOpenRequests(gameId?: string): Promise<{ requests: Ope
   return { requests, error };
 }
 
-/** „Um Bestätigung bitten“ mit dem Zeitpunkt auf dem Handy (wie `checkCell`); liefert die Kennung der Anfrage. */
-export async function requestConfirmation(
-  taskId: string,
-  witnessId: string | null,
-): Promise<ConfirmationResult & { requestId: string | null }> {
-  const { data, error, refused } = await callOrRefuse<string>(
+type NewRequest = { id: string; taskId: string; phoneTime: string; witness: { userId: string } | null };
+
+/** „Um Bestätigung bitten“ mit Zeitpunkt und fester Kennung vom Handy (wie `checkCell`); liefert die Kennung der Anfrage. */
+export async function requestConfirmation({ id, taskId, phoneTime, witness }: NewRequest): Promise<CallResult<string>> {
+  const result = await callOrRefuse<string>(
     'request_confirmation',
-    { task: taskId, witness: witnessId, phone_time: new Date().toISOString() },
+    { task: taskId, witness: witness?.userId ?? null, phone_time: phoneTime, entry: id },
     REFUSALS,
   );
-  return { requestId: data, error: error ?? (data ? null : MESSAGES.failed), refused };
+  return result.error || result.data ? result : { ...result, error: MESSAGES.failed };
 }
 
 /** „Anfrage zurückziehen“. */

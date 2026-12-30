@@ -1,64 +1,100 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Task } from '../lib/boardRules';
-import { removePhoto, savePhoto } from '../lib/photos';
+import { shrinkPhoto } from '../lib/photoFile';
+import { PHOTO_MESSAGES } from '../lib/photoRules';
+import { removePhoto, sendEvidence } from '../lib/photos';
 import type { BoardCell } from '../lib/playRules';
-import { saveVideo } from '../lib/videos';
+import { notSending } from '../lib/queue';
+import type { EvidenceFile } from '../lib/queueStore';
+import { prepareVideo } from '../lib/videoFile';
 import type { EvidenceSource, PhotoActions, Upload } from './PhotoCard';
+import type { Submit } from './useSubmit';
 
 type Options = {
   gameId: string;
   /** Wessen Brett zu sehen ist; hochgeladen wird nur aufs eigene. */
   ownerId: string;
   ended: boolean;
+  tasks: Task[];
   cells: BoardCell[];
-  /** Speichert die geänderten Felder; `before` und `after` entscheiden über „Bingo!“. */
-  onCells: (change: (cells: BoardCell[]) => BoardCell[], before: BoardCell[]) => void;
+  /** Schickt ein neues Foto oder Video ab, oder es wartet auf Netz (#41). */
+  send: Submit;
+  /** Übernimmt die geänderten Felder. */
+  onCells: (change: (cells: BoardCell[]) => BoardCell[]) => void;
   /** Schließt die Karte dieser Aufgabe, falls sie noch offen ist. */
   onDone: (taskId: string) => void;
   /** Der Stand hier ist veraltet (G22): neu laden. */
   onStale: () => void;
 };
 
-/**
- * Hochladen, Ersetzen und Löschen von Fotos und Videos auf einem Brett (Issues #9, #10). Das Hochladen gehört zum Brett, nicht zur Karte:
- * Schließt man sie, läuft es weiter, und eine Meldung geht nicht verloren (G20).
- */
-export function usePhotos({ gameId, ownerId, ended, cells, onCells, onDone, onStale }: Options) {
-  const [uploads, setUploads] = useState<Record<string, Upload>>({});
-  // Während eines langen Hochladens kann man weiterspielen; danach zählt der Stand von dann.
+/** Macht aus der Auswahl eine Datei zum Hochladen, ohne Ortsangaben; oder die Meldung, warum das nicht geht. */
+async function prepare(source: EvidenceSource): Promise<EvidenceFile | { problem: string }> {
+  if ('video' in source) return prepareVideo(source.video);
+  const file = await shrinkPhoto(source.photo);
+  return file ? { file, ending: 'jpg', seconds: null, thumbnail: null } : { problem: PHOTO_MESSAGES.notAPhoto };
+}
+
+type SaveOptions = Pick<Options, 'gameId' | 'ownerId' | 'tasks' | 'cells' | 'send' | 'onStale'>;
+
+/** Speichert ein vorbereitetes Foto oder Video zu einem eigenen Feld; `change` übernimmt ein ersetztes. */
+function useSave({ gameId, ownerId, tasks, cells, send, onStale }: SaveOptions, change: (taskId: string, fields: Partial<BoardCell>) => void) {
   const latest = useRef(cells);
   useEffect(() => {
     latest.current = cells;
   }, [cells]);
 
+  /** Tauscht ein schon gesendetes Foto oder Video aus; das geht nur mit Netz (#41). Liefert die Meldung. */
+  async function replace(taskId: string, replaces: string, evidence: EvidenceFile, onProgress: (percent: number) => void) {
+    const phoneTime = new Date().toISOString();
+    const entry = { id: crypto.randomUUID(), gameId, userId: ownerId, taskId, phoneTime, evidence, replaces };
+    const { photo, seconds, checkedAt, error, refused } = await sendEvidence(entry, onProgress);
+    if (refused) onStale();
+    if (!error) change(taskId, { photo, seconds, checkedAt, removed: null, confirmation: null });
+    return error;
+  }
+
+  /** Neu oder an Stelle des bisherigen; liefert die Meldung. */
+  return async function save(cell: BoardCell, phoneTime: string, evidence: EvidenceFile, onProgress: (percent: number) => void) {
+    // Geht das Wartende gerade hinaus, ist das neue danach ein gewöhnliches Ersetzen.
+    if (cell.waiting) await notSending(cell.waiting.id);
+    const { photo, waiting } = latest.current.find(({ taskId }) => taskId === cell.taskId) ?? cell;
+    if (photo && !waiting) return replace(cell.taskId, photo, evidence, onProgress);
+    const task = tasks.find(({ id }) => id === cell.taskId);
+    if (!task) return null;
+    const kind = evidence.thumbnail ? 'video' : 'photo';
+    const result = await send({ task, kind, phoneTime, evidence, onProgress });
+    return 'error' in result ? result.error : null;
+  };
+}
+
+/**
+ * Hochladen, Ersetzen und Löschen von Fotos und Videos auf einem Brett (Issues #9, #10). Das Hochladen gehört zum Brett, nicht zur Karte:
+ * Schließt man sie, läuft es weiter, und eine Meldung geht nicht verloren (G20).
+ */
+export function usePhotos({ gameId, ownerId, ended, tasks, cells, send, onCells, onDone, onStale }: Options) {
+  const [uploads, setUploads] = useState<Record<string, Upload>>({});
   const change = (taskId: string, fields: Partial<BoardCell>) =>
-    onCells(
-      (current) => current.map((cell) => (cell.taskId === taskId ? { ...cell, ...fields } : cell)),
-      latest.current,
-    );
+    onCells((current) => current.map((cell) => (cell.taskId === taskId ? { ...cell, ...fields } : cell)));
   const setUpload = (taskId: string, upload: Upload) => setUploads((current) => ({ ...current, [taskId]: upload }));
+
+  const save = useSave({ gameId, ownerId, tasks, cells, send, onStale }, change);
 
   async function choose(cell: BoardCell, source: EvidenceSource) {
     const { taskId } = cell;
     if (uploads[taskId]?.busy) return;
     const noun = 'photo' in source ? 'Foto' : 'Video';
+    const phoneTime = source.phoneTime ?? new Date().toISOString();
     // Eine Aufnahme aus der App gibt es sonst nirgends; sie bleibt auch, wenn danach etwas anderes scheitert (#50).
     const kept = uploads[taskId]?.retry;
     setUpload(taskId, { noun, busy: true, message: null });
-    const target = { gameId, userId: ownerId, taskId, replaces: cell.photo ?? null };
-    const { photo, seconds, checkedAt, error, refused } =
-      'photo' in source
-        ? await savePhoto(target, source.photo)
-        : await saveVideo(target, source.video, (percent) => setUpload(taskId, { noun, busy: true, message: null, percent }));
-    // Ohne Dateinamen kam es nicht bis zum Hochladen: Das Video ist zu lang, zu groß oder unbrauchbar.
-    const failed = 'video' in source && photo !== '' ? source : kept;
-    const retry = error ? failed : undefined;
-    setUpload(taskId, { noun, busy: false, message: error, retry });
-    if (refused) onStale();
-    if (error) return;
-    // Eine wartende oder abgelehnte Anfrage hat die Datenbank dabei gelöscht (#50, M3–M5).
-    change(taskId, { photo, seconds, checkedAt, removed: null, confirmation: null });
-    onDone(taskId);
+    const evidence = await prepare(source);
+    if ('problem' in evidence) return setUpload(taskId, { noun, busy: false, message: evidence.problem, retry: kept });
+    const error = await save(cell, phoneTime, evidence, (percent) => {
+      if (noun === 'Video') setUpload(taskId, { noun, busy: true, message: null, percent });
+    });
+    const failed = 'video' in source ? { ...source, phoneTime } : kept;
+    setUpload(taskId, { noun, busy: false, message: error, retry: error ? failed : undefined });
+    if (!error) onDone(taskId);
   }
 
   async function remove(cell: BoardCell): Promise<string | null> {

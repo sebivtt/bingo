@@ -67,7 +67,7 @@ async function reachable(): Promise<boolean> {
 }
 
 /** Sieht nach, ob das Netz zurück ist, und lässt dann die offenen Seiten neu laden (S49). */
-function checkConnection(): Promise<void> {
+export function checkConnection(): Promise<void> {
   if (!offline || document.visibilityState !== 'visible') return Promise.resolve();
   const tooLate = new Promise<false>((resolve) => setTimeout(() => resolve(false), PATIENCE_MS));
   checking ??= Promise.race([reachable(), tooLate])
@@ -100,14 +100,32 @@ export function useConnectionWatch() {
   }, []);
 }
 
-const watch = (watcher: () => void) => {
+/** Ruft `watcher` auf, sobald das Netz weg oder zurück ist; liefert das Abmelden, passend für `useEffect`. */
+export function onConnectionChange(watcher: () => void): () => void {
   watchers.add(watcher);
-  return () => watchers.delete(watcher);
-};
+  return () => {
+    watchers.delete(watcher);
+  };
+}
+
+/**
+ * Wartet höchstens `patience` Millisekunden auf eine Antwort; danach gilt das Netz als weg, und es kommt `null`. Die Antwort
+ * kann trotzdem noch ankommen; wer hier wartet, muss dasselbe noch einmal senden dürfen (#41).
+ */
+export async function answerWithin<T>(answer: Promise<T>, patience: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLate = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), patience);
+  });
+  const result = await Promise.race([answer, tooLate]);
+  clearTimeout(timer);
+  if (result === null) connectionSlow();
+  return result;
+}
 
 /** Ob die App gerade ohne Netz ist. */
 export function useOffline(): boolean {
-  return useSyncExternalStore(watch, () => offline);
+  return useSyncExternalStore(onConnectionChange, () => offline);
 }
 
 /** Ruft `reload` auf, sobald das Netz zurück ist; liefert das Abmelden, passend für `useEffect`. */

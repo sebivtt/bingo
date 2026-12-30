@@ -9,8 +9,11 @@ import { loadHome, saveGames, type GameTitle, type HomeState } from '../lib/last
 import { newerVersionReady } from '../registerServiceWorker';
 import { deleteLeftovers } from '../lib/photos';
 import { sortGames, summaryLine, type Game } from '../lib/gameRules';
+import { useQueue } from '../lib/queue';
 import { SAVED, keepOnlyGames, loadOrSaved } from '../lib/saved';
+import { signOutQuestion } from '../lib/waitingRules';
 import { ConfirmationRequests } from './ConfirmationRequests';
+import { ConfirmDialog } from './ConfirmDialog';
 import { InstallCard } from './InstallHints';
 import { Eyebrow, WorkScreen } from './Layout';
 
@@ -168,6 +171,29 @@ function RemovedFrom({ games }: { games: GameTitle[] }) {
   ));
 }
 
+/** „Abmelden“; wartet noch etwas auf Netz, erst nach einer Rückfrage, denn es ginge verloren (#41, G39). */
+function SignOut({ onSignOut }: { onSignOut: () => void }) {
+  const question = signOutQuestion(useQueue().all);
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <button type="button" className="secondary" onClick={() => (question ? setAsking(true) : onSignOut())}>
+        Abmelden
+      </button>
+      {asking && question && (
+        <ConfirmDialog
+          lines={[question]}
+          confirmLabel="Abmelden"
+          busy={false}
+          message={null}
+          onConfirm={onSignOut}
+          onCancel={() => setAsking(false)}
+        />
+      )}
+    </>
+  );
+}
+
 /**
  * Startseite nach der Anmeldung (Issue #3, Bildschirm 4) mit „Meine Spiele“ (Issue #32), als Arbeitsbildschirm (#38);
  * „Spiel beitreten“ neben „Neues Spiel“ (Issue #36). Ganz oben der Hinweis zum Home-Bildschirm, sobald man in einem Spiel
@@ -213,9 +239,7 @@ export function HomePage(props: Props) {
       <button type="button" className="secondary" onClick={onChangeName}>
         Name ändern
       </button>
-      <button type="button" className="secondary" onClick={onSignOut}>
-        Abmelden
-      </button>
+      <SignOut onSignOut={onSignOut} />
     </WorkScreen>
   );
 }

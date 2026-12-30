@@ -11,6 +11,7 @@ import {
 } from './lib/auth';
 import { loadPendingInvite, storePendingInvite, takeInviteFromAddress } from './lib/invites';
 import { connectionSlow, onReconnect, useConnectionWatch } from './lib/connection';
+import { clearQueue, startQueue } from './lib/queue';
 import { SAVED, forgetSaved, loadOrSaved, rememberFor, save, savedOwner } from './lib/saved';
 import { PATIENCE_MS } from './lib/savedRules';
 import { supabase } from './lib/supabase';
@@ -93,8 +94,9 @@ function useSession() {
     };
   }, []);
 
-  /** Meldet ab, auch ohne Netz sofort: erst das Gespeicherte löschen, dann die Anmeldung (V45). */
-  const signOut = () => {
+  /** Meldet ab, auch ohne Netz sofort: erst Warteschlange (#41) und Gespeichertes löschen, dann die Anmeldung (V45). */
+  const signOut = async () => {
+    await clearQueue();
     setSession(stateOf(null));
     void signOutThisDevice();
   };
@@ -262,6 +264,7 @@ function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void
   const { state, named, retry } = useOwnName(userId);
   const { view, go } = useView();
   const visit = useVisitMemory();
+  useEffect(() => startQueue(userId), [userId]);
 
   if (state.status === 'loading') return <BrandScreen busy />;
   if (state.status === 'error') {
@@ -316,5 +319,5 @@ export function App() {
   if (session === 'offline') return <StartProblem message={MESSAGES.offline} onRetry={() => window.location.reload()} />;
   if (session === null) return <SignedOut notice={linkError} onCodeUnderWay={dismissLinkError} />;
   // Der Schlüssel sorgt dafür, dass ein anderes Konto nie den Namen des vorigen sieht.
-  return <SignedIn key={session.userId} userId={session.userId} onSignOut={signOut} />;
+  return <SignedIn key={session.userId} userId={session.userId} onSignOut={() => void signOut()} />;
 }
