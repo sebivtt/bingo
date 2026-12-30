@@ -12,18 +12,47 @@ const RETRY_MS = 15_000;
 
 let offline = typeof navigator !== 'undefined' && !navigator.onLine;
 let checking: Promise<void> | null = null;
+/** Ob seit dem Verlust eine Abfrage gescheitert ist; dann müssen die offenen Seiten neu laden, sobald das Netz zurück ist. */
+let missed = false;
 const watchers = new Set<() => void>();
 const reloads = new Set<() => void>();
 
 function setOffline(next: boolean) {
   if (offline === next) return;
   offline = next;
+  if (!next) missed = false;
   for (const watcher of watchers) watcher();
 }
 
 /** Eine Abfrage ist ohne Antwort geblieben; ab jetzt steht oben der Hinweis. */
 export function connectionLost() {
+  missed = true;
   setOffline(true);
+}
+
+/** Eine Abfrage lässt auf sich warten; ihre Antwort kann noch kommen. */
+export function connectionSlow() {
+  setOffline(true);
+}
+
+/** Lässt die offenen Seiten neu laden. */
+export function reloadOpenPages() {
+  for (const reload of reloads) reload();
+}
+
+/**
+ * Eine Abfrage kam doch noch an: Das Netz ist da, nur langsam. Neu geladen wird nur, wenn inzwischen etwas anderes
+ * gescheitert ist; sonst liefe bei langsamem Netz jede verspätete Antwort in das nächste Neuladen.
+ */
+export function connectionProven() {
+  const reload = missed;
+  setOffline(false);
+  if (reload) reloadOpenPages();
+}
+
+/** Ob die App gerade ohne Netz ist, außerhalb einer Seite. */
+export function isOffline(): boolean {
+  return offline;
 }
 
 /** Eine kleine Abfrage; auch eine Ablehnung beweist, dass Netz da ist. */
@@ -45,7 +74,7 @@ function checkConnection(): Promise<void> {
     .then((back) => {
       if (!back) return;
       setOffline(false);
-      for (const reload of reloads) reload();
+      reloadOpenPages();
     })
     .finally(() => {
       checking = null;

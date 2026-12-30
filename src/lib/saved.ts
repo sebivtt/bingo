@@ -1,5 +1,5 @@
 import { MESSAGES, type ActionResult } from './auth';
-import { connectionLost } from './connection';
+import { connectionLost, connectionProven, connectionSlow, isOffline } from './connection';
 import { PATIENCE_MS } from './savedRules';
 
 // Der letzte Stand auf dem Handy (Issue #40): Was die App mit Netz geladen hat, zeigt sie ohne Netz wieder. Gespeichert
@@ -49,6 +49,16 @@ export function savedOwner(): string | null {
   }
 }
 
+let begun = 0;
+/** Zu jedem Namen der Ladevorgang, von dem der gespeicherte Stand ist. */
+const savedFrom = new Map<string, number>();
+
+/** Nummer für einen Ladevorgang, der jetzt beginnt; ein später begonnener weiß mehr. */
+export function beginLoad(): number {
+  begun += 1;
+  return begun;
+}
+
 /** Löscht alles Gespeicherte (V45); was danach noch aus dem Netz eintrifft, wird nicht mehr gespeichert. */
 export function forgetSaved() {
   loadedAt.clear();
@@ -86,9 +96,14 @@ export function savedTime(key: string): number | null {
   return loadedAt.get(key) ?? read(key)?.savedAt ?? null;
 }
 
-/** Speichert einen Stand für `owner`; hat sich inzwischen jemand abgemeldet oder anders angemeldet, passiert nichts. */
-export function save(owner: string | null, key: string, data: unknown) {
-  if (owner !== savedOwner()) return;
+/**
+ * Speichert einen Stand für `owner`; hat sich inzwischen jemand abgemeldet oder anders angemeldet, passiert nichts.
+ * Ebenso, wenn schon der Stand eines später begonnenen Ladevorgangs (`from`) da ist: Eine überholte Antwort verschluckte
+ * sonst den eigenen letzten Haken.
+ */
+export function save(owner: string | null, key: string, data: unknown, from = beginLoad()) {
+  if (owner !== savedOwner() || from < (savedFrom.get(key) ?? 0)) return;
+  savedFrom.set(key, from);
   const savedAt = Date.now();
   loadedAt.set(key, savedAt);
   if (owner === null) return;
@@ -113,34 +128,46 @@ export function keepOnlyGames(gameIds: string[]) {
   removeWhere((key) => key.startsWith(`${PREFIX}game.`) && !kept.some((start) => key.startsWith(start)));
 }
 
-/** Ergebnis von `loadOrSaved`; `old` heißt, es ist der gespeicherte Stand. */
-export type Loaded<T> = { data: T | null; error: ActionResult; old: boolean };
+/** Ergebnis von `loadOrSaved`; `old` heißt, es ist der gespeicherte Stand, `late`, es kommt nach dem gespeicherten. */
+export type Loaded<T> = { data: T | null; error: ActionResult; old: boolean; late: boolean };
 
 /**
- * Lädt mit Netz und speichert das Ergebnis; ohne Netz liefert es den gespeicherten Stand, falls es einen gibt. Meldet das
- * Handy „online“, aber es kommt nichts an, springt der gespeicherte Stand nach einigen Sekunden ein; eine spätere Antwort
- * zählt dann nicht mehr. Ist nichts gespeichert, bleibt es bei der Meldung. Leere Ergebnisse werden nicht gespeichert.
+ * Lädt mit Netz, speichert das Ergebnis und gibt es an `show`; ohne Netz den gespeicherten Stand, falls es einen gibt.
+ * Meldet das Handy „online“, aber es kommt nichts an, springt der gespeicherte Stand nach einigen Sekunden ein, und wenn
+ * die App das schon weiß, sofort. Kommt die Antwort danach doch noch, folgt `show` ein zweites Mal. Ist nichts
+ * gespeichert, bleibt es bei der Meldung. Leere Ergebnisse werden nicht gespeichert.
  */
 export async function loadOrSaved<T>(
   key: string,
   load: () => Promise<{ data: T | null; error: ActionResult }>,
-): Promise<Loaded<T>> {
+  show: (loaded: Loaded<T>) => void,
+): Promise<void> {
   const owner = savedOwner();
+  const from = beginLoad();
   const answer = load();
-  let result: { data: T | null; error: ActionResult } | null;
-  if (read(key) === null) {
-    result = await answer;
-  } else {
-    const tooLate = new Promise<null>((resolve) => setTimeout(() => resolve(null), PATIENCE_MS));
-    result = await Promise.race([answer, tooLate]);
+  const fresh = (result: { data: T | null; error: ActionResult }, late: boolean) => {
+    if (!result.error && result.data !== null) save(owner, key, result.data, from);
+    show({ ...result, old: false, late });
+  };
+  const saved = () => {
+    // Erst jetzt lesen: Hat sich inzwischen jemand abgemeldet, ist nichts mehr da.
+    const data = owner === savedOwner() ? savedData<T>(key) : null;
+    show({ data, error: data === null ? MESSAGES.offline : null, old: data !== null, late: false });
+  };
+  if (read(key) !== null) {
+    const tooLate = new Promise<null>((resolve) => setTimeout(() => resolve(null), isOffline() ? 0 : PATIENCE_MS));
+    if ((await Promise.race([answer, tooLate])) === null) {
+      connectionSlow();
+      saved();
+      const result = await answer;
+      if (result.error || owner !== savedOwner()) return;
+      fresh(result, true);
+      connectionProven();
+      return;
+    }
   }
-  if (result && !result.error) {
-    if (result.data !== null) save(owner, key, result.data);
-    return { ...result, old: false };
-  }
-  if (result && result.error !== MESSAGES.offline) return { ...result, old: false };
+  const result = await answer;
+  if (result.error !== MESSAGES.offline) return fresh(result, false);
   connectionLost();
-  // Erst jetzt lesen: Hat sich inzwischen jemand abgemeldet, ist nichts mehr da.
-  const data = owner === savedOwner() ? savedData<T>(key) : null;
-  return data === null ? { data: null, error: MESSAGES.offline, old: false } : { data, error: null, old: true };
+  saved();
 }

@@ -36,12 +36,13 @@ function usePlay(gameId: string, ownerId: string, initial: PlayState | null, onR
       if (document.visibilityState !== 'visible') return;
       onReload?.();
       // Das eigene Brett liegt mit dem ganzen Spiel auf dem Handy; hier geht es nur noch um neuere Stände.
-      const loading = initial === null ? loadOrSaved(SAVED.board(gameId, ownerId), load) : load();
-      void loading.then(({ data, error: failed }) => {
+      const show = ({ data, error: failed }: Awaited<ReturnType<typeof load>>) => {
         if (!active) return;
         setError(failed);
         if (data) setState(data);
-      });
+      };
+      if (initial === null) void loadOrSaved(SAVED.board(gameId, ownerId), load, show);
+      else void load().then(show);
     };
     if (initial === null || attempt > 0) reload();
     document.addEventListener('visibilitychange', reload);

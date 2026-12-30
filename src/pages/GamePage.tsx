@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { canEnd } from '../lib/bingoRules';
-import { onReconnect } from '../lib/connection';
+import { onReconnect, reloadOpenPages } from '../lib/connection';
 import { deleteGame, loadGame, onChange, updateGame } from '../lib/games';
 import {
   GAME_MESSAGES,
@@ -173,6 +173,12 @@ function useSections(game: Game, loaded: GameParts, otherChanges: number) {
     if (otherChanges > 0) refreshAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshAll ändert sich bei jedem Zeichnen, tut aber immer dasselbe
   }, [otherChanges]);
+  const started = game.startedAt !== null;
+  useEffect(() => {
+    // Nach dem Start lädt das Brett alles mit; davor holt nur dies neue Mitspieler nach einem Funkloch (#40).
+    return started ? undefined : onReconnect(refreshAll);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- wie oben
+  }, [started]);
   return { standings, open, feed, players, refreshResults, refreshAll, error: error ?? open.error ?? feed.error };
 }
 
@@ -390,7 +396,10 @@ function useStatusWhileAway(gameId: string, game: Game | null, actions: WhileAwa
   }, [gameId]);
 }
 
-/** Speichert das offene Spiel nach jeder eigenen Änderung neu; sonst fehlte ohne Netz der letzte Haken (#40). */
+/**
+ * Speichert das offene Spiel neu, wann immer die Seite etwas Neues zeigt: nach jeder eigenen Änderung, beim Zurückkehren
+ * und wenn das Netz zurück ist. Sonst fehlte ohne Netz, was man schon gesehen hat (#40).
+ */
 function useSaveOnChange(gameId: string, userId: string) {
   useEffect(() => {
     let running = false;
@@ -403,7 +412,15 @@ function useSaveOnChange(gameId: string, userId: string) {
       running = false;
       if (again) void keep();
     };
-    return onChange(() => void keep());
+    const returned = () => {
+      if (document.visibilityState === 'visible') void keep();
+    };
+    document.addEventListener('visibilitychange', returned);
+    const unsubscribe = [onChange(() => void keep()), onReconnect(() => void keep())];
+    return () => {
+      document.removeEventListener('visibilitychange', returned);
+      for (const stop of unsubscribe) stop();
+    };
   }, [gameId, userId]);
 }
 
@@ -419,8 +436,10 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
 
   useEffect(() => {
     let active = true;
-    void loadOrSaved(SAVED.game(gameId), () => loadWholeGame(gameId, userId)).then(({ data, error: failed }) => {
+    void loadOrSaved(SAVED.game(gameId), () => loadWholeGame(gameId, userId), ({ data, error: failed, late }) => {
       if (!active) return;
+      // Die Seite steht schon da: Sie lädt ihre Teile selbst neu, damit Eingetipptes und offene Fenster bleiben.
+      if (late && data) return reloadOpenPages();
       setGame(data?.game ?? null);
       setLoaded(data?.parts ?? null);
       // Ein Spiel, das es nicht (mehr) gibt oder das man nicht sehen darf, führt zurück zu „Meine Spiele“.

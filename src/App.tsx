@@ -10,7 +10,7 @@ import {
   type PendingSignIn,
 } from './lib/auth';
 import { loadPendingInvite, storePendingInvite, takeInviteFromAddress } from './lib/invites';
-import { onReconnect, useConnectionWatch } from './lib/connection';
+import { connectionSlow, onReconnect, useConnectionWatch } from './lib/connection';
 import { SAVED, forgetSaved, loadOrSaved, rememberFor, save, savedOwner } from './lib/saved';
 import { PATIENCE_MS } from './lib/savedRules';
 import { supabase } from './lib/supabase';
@@ -66,7 +66,12 @@ function useSession() {
       // Eine abgelaufene Anmeldung zu erneuern versucht die Bibliothek ohne Netz rund 26 Sekunden lang; so lange wartet
       // niemand am Lift, wenn ein Stand auf dem Handy liegt (#40).
       if (active && savedOwner() !== null) {
-        patience = setTimeout(() => setSession((current) => current ?? offlineState()), navigator.onLine ? PATIENCE_MS : 0);
+        const giveUp = () => {
+          // Ab hier wartet nichts mehr noch einmal auf dasselbe Netz.
+          connectionSlow();
+          setSession((current) => current ?? offlineState());
+        };
+        patience = setTimeout(giveUp, navigator.onLine ? PATIENCE_MS : 0);
       }
       const { data: current, error: sessionError } = await supabase.auth.getSession();
       linkHandled = true;
@@ -232,7 +237,7 @@ function useOwnName(userId: string) {
       const { name, error } = await loadDisplayName(userId);
       return { data: error ? null : { name }, error };
     };
-    void loadOrSaved(SAVED.name, load).then(({ data, error }) => {
+    void loadOrSaved(SAVED.name, load, ({ data, error }) => {
       if (!active) return;
       if (data) setState({ status: 'loaded', name: data.name });
       // Scheitert das Neuladen, bleibt der Name, der schon dasteht.

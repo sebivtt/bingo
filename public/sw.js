@@ -10,12 +10,28 @@ const CACHE = `app-${self.__VERSION__ ?? 'dev'}`;
 /** So lange darf die Seite aus dem Netz auf sich warten lassen, bevor die gespeicherte einspringt. */
 const PATIENCE_MS = 4000;
 
+/**
+ * Holt eine Datei der App aus dem Netz. Für eine Datei, die es nicht gibt, schickt das Hosting die Seite der App; die darf
+ * nie als Programmdatei gespeichert werden, sonst bliebe die App leer.
+ */
+async function download(address, options) {
+  const response = await fetch(address, options);
+  const isPage = (response.headers.get('content-type') ?? '').includes('text/html');
+  if (!response.ok || isPage !== (address === '/')) throw new Error(`Datei der App fehlt: ${address}`);
+  return response;
+}
+
+/** Holt alle Dateien und speichert sie erst, wenn alle da sind. */
+async function store(addresses, options) {
+  const responses = await Promise.all(addresses.map((address) => download(address, options)));
+  const cache = await caches.open(CACHE);
+  await Promise.all(addresses.map((address, index) => cache.put(address, responses[index])));
+}
+
 self.addEventListener('install', (event) => {
   // Alles oder nichts: Fehlt nach einem Funkloch eine Datei, bleibt die bisherige Fassung, und der Browser versucht es wieder.
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' }))))
+    store(FILES, { cache: 'reload' })
       // Neue Fassung sofort übernehmen, statt zu warten, bis alle Fenster der App geschlossen sind.
       .then(() => self.skipWaiting()),
   );
@@ -37,16 +53,28 @@ async function file(request) {
 }
 
 /**
+ * Die Seite aus dem Netz, aber erst, wenn auch ihre Programmdateien da sind. Bricht das Netz dazwischen ab, bliebe eine
+ * neue Fassung sonst leer, obwohl die bisherige vollständig auf dem Handy liegt.
+ */
+async function wholePage(request) {
+  const response = await fetch(request);
+  const cache = await caches.open(CACHE);
+  const needed = [...(await response.clone().text()).matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((found) => found[1]);
+  const stored = await Promise.all(needed.map((address) => cache.match(address)));
+  await store(needed.filter((_, index) => !stored[index]));
+  return response;
+}
+
+/**
  * Die Seite selbst: mit Netz immer die neueste, damit keine alte Fassung hängen bleibt; ohne Netz, bei gestörtem Server
  * oder wenn nichts ankommt, die gespeicherte. Unter jeder Adresse (z. B. einem Einladungslink) steht dieselbe Seite.
  */
 async function page(request) {
   const cache = await caches.open(CACHE);
   const saved = await cache.match('/');
-  const fromNet = fetch(request);
-  if (!saved) return fromNet;
+  if (!saved) return fetch(request);
   const tooLate = new Promise((resolve) => setTimeout(() => resolve(null), PATIENCE_MS));
-  const response = await Promise.race([fromNet.catch(() => null), tooLate]);
+  const response = await Promise.race([wholePage(request).catch(() => null), tooLate]);
   return response && response.status < 500 ? response : saved;
 }
 

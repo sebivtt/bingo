@@ -5,7 +5,7 @@ import { markVisit } from '../lib/confirmations';
 import { onReconnect } from '../lib/connection';
 import { onChange } from '../lib/games';
 import { INVITE_MESSAGES } from '../lib/inviteRules';
-import { loadHome, saveGames, type HomeState } from '../lib/lastState';
+import { loadHome, saveGames, type GameTitle, type HomeState } from '../lib/lastState';
 import { newerVersionReady } from '../registerServiceWorker';
 import { deleteLeftovers } from '../lib/photos';
 import { sortGames, summaryLine, type Game } from '../lib/gameRules';
@@ -46,7 +46,7 @@ type GamesState = { status: 'loading' } | { status: 'error'; message: string } |
  */
 function useMyGames(userId: string, visit: VisitMemory) {
   const [state, setState] = useState<GamesState>({ status: 'loading' });
-  const [removedFrom, setRemovedFrom] = useState<string[]>([]);
+  const [removedFrom, setRemovedFrom] = useState<GameTitle[]>([]);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
@@ -56,13 +56,17 @@ function useMyGames(userId: string, visit: VisitMemory) {
     const load = (background: boolean) => {
       begun += 1;
       const current = begun;
-      void loadOrSaved(SAVED.home, () => loadHome(visit.since())).then(({ data: home, error, old }) => {
+      void loadOrSaved(SAVED.home, () => loadHome(visit.since()), ({ data: home, error, old }) => {
         if (!active || current < shown || (background && (error || old))) return;
         shown = current;
         if (!home) return setState({ status: 'error', message: error ?? '' });
         setState({ status: 'loaded', home });
         if (old) return;
-        setRemovedFrom((titles) => [...titles, ...home.removedFrom]);
+        // Zwei Ladevorgänge zugleich können dasselbe Spiel melden.
+        setRemovedFrom((shownBefore) => [
+          ...shownBefore,
+          ...home.removedFrom.filter((game) => !shownBefore.some((other) => other.id === game.id)),
+        ]);
         keepOnlyGames(home.games.map((game) => game.id));
         visit.setSince(home.visit.since);
         if (home.visit.until) void markVisit(home.visit.until);
@@ -155,9 +159,9 @@ function NewBingos({ bingos }: { bingos: NewBingo[] }) {
 }
 
 /** Spiele, aus denen man entfernt wurde, seit die App sie zuletzt geladen hat (#40, G35). */
-function RemovedFrom({ titles }: { titles: string[] }) {
-  return titles.map((title, index) => (
-    <section key={index} className="card removed-card" role="alert">
+function RemovedFrom({ games }: { games: GameTitle[] }) {
+  return games.map(({ id, title }) => (
+    <section key={id} className="card removed-card" role="alert">
       <h2>{title}</h2>
       <p>{INVITE_MESSAGES.removed}</p>
     </section>
@@ -175,7 +179,7 @@ export function HomePage(props: Props) {
   return (
     <WorkScreen>
       <h1>Hallo {name}</h1>
-      <RemovedFrom titles={removedFrom} />
+      <RemovedFrom games={removedFrom} />
       {state.status === 'loaded' && (
         <>
           {state.home.games.length > 0 && <InstallCard />}

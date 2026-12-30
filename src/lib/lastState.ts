@@ -10,7 +10,7 @@ import { listGames, loadGame, run } from './games';
 import { loadInviteCode } from './invites';
 import { loadPlayers, type ListedPlayer } from './players';
 import type { BoardCell } from './playRules';
-import { SAVED, save, savedData, savedGameKeys, savedOwner } from './saved';
+import { SAVED, beginLoad, save, savedData, savedGameKeys, savedOwner } from './saved';
 import { vanishedGames } from './savedRules';
 import { loadStandings, loadWinners } from './standings';
 import { supabase } from './supabase';
@@ -18,14 +18,16 @@ import { loadTasks } from './tasks';
 
 // Was eine Seite zusammen lädt, damit es auch zusammen auf dem Handy liegt (Issue #40): ein Stand, ein Zeitpunkt.
 
+export type GameTitle = Pick<Game, 'id' | 'title'>;
+
 /** Startseite: Spiele, Gewinner der beendeten (#7), offene Anfragen und neue Bingos (#8). */
 export type HomeState = {
   games: Game[];
   winners: [string, GameWinner][];
   requests: OpenRequest[];
   visit: Visit;
-  /** Titel der Spiele, aus denen man seit dem letzten Laden entfernt wurde (G35). */
-  removedFrom: string[];
+  /** Spiele, aus denen man seit dem letzten Laden entfernt wurde (G35). */
+  removedFrom: GameTitle[];
 };
 
 /**
@@ -53,16 +55,16 @@ type Result<T> = { data: T | null; error: ActionResult };
 const firstError = (results: { error: ActionResult }[]) => results.find((result) => result.error)?.error ?? null;
 
 /** Spiele, die auf dem Handy gespeichert sind, von der Startseite oder weil man sie geöffnet hatte. */
-function savedGames(): Pick<Game, 'id' | 'title'>[] {
+function savedGames(): GameTitle[] {
   const opened = savedGameKeys().flatMap((key) => savedData<WholeGame>(key)?.game ?? []);
   return [...new Map([...(savedData<HomeState>(SAVED.home)?.games ?? []), ...opened].map((game) => [game.id, game])).values()];
 }
 
-/** Titel der gespeicherten Spiele, aus denen man inzwischen entfernt wurde; ausgetreten oder gelöscht zählt nicht. */
-async function removedSince(current: Game[]): Promise<Result<string[]>> {
+/** Die gespeicherten Spiele, aus denen man inzwischen entfernt wurde; ausgetreten oder gelöscht zählt nicht. */
+async function removedSince(current: Game[]): Promise<Result<GameTitle[]>> {
   const gone = vanishedGames(savedGames(), current);
   const answers = await Promise.all(gone.map((game) => run(() => supabase.rpc('was_removed', { game: game.id }))));
-  return { data: gone.filter((_, index) => answers[index]?.data === true).map((game) => game.title), error: firstError(answers) };
+  return { data: gone.filter((_, index) => answers[index]?.data === true), error: firstError(answers) };
 }
 
 /** Lädt die Startseite; was es nicht mehr gibt, löscht erst die Seite vom Handy, wenn sie die Meldung dazu zeigt (G35). */
@@ -131,23 +133,31 @@ export async function loadPlayState(gameId: string, ownerId: string): Promise<Re
  */
 export async function saveGame(gameId: string, userId: string, boards: boolean): Promise<boolean> {
   const owner = savedOwner();
+  const from = beginLoad();
   const { data, error } = await loadWholeGame(gameId, userId);
   if (!data) return !error;
-  save(owner, SAVED.game(gameId), data);
+  save(owner, SAVED.game(gameId), data, from);
   // Bretter der anderen gibt es erst nach dem Start (#6, S7).
   if (!boards || !data.game.startedAt) return true;
   const others = data.parts.players.filter((player) => !player.removed && player.userId !== userId);
   const loaded = await Promise.all(others.map((player) => loadBoard(gameId, player.userId)));
   loaded.forEach(({ cells, error: failed }, index) => {
-    if (!failed) save(owner, SAVED.board(gameId, others[index]!.userId), { tasks: data.parts.tasks, cells } satisfies PlayState);
+    if (!failed) save(owner, SAVED.board(gameId, others[index]!.userId), { tasks: data.parts.tasks, cells } satisfies PlayState, from);
   });
   return !firstError(loaded);
 }
 
-/** Speichert alle Spiele nacheinander, damit schwaches Netz für das bleibt, was man gerade antippt. */
+let savingAll = 0;
+
+/**
+ * Speichert alle Spiele nacheinander, damit schwaches Netz für das bleibt, was man gerade antippt. Beginnt es von vorn,
+ * endet der vorige Durchgang.
+ */
 export async function saveGames(games: Game[], userId: string): Promise<void> {
   const owner = savedOwner();
+  savingAll += 1;
+  const current = savingAll;
   for (const game of games) {
-    if (owner !== savedOwner() || !(await saveGame(game.id, userId, true))) return;
+    if (current !== savingAll || owner !== savedOwner() || !(await saveGame(game.id, userId, true))) return;
   }
 }
