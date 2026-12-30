@@ -28,6 +28,7 @@ Wo die Farbe nicht aus `src/index.css` kommen kann (`index.html`, `public/manife
 - **Hinweis zum Home-Bildschirm (#73):** Karte direkt unter der Überschrift, im Spiel und in „Meine Spiele“, die drei Schritte mit gelben Kreisen. Im eingebauten Browser eines Messengers steht stattdessen auf der Karte der Einladungsseite und des Mail-Felds, unter dem Hauptknopf, der Hinweis auf Safari mit umrandetem Knopf „Link kopieren“.
 - **Ergebnis und Rangliste (#7):** Das Ergebnis steht als Karte oben im Spiel, der Satz in Anton. In der Rangliste ist die eigene Zeile sonnengelb, die anderen Namen sind unterstrichen zum Antippen.
 - **„Bitte bestätigen“ und „Neu seit deinem letzten Besuch“ (#8):** auf der Startseite über „Meine Spiele“, die Anfragen auch oben im Spiel; ohne Inhalt fehlt der Abschnitt ganz. Jede Anfrage ist eine Karte mit „Bestätigen“ (gefüllt) und „Ablehnen“ (umrandet) nebeneinander, bei großer Schrift untereinander; der Grund klappt in derselben Karte auf. Neue Bingos stehen als Zeilen in einer gemeinsamen Karte.
+- **Foto und Verlauf (#9):** Die Karte eines Foto-Felds zeigt das Foto ganz, höchstens knapp halb so hoch wie der Bildschirm, damit die Knöpfe darunter erreichbar bleiben. „Foto hinzufügen“ ist gefüllt, „Foto ersetzen“, „Doch nicht erledigt“ und „Foto entfernen“ sind umrandet. Der Verlauf steht unter der Rangliste in einer Karte, Einträge durch eine Linie getrennt, Fotos darin als Ausschnitt in fester Höhe, damit beim Laden nichts springt. Bildschirmfüllend steht das Foto immer auf Nachtblau.
 
 ## Schriften
 

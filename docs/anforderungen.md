@@ -50,11 +50,11 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 
 | ID | Anforderung | Priorität |
 |---|---|---|
-| NAW-01 | Foto als Nachweis: Das Feld ist erledigt, sobald das Foto hochgeladen ist. | Muss |
+| NAW-01 | Foto als Nachweis: Das Feld ist erledigt, sobald das Foto hochgeladen ist. Das Foto kann aufgenommen oder aus der Mediathek gewählt werden. Wer es hochgeladen hat, kann es ersetzen (Zeitpunkt bleibt) oder mit dem Haken löschen. Der Ersteller kann jedes Foto im Spiel entfernen; das Feld ist dann wieder offen; nach dem Spielende bleibt es erledigt. | Muss |
 | NAW-02 | Video als Nachweis, höchstens 30 Sekunden: Das Feld ist erledigt, sobald das Video hochgeladen ist. | Muss |
 | NAW-03 | Fotos und Videos werden vor dem Hochladen auf dem Handy verkleinert. | Muss |
 | NAW-04 | Bestätigung als Nachweis: Das Feld wartet auf Bestätigung, bis irgendein anderer Mitspieler bestätigt. Lehnt er ab, ist das Feld wieder offen und kann erneut angefragt werden. Wer anfragt, kann einen Zeugen nennen; die Anfrage sehen trotzdem alle. Wer ablehnt, wird mit Namen und freiwilligem Grund angezeigt. Offene Anfragen lassen sich zurückziehen; eine gegebene Bestätigung nimmt niemand zurück. Für Bingo und Rangliste zählt der Zeitpunkt der Anfrage. | Muss |
-| NAW-05 | Ein Verlauf zeigt, wer welches Feld erledigt hat, mit Foto oder Video. Ihn sehen nur die Mitspieler dieses Spiels. | Muss |
+| NAW-05 | Ein Verlauf zeigt, wer welches Feld erledigt hat, mit Foto oder Video. Ihn sehen nur die Mitspieler dieses Spiels. Der Verlauf zeigt alle erledigten Felder (auch ohne Nachweis und bestätigte) und jedes Bingo; Zurückgenommenes verschwindet. | Muss |
 | NAW-06 | Fotos und Videos werden 30 Tage nach Spielende gelöscht. Bis dahin kann jeder Mitspieler sie herunterladen. | Muss |
 
 ## Ohne Netz und Benachrichtigungen (OFF)
@@ -101,7 +101,8 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Starten | Der Ersteller beendet die Vorbereitung; danach hat jeder sein eigenes Brett. | `start_game` |
 | Abhaken | Ein Feld auf dem eigenen Brett als erledigt markieren, mit Zeitpunkt (der Haken). | `check_cell`, `checked_at` |
 | Haken zurücknehmen | „Doch nicht erledigt“: Das Feld ist wieder offen. | `uncheck_cell` |
-| Beweis | Ein hochgeladenes Foto oder Video. | `evidence` |
+| Beweis | Ein hochgeladenes Foto oder Video. | `evidence`, `add_photo` |
+| Foto entfernen | Der Ersteller nimmt ein fremdes Foto aus dem Spiel; wer es hochgeladen hat, sieht einen Hinweis. | `remove_photo` |
 | Bestätigung | Ein anderer Mitspieler bestätigt, dass ein Feld erledigt ist. | `confirmation` |
 | Anfrage | Bitte an die Mitspieler, ein Feld zu bestätigen; bis zur Antwort wartet das Feld, nach der Nachfrist verfällt sie. | `confirmation_requests`, `request_confirmation` |
 | Zeuge | Mitspieler, den man bei einer Anfrage als „war dabei“ nennt; bei ihm steht sie oben. | `witness` |
@@ -114,7 +115,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Voreinstellung (Nachweis) | Nachweise, die neue Felder bekommen (BRT-04). | `default_proof_types` |
 | Enddatum | Tag, an dem das Spiel um 23:59 Uhr deutscher Zeit endet. | `ends_on` |
 | Zustand | In Vorbereitung, Läuft, Beendet. | `status` (`preparation`, `running`, `ended`) |
-| Verlauf | Liste der erledigten Felder aller Mitspieler, mit Beweisen. | `feed` |
+| Verlauf | Liste der erledigten Felder aller Mitspieler, mit Beweisen, und der Bingos. | `feed`, `game_feed` |
 | Einladungslink | Link, über den man einem Spiel beitritt. | `invite_link` |
 | Einladungscode | 6 Zeichen, mit denen man in der App einem Spiel beitritt; gehört zum Einladungslink. | `invite_code` (Tabelle `game_invites`) |
 | Einladungsseite | Seite, die Link oder Code zuerst zeigen; erst „Beitreten“ macht zum Mitspieler. | `InvitePage` |

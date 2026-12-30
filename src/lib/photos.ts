@@ -11,6 +11,9 @@ import { supabase } from './supabase';
 
 const files = () => supabase.storage.from('evidence');
 
+/** Wie lange ein Link zu einem Foto gilt, in Sekunden (Akzeptanzkriterium „etwa eine Stunde“). */
+const LINK_SECONDS = 3600;
+
 const REFUSALS: Refusals = {
   photo_missing: () => PHOTO_MESSAGES.uploadFailed,
   photo_changed: () => PHOTO_MESSAGES.changed,
@@ -56,8 +59,10 @@ export async function savePhoto(
   const failed = (error: string, refused = false) => ({ photo, checkedAt: null, error, refused });
   const image = await shrinkPhoto(file);
   if (!image) return failed(PHOTO_MESSAGES.notAPhoto);
-  // Eine Datei ändert sich nie, ein neues Foto bekommt einen neuen Namen; der Browser darf sie deshalb behalten.
-  const uploaded = await run(() => files().upload(photo, image, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+  // Zwischenspeicher sollen ein Foto höchstens so lange behalten, wie ein Link gilt: Es kann gelöscht werden (V33).
+  const uploaded = await run(() =>
+    files().upload(photo, image, { contentType: 'image/jpeg', cacheControl: String(LINK_SECONDS) }),
+  );
   if (uploaded.error === MESSAGES.offline) return failed(MESSAGES.offline);
   const saved = await callOrRefuse<string>(
     'add_photo',
@@ -80,8 +85,6 @@ export async function removePhoto(photo: string): Promise<PhotoResult> {
   return { error, refused };
 }
 
-/** Wie lange ein Link zu einem Foto gilt, in Sekunden (Akzeptanzkriterium „etwa eine Stunde“). */
-const LINK_SECONDS = 3600;
 /** So lange vorher holt die App einen neuen, damit er beim Ansehen nicht gerade abläuft. */
 const LINK_MARGIN_MS = 10 * 60_000;
 

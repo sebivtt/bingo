@@ -47,10 +47,10 @@ Wer schon angemeldet ist, spielt weiter; betroffen sind nur neue Anmeldungen.
 
 ### Fotos laden nicht
 
-Fotos und Videos gibt es erst mit #9 und #10.
+Videos gibt es erst mit #10.
 
 1. **[iPhone]** Die App ganz schließen und neu öffnen. Die Links zu Fotos gelten nur etwa eine Stunde.
-2. **[iPhone]** Fehlt nur ein einzelnes Foto, wurde es vermutlich entfernt oder ersetzt. Das ist kein Fehler.
+2. **[iPhone]** Fehlt nur ein einzelnes Foto, wurde es vermutlich inzwischen gelöscht, entfernt oder ersetzt. Das ist kein Fehler. Steht dort „Das Foto lädt gerade nicht.“, die App schließen und mit gutem Netz neu öffnen.
 3. **[iPhone]** Lädt bei allen kein Foto: Abschnitt „Bezahlte Stufe im Urlaubsmonat“, „Verbrauch ansehen“. Ist eine Grenze überschritten, sperrt Supabase erst nach einer Vorwarnung per Mail, dann aber die ganze App, nicht nur die Fotos.
 
 ### Prüfungen rot
@@ -313,8 +313,16 @@ Bis es das Löschen in der App gibt (#27), löscht Sebastian ein Konto von Hand,
 1. https://supabase.com/dashboard → Projekt `bingo` → „Authentication“ → „Users“.
 2. Oben im Suchfeld die Mail-Adresse der Person eingeben.
 3. In ihrer Zeile „…“ → „Delete user“ → bestätigen.
+4. Am selben Tag die Fotos löschen; Supabase löscht sie nicht mit dem Konto. Das macht die App: Bingo öffnen, angemeldet mit dem eigenen Konto, und warten, bis „Meine Spiele“ zu sehen ist. Ist schon ein Spiel offen, einmal „Zurück“. Hat inzwischen jemand anderes die App geöffnet, ist es schon erledigt.
+5. Nachsehen, ob etwas übrig ist: In Supabase im Projekt `bingo` auf „SQL Editor“, diese Zeile einfügen und „Run“ tippen. Sie zählt nur und ändert nichts:
 
-Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gelöscht, außerdem die Teilnahme an fremden Spielen, Einträge unter „Entfernt“ (#37), der Zeitpunkt des letzten Besuchs (#8) und **alle Spiele, die die Person angelegt hat, samt ihren Aufgaben, auch für ihre Mitspieler** (#32, #33). Felder, die sie anderen bestätigt hat, bleiben erledigt, dort steht dann nur „Bestätigt“; Gründe, mit denen sie abgelehnt hat, bleiben ohne ihren Namen stehen, bis neu gefragt wird (#8). Was ein Konto später noch an Daten hat (Beweise), regeln die Issues dazu und ergänzen diesen Abschnitt.
+   ```sql
+   select count(*) from storage.objects where bucket_id = 'evidence' and public.is_abandoned_evidence(public.evidence_ids(name));
+   ```
+
+   Steht dort **0**, ist nichts übrig. Steht dort eine andere Zahl: eine Minute warten, die App ganz schließen, neu öffnen und noch einmal nachsehen. Das lässt sich beliebig oft wiederholen; je Öffnen gehen höchstens 1000 Dateien. Bleibt die Zahl nach drei Versuchen gleich: der KI Bescheid geben und nichts unter „Storage“ von Hand löschen.
+
+Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gelöscht, außerdem die Teilnahme an fremden Spielen, Einträge unter „Entfernt“ (#37), der Zeitpunkt des letzten Besuchs (#8) und **alle Spiele, die die Person angelegt hat, samt ihren Aufgaben, auch für ihre Mitspieler** (#32, #33). Felder, die sie anderen bestätigt hat, bleiben erledigt, dort steht dann nur „Bestätigt“; Gründe, mit denen sie abgelehnt hat, bleiben ohne ihren Namen stehen, bis neu gefragt wird (#8). Mit den Fotos (#9) verschwinden aus dem Speicher die eigenen der Person in allen Spielen und alle Fotos aller Mitspieler in den Spielen, die sie angelegt hat. Videos regelt #10 und ergänzt diesen Abschnitt.
 
 ## Wenn etwas schiefgeht
 
