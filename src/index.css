@@ -1380,6 +1380,11 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+/* „In Fotos sichern“ passt neben „Verwerfen“ nur auf breiten Bildschirmen in eine Zeile. */
+.queue-news .request-actions button {
+  flex-basis: 10rem;
+}
+
 .queue-news > p:last-child {
   margin-bottom: 0;
 }
