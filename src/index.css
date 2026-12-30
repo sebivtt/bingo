@@ -616,6 +616,44 @@ button.danger.leave {
   border-top: 1px solid var(--color-line);
 }
 
+/* --- Hinweis zum Home-Bildschirm (#73) --- */
+
+.install-card h2 {
+  margin: 0 0 var(--space-s);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.card .install-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-m);
+  margin-bottom: var(--space-m);
+}
+
+/* Unter dem eigentlichen Zweck der Karte (Anmelden), durch eine Linie abgesetzt. */
+.safari-hint {
+  margin-top: var(--space-xl);
+  padding-top: var(--space-l);
+  /* Aus der Schriftfarbe gemischt: `--color-line` ist dunkel dieselbe Farbe wie die Karte. */
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+}
+
+.card .safari-hint button ~ p {
+  margin: var(--space-m) 0 0;
+}
+
+/* Ein Tipp markiert den ganzen Link; ohne Trennstriche, die nicht zum Link gehören. */
+.link-to-copy {
+  -webkit-hyphens: none;
+  hyphens: none;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
 /* --- Meine Spiele (#32) --- */
 
 .game-list {

@@ -25,6 +25,7 @@ import { BoardSection } from './BoardSection';
 import { ConfirmationRequests, useOpenRequests } from './ConfirmationRequests';
 import { EndGame } from './EndGame';
 import { GameSettingsFields, type FieldMessage } from './GameSettingsFields';
+import { InstallCard } from './InstallHints';
 import { InviteCard } from './InviteCard';
 import { Eyebrow, WorkScreen } from './Layout';
 import { OtherBoardScreen, type BoardOwner } from './PlaySection';
@@ -257,6 +258,7 @@ function GameSettingsCard(props: CardProps & { onShowBoard: (player: BoardOwner)
         Zurück
       </button>
       <h1>{game.title}</h1>
+      <InstallCard />
       <GameSections
         game={game}
         loaded={loaded}

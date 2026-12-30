@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MESSAGES } from '../lib/auth';
 import { INVITE_MESSAGES, inviteLine, isCodeFormat, nameTakenText } from '../lib/inviteRules';
 import { joinGame, previewInvite, type InvitePreview } from '../lib/invites';
+import { OpenInSafariHint } from './InstallHints';
 import { BrandScreen, WorkScreen } from './Layout';
 
 type OpenInvite = Extract<InvitePreview, { status: 'ok' }>;
@@ -161,6 +162,7 @@ export function SignedOutInvitePage({ onSignIn }: { onSignIn: () => void }) {
       <button type="button" onClick={onSignIn}>
         Anmelden
       </button>
+      <OpenInSafariHint />
     </BrandScreen>
   );
 }
