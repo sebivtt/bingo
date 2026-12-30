@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { PHOTO_MESSAGES } from '../lib/photoRules';
+import { useOffline } from '../lib/connection';
+import { OFFLINE_EVIDENCE, PHOTO_MESSAGES } from '../lib/photoRules';
 import { forgetLink, photoLinks } from '../lib/photos';
 
 /** Stand der Links zu Fotos: `undefined` heißt, die App holt ihn noch; `null`, er ließ sich nicht holen. */
@@ -15,6 +16,8 @@ export function usePhotoLinks(photos: string[], renew?: unknown): LinkOf {
     asked: new Set(),
   });
   const wanted = photos.join(' ');
+  // Kommt das Netz zurück, holt er sie auch noch einmal (#40).
+  const offline = useOffline();
   useEffect(() => {
     const paths = wanted === '' ? [] : wanted.split(' ');
     if (paths.length === 0) return;
@@ -25,7 +28,7 @@ export function usePhotoLinks(photos: string[], renew?: unknown): LinkOf {
     return () => {
       active = false;
     };
-  }, [wanted, renew]);
+  }, [wanted, renew, offline]);
   return (photo) => links.known.get(photo) ?? (links.asked.has(photo) ? null : undefined);
 }
 
@@ -37,10 +40,18 @@ type PhotoProps = {
   missing?: string;
 };
 
-/** Ein Foto; bis es da ist, ein leerer Rahmen, und statt eines kaputten Bilds ein Satz. */
+/**
+ * Ein Foto; bis es da ist, ein leerer Rahmen, und statt eines kaputten Bilds ein Satz. Ohne Netz bleibt ein schon
+ * geladenes stehen; sonst steht auf grauer Fläche, dass es nicht verfügbar ist (#40, G34).
+ */
 export function Photo({ link, label, className, missing = PHOTO_MESSAGES.unavailable }: PhotoProps) {
   const [broken, setBroken] = useState<string | null>(null);
-  if (link === null || (link !== undefined && broken === link)) {
+  const offline = useOffline();
+  const failed = link === null || (link !== undefined && broken === link);
+  if (offline && (failed || link === undefined)) {
+    return <span className={`${className} photo-loading photo-offline`}>{OFFLINE_EVIDENCE}</span>;
+  }
+  if (failed) {
     return <span className="photo-missing">{missing}</span>;
   }
   if (link === undefined) return <span className={`${className} photo-loading`} aria-busy="true" />;

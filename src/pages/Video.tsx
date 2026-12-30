@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { photoLabel } from '../lib/photoRules';
+import { useOffline } from '../lib/connection';
+import { OFFLINE_EVIDENCE, photoLabel } from '../lib/photoRules';
 import { forgetLink } from '../lib/photos';
 import { VIDEO_MESSAGES, clock, thumbnailOf } from '../lib/videoRules';
 import { FullScreen, Photo, type LinkOf } from './Photo';
@@ -13,6 +14,7 @@ type ViewerProps = { link: string; title: string; onClose: () => void };
 function VideoViewer({ link, title, onClose }: ViewerProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const [broken, setBroken] = useState(false);
+  const offline = useOffline();
   useEffect(() => {
     // Lehnt das Gerät das Abspielen ab, startet man es mit den Knöpfen am Video; eine Meldung hülfe da nicht.
     ref.current?.play().catch(() => undefined);
@@ -20,7 +22,7 @@ function VideoViewer({ link, title, onClose }: ViewerProps) {
   return (
     <FullScreen title={title} onClose={onClose}>
       {broken ? (
-        <p className="photo-full">{VIDEO_MESSAGES.unavailable}</p>
+        <p className="photo-full">{offline ? OFFLINE_EVIDENCE : VIDEO_MESSAGES.unavailable}</p>
       ) : (
         <video
           ref={ref}

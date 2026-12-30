@@ -10,6 +10,9 @@ import {
   type PendingSignIn,
 } from './lib/auth';
 import { loadPendingInvite, storePendingInvite, takeInviteFromAddress } from './lib/invites';
+import { onReconnect, useConnectionWatch } from './lib/connection';
+import { SAVED, forgetSaved, loadOrSaved, rememberFor, save, savedOwner } from './lib/saved';
+import { PATIENCE_MS } from './lib/savedRules';
 import { supabase } from './lib/supabase';
 import { CodePage } from './pages/CodePage';
 import { GamePage } from './pages/GamePage';
@@ -23,15 +26,29 @@ import { SignInPage } from './pages/SignInPage';
 
 /**
  * Anmeldung dieses Geräts: `undefined`, solange sie noch gelesen wird; `'offline'`, wenn eine gespeicherte Anmeldung
- * ohne Netz nicht erneuert werden kann. Sie gilt dann weiter, man ist nicht abgemeldet (Befund der unabhängigen Prüfung).
+ * ohne Netz nicht erneuert werden kann und kein Stand auf dem Handy liegt. Sie gilt dann weiter, man ist nicht abgemeldet
+ * (Befund der unabhängigen Prüfung). Liegt einer dort, reicht für ihn, wem er gehört (#40).
  */
-type SessionState = Session | null | undefined | 'offline';
+type SessionState = { userId: string } | null | undefined | 'offline';
+
+/** Merkt sich, wessen Stand ab jetzt gespeichert wird; ohne Anmeldung verschwindet alles Gespeicherte (#40, V45). */
+function stateOf(session: Session | null): SessionState {
+  if (session) rememberFor(session.user.id);
+  else forgetSaved();
+  return session && { userId: session.user.id };
+}
+
+/** Ohne Netz: der Stand auf dem Handy, falls dort noch jemand angemeldet ist. */
+function offlineState(): SessionState {
+  const userId = savedOwner();
+  return userId === null ? 'offline' : { userId };
+}
 
 /**
  * Liest die Anmeldung dieses Geräts und hält sie aktuell; wertet zuerst einen Link aus der Mail aus. `linkError` ist die
  * Meldung dazu; sie gilt, bis man angemeldet ist oder `dismissLinkError` sie verwirft.
  */
-function useSession(): { session: SessionState; linkError: string | null; dismissLinkError: () => void } {
+function useSession() {
   const [session, setSession] = useState<SessionState>(undefined);
   const [linkError, setLinkError] = useState<string | null>(null);
 
@@ -41,28 +58,42 @@ function useSession(): { session: SessionState; linkError: string | null; dismis
     let linkHandled = false;
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       if (!active || !linkHandled) return;
-      setSession(next);
+      setSession(stateOf(next));
       if (next) setLinkError(null);
     });
+    let patience: ReturnType<typeof setTimeout> | undefined;
     void consumeSignInLink().then(async (error) => {
+      // Eine abgelaufene Anmeldung zu erneuern versucht die Bibliothek ohne Netz rund 26 Sekunden lang; so lange wartet
+      // niemand am Lift, wenn ein Stand auf dem Handy liegt (#40).
+      if (active && savedOwner() !== null) {
+        patience = setTimeout(() => setSession((current) => current ?? offlineState()), navigator.onLine ? PATIENCE_MS : 0);
+      }
       const { data: current, error: sessionError } = await supabase.auth.getSession();
       linkHandled = true;
+      clearTimeout(patience);
       if (!active) return;
       if (isAuthRetryableFetchError(sessionError)) {
-        setSession('offline');
+        // Wer sich inzwischen abgemeldet hat, bleibt es.
+        setSession((current) => (current === undefined ? offlineState() : current));
         return;
       }
       // Ist das Gerät schon angemeldet, stört ein alter Link nicht weiter.
       if (!current.session) setLinkError(error);
-      setSession(current.session);
+      setSession(stateOf(current.session));
     });
     return () => {
       active = false;
+      clearTimeout(patience);
       data.subscription.unsubscribe();
     };
   }, []);
 
-  return { session, linkError, dismissLinkError: () => setLinkError(null) };
+  /** Meldet ab, auch ohne Netz sofort: erst das Gespeicherte löschen, dann die Anmeldung (V45). */
+  const signOut = () => {
+    setSession(stateOf(null));
+    void signOutThisDevice();
+  };
+  return { session, linkError, dismissLinkError: () => setLinkError(null), signOut };
 }
 
 /**
@@ -186,29 +217,52 @@ function useVisitMemory(): VisitMemory {
   };
 }
 
-/** Angemeldet: beim ersten Mal nach dem Namen fragen (auch nach einem Neustart, S17), sonst die Startseite. */
-function SignedIn({ userId }: { userId: string }) {
+/**
+ * Lädt den eigenen Namen, ohne Netz den zuletzt gespeicherten (#40), und noch einmal, wenn das Netz zurückkommt. `named`
+ * übernimmt einen gerade gespeicherten.
+ */
+function useOwnName(userId: string) {
   const [state, setState] = useState<NameState>({ status: 'loading' });
-  const { view, go } = useView();
-  const visit = useVisitMemory();
   const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt((count) => count + 1);
 
   useEffect(() => {
     let active = true;
-    void loadDisplayName(userId).then(({ name, error }) => {
-      if (active) setState(error ? { status: 'error', message: error } : { status: 'loaded', name });
+    const load = async () => {
+      const { name, error } = await loadDisplayName(userId);
+      return { data: error ? null : { name }, error };
+    };
+    void loadOrSaved(SAVED.name, load).then(({ data, error }) => {
+      if (!active) return;
+      if (data) setState({ status: 'loaded', name: data.name });
+      // Scheitert das Neuladen, bleibt der Name, der schon dasteht.
+      else setState((current) => (current.status === 'loaded' ? current : { status: 'error', message: error ?? '' }));
     });
+    const unsubscribe = onReconnect(retry);
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [userId, attempt]);
 
+  const named = (name: string) => {
+    save(savedOwner(), SAVED.name, { name });
+    setState({ status: 'loaded', name });
+  };
+  return { state, named, retry };
+}
+
+/** Angemeldet: beim ersten Mal nach dem Namen fragen (auch nach einem Neustart, S17), sonst die Startseite. */
+function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void }) {
+  const { state, named, retry } = useOwnName(userId);
+  const { view, go } = useView();
+  const visit = useVisitMemory();
+
   if (state.status === 'loading') return <BrandScreen busy />;
   if (state.status === 'error') {
-    return <StartProblem message={state.message} onRetry={() => setAttempt((count) => count + 1)} />;
+    return <StartProblem message={state.message} onRetry={retry} />;
   }
   const home = () => go({ page: 'home' });
-  const named = (name: string) => setState({ status: 'loaded', name });
   // Beim ersten Mal geht es danach weiter, wohin man wollte, z. B. zur Einladung (E3).
   if (state.name === null) return <NamePage userId={userId} initialName="" onSaved={named} />;
   switch (view.page) {
@@ -241,7 +295,7 @@ function SignedIn({ userId }: { userId: string }) {
           onJoinGame={() => go({ page: 'join', code: '' })}
           onOpenGame={(gameId) => go({ page: 'game', gameId })}
           onChangeName={() => go({ page: 'name', returnTo: { page: 'home' } })}
-          onSignOut={() => void signOutThisDevice()}
+          onSignOut={onSignOut}
         />
       );
   }
@@ -251,10 +305,11 @@ function SignedIn({ userId }: { userId: string }) {
 export function App() {
   // Vor allem anderen, damit die Einladung auch die Anmeldung übersteht (E3).
   useState(takeInviteFromAddress);
-  const { session, linkError, dismissLinkError } = useSession();
+  useConnectionWatch();
+  const { session, linkError, dismissLinkError, signOut } = useSession();
   if (session === undefined) return <BrandScreen busy />;
   if (session === 'offline') return <StartProblem message={MESSAGES.offline} onRetry={() => window.location.reload()} />;
   if (session === null) return <SignedOut notice={linkError} onCodeUnderWay={dismissLinkError} />;
   // Der Schlüssel sorgt dafür, dass ein anderes Konto nie den Namen des vorigen sieht.
-  return <SignedIn key={session.user.id} userId={session.user.id} />;
+  return <SignedIn key={session.userId} userId={session.userId} onSignOut={signOut} />;
 }

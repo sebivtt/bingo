@@ -1,5 +1,5 @@
 import type { ActionResult } from './auth';
-import { run } from './games';
+import { runChange } from './games';
 import { supabase } from './supabase';
 
 /** Feste Ablehnungen der Datenbank und ihr Satz in der App; `detail` ist z. B. der Name, den die Datenbank mitgibt. */
@@ -17,11 +17,11 @@ function refusalOf(error: unknown, refusals: Refusals): string | null {
 
 /**
  * Führt eine Funktion der Datenbank aus und macht aus einer bekannten Ablehnung ihren Satz; alles andere ist „keine
- * Verbindung“ oder „hat nicht geklappt“ (`run`).
+ * Verbindung“ oder „hat nicht geklappt“ (`runChange`).
  */
 export async function callOrRefuse<T>(name: string, args: Record<string, unknown>, refusals: Refusals): Promise<CallResult<T>> {
   let refusal: string | null = null;
-  const result = await run(async () => {
+  const result = await runChange(async () => {
     const response = await supabase.rpc(name, args);
     refusal = refusalOf(response.error, refusals);
     return refusal ? { data: null, error: null } : response;

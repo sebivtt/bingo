@@ -19,6 +19,11 @@ export function createAccess(options: { autoRefreshToken: boolean; fetch?: typeo
   });
 }
 
+/** Löscht die gespeicherte Anmeldung von diesem Gerät, ohne auf die Bibliothek zu warten. */
+export function forgetStoredSession() {
+  for (const key of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(key)) localStorage.removeItem(key);
+}
+
 /** Adresse und Schlüssel fürs Hochladen mit Fortschritt (src/lib/upload.ts); alles andere geht über `supabase`. */
 export const access = { url, key };
 

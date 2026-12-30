@@ -1,12 +1,14 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import { fullLines } from '../lib/bingoRules';
 import { cellNumber, isFreeCell, taskAt, type Cell, type Task } from '../lib/boardRules';
-import { checkCell, loadBoard, uncheckCell } from '../lib/boards';
+import { checkCell, uncheckCell } from '../lib/boards';
 import type { CellConfirmation } from '../lib/confirmationRules';
 import { requestConfirmation, withdrawRequest } from '../lib/confirmations';
+import { onReconnect } from '../lib/connection';
 import { gameStatus, type Game } from '../lib/gameRules';
+import { loadPlayState, type PlayState } from '../lib/lastState';
 import { doneLabel, isWaiting, placeOnBoard, type BoardCell } from '../lib/playRules';
-import { loadTasks } from '../lib/tasks';
+import { SAVED, loadOrSaved } from '../lib/saved';
 import { useOpenCell } from './BoardSection';
 import { CellDialog } from './CellDialog';
 import { CellText } from './CellText';
@@ -16,13 +18,11 @@ import { PlayCard, type CardMode } from './PlayCard';
 import { ProofIcons } from './ProofIcons';
 import { usePhotos } from './usePhotos';
 
-/** Aufgaben und Brett einer Person, wie zuletzt geladen. */
-export type PlayState = { tasks: Task[]; cells: BoardCell[] };
-
 /**
  * Hält Aufgaben und Brett einer Person und lädt beides neu, wenn man in die App zurückkehrt; dazwischen gibt es keine
  * Live-Aktualisierung (Akzeptanzkriterium „Stand beim Öffnen bzw. beim Zurückkehren in die App“). Ohne `initial`
- * lädt es sofort (fremdes Brett, S7). `onReload` lädt mit, was sonst noch vom Stand abhängt (Rangliste, #7).
+ * lädt es sofort (fremdes Brett, S7), ohne Netz den gespeicherten Stand (#40). `onReload` lädt mit, was sonst noch vom
+ * Stand abhängt (Rangliste, #7). Kommt das Netz nach einem Funkloch zurück, lädt es ebenfalls neu.
  */
 function usePlay(gameId: string, ownerId: string, initial: PlayState | null, onReload?: () => void) {
   const [state, setState] = useState<PlayState | null>(initial);
@@ -31,20 +31,24 @@ function usePlay(gameId: string, ownerId: string, initial: PlayState | null, onR
 
   useEffect(() => {
     let active = true;
+    const load = () => loadPlayState(gameId, ownerId);
     const reload = () => {
       if (document.visibilityState !== 'visible') return;
       onReload?.();
-      void Promise.all([loadTasks(gameId), loadBoard(gameId, ownerId)]).then(([tasks, board]) => {
+      // Das eigene Brett liegt mit dem ganzen Spiel auf dem Handy; hier geht es nur noch um neuere Stände.
+      const loading = initial === null ? loadOrSaved(SAVED.board(gameId, ownerId), load) : load();
+      void loading.then(({ data, error: failed }) => {
         if (!active) return;
-        const failed = tasks.error ?? board.error;
         setError(failed);
-        if (!failed) setState({ tasks: tasks.tasks, cells: board.cells });
+        if (data) setState(data);
       });
     };
     if (initial === null || attempt > 0) reload();
     document.addEventListener('visibilitychange', reload);
+    const unsubscribe = onReconnect(reload);
     return () => {
       active = false;
+      unsubscribe();
       document.removeEventListener('visibilitychange', reload);
     };
     // `initial` zählt nur beim ersten Mal; danach hält dieser Baustein den Stand selbst. `onReload` ändert sich bei
@@ -462,7 +466,7 @@ export function OtherBoardScreen({ game, userId, player, onChanged, onBack }: Ot
     window.scrollTo(0, 0);
   }, []);
   return (
-    <WorkScreen>
+    <WorkScreen stand={SAVED.board(game.id, player.userId)}>
       <button type="button" className="back" onClick={onBack}>
         Zurück
       </button>

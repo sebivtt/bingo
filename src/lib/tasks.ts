@@ -1,7 +1,7 @@
 import { MESSAGES, type ActionResult } from './auth';
 import type { Cell, Task } from './boardRules';
 import type { ProofType } from './gameRules';
-import { run } from './games';
+import { run, runChange } from './games';
 import { supabase } from './supabase';
 
 // Zugang der App zu den Aufgaben (Issue #33). Wer sie sehen und ändern darf und was nach dem Start gesperrt ist,
@@ -53,12 +53,12 @@ export async function saveTask(
   const fields = { text: input.text, keyword: input.keyword, proof_types: input.proofTypes };
   if (isNew) {
     const row = { id, game_id: gameId, row_index: cell.row, column_index: cell.column, ...fields };
-    const created = await run(() => supabase.from('tasks').insert(row).select(COLUMNS).single());
+    const created = await runChange(() => supabase.from('tasks').insert(row).select(COLUMNS).single());
     if (created.data) return { task: fromRow(created.data as TaskRow), error: null };
     const existing = await run(() => supabase.from('tasks').select('id').eq('id', id).maybeSingle());
     if (!existing.data) return { task: null, error: created.error };
   }
-  const { data, error } = await run(() => supabase.from('tasks').update(fields).eq('id', id).select(COLUMNS).single());
+  const { data, error } = await runChange(() => supabase.from('tasks').update(fields).eq('id', id).select(COLUMNS).single());
   return { task: data ? fromRow(data as TaskRow) : null, error };
 }
 
@@ -67,7 +67,7 @@ export async function saveTask(
  * auch ab, wenn er gleich bliebe.
  */
 export async function correctTask(id: string, input: Omit<TaskInput, 'proofTypes'>): Promise<{ task: Task | null; error: ActionResult }> {
-  const { data, error } = await run(() =>
+  const { data, error } = await runChange(() =>
     supabase.from('tasks').update({ text: input.text, keyword: input.keyword }).eq('id', id).select(COLUMNS).single(),
   );
   return { task: data ? fromRow(data as TaskRow) : null, error };
@@ -75,7 +75,7 @@ export async function correctTask(id: string, input: Omit<TaskInput, 'proofTypes
 
 /** „Feld leeren“: löscht die Aufgabe; die Datenbank erlaubt das nur dem Ersteller und nur vor dem Start. */
 export async function deleteTask(id: string): Promise<ActionResult> {
-  const { data, error } = await run(() => supabase.from('tasks').delete().eq('id', id).select('id'));
+  const { data, error } = await runChange(() => supabase.from('tasks').delete().eq('id', id).select('id'));
   if (error) return error;
   // Nichts gelöscht heißt: Die Datenbank hat es nicht erlaubt, etwa weil das Spiel inzwischen gestartet ist.
   return data && data.length > 0 ? null : MESSAGES.failed;
@@ -84,12 +84,12 @@ export async function deleteTask(id: string): Promise<ActionResult> {
 /** „Tauschen“: zwei Felder wechseln in einem Schritt den Platz, samt Stichwort und Nachweis (B4). */
 export async function swapCells(gameId: string, from: Cell, to: Cell): Promise<ActionResult> {
   const args = { game: gameId, from_row: from.row, from_column: from.column, to_row: to.row, to_column: to.column };
-  return (await run(() => supabase.rpc('swap_cells', args))).error;
+  return (await runChange(() => supabase.rpc('swap_cells', args))).error;
 }
 
 /** Holt eine Aufgabe aus „Nicht mehr auf dem Brett“ zurück auf ein leeres Feld (B5). */
 export async function placeTask(id: string, cell: Cell): Promise<ActionResult> {
-  return (await run(() => supabase.from('tasks').update({ row_index: cell.row, column_index: cell.column }).eq('id', id))).error;
+  return (await runChange(() => supabase.from('tasks').update({ row_index: cell.row, column_index: cell.column }).eq('id', id))).error;
 }
 
 /** Anzeigename des Erstellers für „Tom bereitet das Brett noch vor.“; `null`, wenn er nicht gelesen werden kann. */

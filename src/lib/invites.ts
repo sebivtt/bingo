@@ -1,5 +1,5 @@
 import { MESSAGES, type ActionResult } from './auth';
-import { run } from './games';
+import { run, runChange } from './games';
 import { INVITE_MESSAGES, codeFromPath } from './inviteRules';
 import { supabase } from './supabase';
 
@@ -68,7 +68,7 @@ export async function previewInvite(code: string): Promise<{ preview: InvitePrev
 
 /** Tritt dem Spiel zu einem Code bei; wer schon dabei ist, bekommt einfach die Kennung (G1). */
 export async function joinGame(code: string): Promise<{ gameId: string | null; error: ActionResult }> {
-  const { data, error } = await run(() => supabase.rpc('join_game', { invite_code: code }));
+  const { data, error } = await runChange(() => supabase.rpc('join_game', { invite_code: code }));
   if (error) return { gameId: null, error };
   const answer = data as Answer;
   const joined = (answer.status === 'joined' || answer.status === 'member') && answer.game_id;

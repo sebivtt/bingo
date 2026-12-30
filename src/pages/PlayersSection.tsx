@@ -11,7 +11,7 @@ import { Eyebrow } from './Layout';
 
 type Props = {
   gameId: string;
-  /** Mitspieler und, nur beim Ersteller, Entfernte; so geladen wie das Spiel. */
+  /** Mitspieler und, nur beim Ersteller, Entfernte, wie zuletzt geladen; ein neuerer Stand ersetzt den gezeigten. */
   initialPlayers: ListedPlayer[];
   userId: string;
   creatorId: string;
@@ -30,6 +30,11 @@ type Props = {
  */
 function usePlayerActions({ gameId, initialPlayers, onLeft, onRemoved }: Props) {
   const [players, setPlayers] = useState(initialPlayers);
+  const [loaded, setLoaded] = useState(initialPlayers);
+  if (loaded !== initialPlayers) {
+    setLoaded(initialPlayers);
+    setPlayers(initialPlayers);
+  }
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Ein zweiter Tipp kommt an, bevor der Knopf gesperrt ist; die Sperre greift sofort.

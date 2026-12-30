@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Task } from '../lib/boardRules';
-import { canEnd, type Standing } from '../lib/bingoRules';
-import { loadBoard } from '../lib/boards';
-import type { OpenRequest } from '../lib/confirmationRules';
-import { loadOpenRequests } from '../lib/confirmations';
-import { loadFeed, type FeedPage } from '../lib/feed';
-import { deleteGame, loadGame, updateGame } from '../lib/games';
+import { canEnd } from '../lib/bingoRules';
+import { onReconnect } from '../lib/connection';
+import { deleteGame, loadGame, onChange, updateGame } from '../lib/games';
 import {
   GAME_MESSAGES,
   checkTitle,
@@ -17,11 +13,9 @@ import {
   type GameSettings,
   type GameStatus,
 } from '../lib/gameRules';
-import { loadInviteCode } from '../lib/invites';
-import { loadPlayers, type ListedPlayer } from '../lib/players';
-import type { BoardCell } from '../lib/playRules';
-import { loadStandings } from '../lib/standings';
-import { loadTasks } from '../lib/tasks';
+import { loadWholeGame, saveGame, type GameParts } from '../lib/lastState';
+import { loadPlayers } from '../lib/players';
+import { SAVED, loadOrSaved } from '../lib/saved';
 import { BoardSection } from './BoardSection';
 import { ConfirmationRequests, useOpenRequests } from './ConfirmationRequests';
 import { EndGame } from './EndGame';
@@ -65,6 +59,14 @@ function useAutoSave(game: Game, onSaved: (game: Game) => void) {
   // Der zuletzt gespeicherte Stand; `game` aus dem Zeichnen beim Antippen kann älter sein, wenn ein früheres
   // Speichern noch unterwegs war (unabhängige Prüfung V2).
   const saved = useRef(game);
+  // Neu geladen, etwa nach einem Funkloch (#40): übernehmen, was hier nicht gerade anders eingegeben ist.
+  useEffect(() => {
+    const old = saved.current;
+    // Was diese Seite selbst gespeichert hat, steht schon da.
+    if (old === game) return;
+    saved.current = game;
+    setDraft((current) => ({ ...current, ...newValues(old, game, current) }));
+  }, [game]);
 
   /** Speichert eine Änderung; das Ergebnis sagt, ob sie geprüft und gespeichert ist. */
   function save(change: Partial<GameSettings>): Promise<boolean> {
@@ -116,28 +118,22 @@ function useAutoSave(game: Game, onSaved: (game: Game) => void) {
   return { draft, setDraft, message, setMessage, change, titleDone, saveTyped };
 }
 
+/** Werte aus `next` für die Felder, in denen noch der alte Stand steht. */
+function newValues(old: Game, next: Game, draft: GameSettings): Partial<GameSettings> {
+  const untouched = (Object.keys(draft) as (keyof GameSettings)[]).filter(
+    (key) => JSON.stringify(draft[key]) === JSON.stringify(old[key]),
+  );
+  return Object.fromEntries(untouched.map((key) => [key, next[key]]));
+}
+
 /** Die gespeicherten Werte genau der Felder, die eine Änderung betrifft. */
 function pick(game: Game, change: Partial<GameSettings>): Partial<GameSettings> {
   return Object.fromEntries(Object.keys(change).map((key) => [key, game[key as keyof GameSettings]]));
 }
 
-/**
- * Was die Spielseite zusammen mit dem Spiel lädt; eigenes Brett (#6), Rangliste (#7), Anfragen um Bestätigung (#8)
- * und Verlauf (#9) gibt es erst nach dem Start.
- */
-type Loaded = {
-  tasks: Task[];
-  cells: BoardCell[];
-  inviteCode: string | null;
-  players: ListedPlayer[];
-  standings: Standing[];
-  requests: OpenRequest[];
-  feed: FeedPage;
-};
-
 type SectionsProps = {
   game: Game;
-  loaded: Loaded;
+  loaded: GameParts;
   userId: string;
   /** Größe und Freifeld, wie gerade eingestellt, auch wenn noch nicht gespeichert. */
   draft: GameSettings;
@@ -155,11 +151,11 @@ type SectionsProps = {
  * Rangliste, offene Anfragen (#8), Verlauf (#9) und Mitspieler; `refreshAll` lädt alles neu, auch wenn man auf einem
  * fremden Brett etwas geändert hat. `error` zeigt das Brett.
  */
-function useSections(game: Game, loaded: Loaded, otherChanges: number) {
+function useSections(game: Game, loaded: GameParts, otherChanges: number) {
   const { standings, error, refresh } = useStandings(game.id, loaded.standings);
   const open = useOpenRequests(game.id, loaded.requests);
   const feed = useFeed(game.id, loaded.feed);
-  // Für „Wer war dabei?“; die Mitspielerliste hält ihren Stand selbst.
+  // Für „Wer war dabei?“ und die Mitspielerliste.
   const [players, setPlayers] = useState(loaded.players);
   const refreshResults = () => {
     void refresh();
@@ -221,7 +217,7 @@ function GameSections({
       {started && <FeedSection page={feed.page} onMore={feed.more} />}
       <PlayersSection
         gameId={game.id}
-        initialPlayers={loaded.players}
+        initialPlayers={players}
         userId={userId}
         creatorId={game.creatorId}
         ended={ended}
@@ -255,7 +251,7 @@ function DeleteGame({ game, onDeleted, onError }: DeleteProps) {
 
 type CardProps = Omit<Props, 'gameId'> & {
   game: Game;
-  loaded: Loaded;
+  loaded: GameParts;
   onSaved: (game: Game) => void;
   onInviteRenewed: (code: string) => void;
   onStatusChanged: () => void;
@@ -278,7 +274,7 @@ function GameSettingsCard(props: CardProps & Pick<SectionsProps, 'onShowBoard' |
   }
 
   return (
-    <WorkScreen>
+    <WorkScreen stand={SAVED.game(game.id)}>
       <button type="button" className="back" onClick={() => void back()}>
         Zurück
       </button>
@@ -346,14 +342,24 @@ function GameScreen(props: CardProps) {
   );
 }
 
+type WhileAway = {
+  /** Gestartet oder zu Ende. */
+  onChanged: () => void;
+  /** Sonst: das Spiel, wie es jetzt gespeichert ist, z. B. mit neuem Titel. */
+  onStored: (game: Game) => void;
+  /** Es gibt das Spiel nicht mehr, oder man darf es nicht mehr sehen. */
+  onMissing: () => void;
+};
+
 /**
  * Hat jemand das Spiel offen und kehrt in die App zurück, nachdem es gestartet wurde oder zu Ende ist, lädt die Seite
  * neu, damit das eigene Brett (unabhängige Prüfung zu #6, B-4) bzw. das Ende (#7) erscheint; auch wenn nur das Enddatum
  * verstrichen ist (Prüfung zu #7, Befund 2). Sonst halten Brett, Rangliste und Mitspielerliste ihren Stand selbst.
  * Scheitert das Nachsehen ohne Netz, bleibt die Seite, wie sie ist; das nächste Zurückkehren sieht wieder nach. Eine
- * Meldung gäbe es hier nur für etwas, das man gar nicht angetippt hat.
+ * Meldung gäbe es hier nur für etwas, das man gar nicht angetippt hat. Ebenso, wenn nach einem Funkloch das Netz zurück
+ * ist (#40): Wer inzwischen entfernt wurde, landet auf „Meine Spiele“ (G35).
  */
-function useStatusWhileAway(gameId: string, game: Game | null, onChanged: () => void) {
+function useStatusWhileAway(gameId: string, game: Game | null, actions: WhileAway) {
   // Der Zustand, als die Seite dieses Spiel bekam; mit der Uhr allein ändert er sich hier nicht.
   const shown = useRef<GameStatus | null>(null);
   useEffect(() => {
@@ -365,65 +371,60 @@ function useStatusWhileAway(gameId: string, game: Game | null, onChanged: () => 
     const check = () => {
       // Ein beendetes Spiel ändert seinen Zustand nicht mehr.
       if (document.visibilityState !== 'visible' || !shown.current || shown.current === 'ended') return;
-      void loadGame(gameId).then(({ game: stored }) => {
-        if (active && stored && gameStatus(stored, new Date()) !== shown.current) onChanged();
+      void loadGame(gameId).then(({ game: stored, error }) => {
+        if (!active || error) return;
+        if (!stored) actions.onMissing();
+        else if (gameStatus(stored, new Date()) !== shown.current) actions.onChanged();
+        else actions.onStored(stored);
       });
     };
     document.addEventListener('visibilitychange', check);
+    const unsubscribe = onReconnect(check);
     return () => {
       active = false;
+      unsubscribe();
       document.removeEventListener('visibilitychange', check);
     };
-    // onChanged ändert sich bei jedem Zeichnen, tut aber immer dasselbe.
+    // actions ändert sich bei jedem Zeichnen, tut aber immer dasselbe.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sonst meldete sich der Baustein bei jedem Zeichnen neu an
   }, [gameId]);
 }
 
-/** Lädt alles für die Spielseite; `reload` lädt neu, `onMissing` folgt, wenn man das Spiel nicht (mehr) sehen darf. */
+/** Speichert das offene Spiel nach jeder eigenen Änderung neu; sonst fehlte ohne Netz der letzte Haken (#40). */
+function useSaveOnChange(gameId: string, userId: string) {
+  useEffect(() => {
+    let running = false;
+    let again = false;
+    const keep = async () => {
+      again = running;
+      if (running) return;
+      running = true;
+      await saveGame(gameId, userId, false);
+      running = false;
+      if (again) void keep();
+    };
+    return onChange(() => void keep());
+  }, [gameId, userId]);
+}
+
+/**
+ * Lädt alles für die Spielseite, ohne Netz den gespeicherten Stand (#40); `reload` lädt neu, `onMissing` folgt, wenn man
+ * das Spiel nicht (mehr) sehen darf.
+ */
 function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
   const [game, setGame] = useState<Game | null>(null);
-  const [loaded, setLoaded] = useState<Loaded>({
-    tasks: [],
-    cells: [],
-    inviteCode: null,
-    players: [],
-    standings: [],
-    requests: [],
-    feed: { entries: [], more: false },
-  });
+  const [loaded, setLoaded] = useState<GameParts | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    // Spiel, Aufgaben, eigenes Brett, Einladungscode, Mitspieler, Rangliste, Anfragen und Verlauf zusammen, damit die
-    // Seite erst erscheint, wenn alles da ist; sonst gäbe es ohne Netz mehrere Meldungen auf einmal. Den Code liefert die Datenbank nur dem
-    // Ersteller, Brett (#6), Rangliste (#7), Anfragen (#8) und Verlauf (#9) erst nach dem Start; sonst sind sie leer.
-    void Promise.all([
-      loadGame(gameId),
-      loadTasks(gameId),
-      loadBoard(gameId, userId),
-      loadInviteCode(gameId),
-      loadPlayers(gameId),
-      loadStandings(gameId),
-      loadOpenRequests(gameId),
-      loadFeed(gameId),
-    ]).then(([result, tasks, board, invite, players, ranking, open, feed]) => {
+    void loadOrSaved(SAVED.game(gameId), () => loadWholeGame(gameId, userId)).then(({ data, error: failed }) => {
       if (!active) return;
-      const parts = [result, tasks, board, invite, players, ranking, open, feed];
-      const failed = parts.find((part) => part.error)?.error ?? null;
-      setGame(failed ? null : result.game);
-      setLoaded({
-        tasks: tasks.tasks,
-        cells: board.cells,
-        inviteCode: invite.code,
-        players: players.players,
-        standings: ranking.standings,
-        requests: open.requests,
-        feed: feed.page,
-      });
+      setGame(data?.game ?? null);
+      setLoaded(data?.parts ?? null);
       // Ein Spiel, das es nicht (mehr) gibt oder das man nicht sehen darf, führt zurück zu „Meine Spiele“.
-      if (!result.game && !failed) onMissing();
+      if (!data && !failed) onMissing();
       setError(failed);
     });
     return () => {
@@ -434,6 +435,9 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
   }, [gameId, attempt]);
 
   const reload = () => setAttempt((count) => count + 1);
+  // Steht nur die Meldung da, holt die Seite das Laden nach, sobald das Netz zurück ist (#40, S49).
+  const failed = error !== null;
+  useEffect(() => (failed ? onReconnect(() => setAttempt((count) => count + 1)) : undefined), [failed]);
   return { game, setGame, loaded, setLoaded, error, reload };
 }
 
@@ -443,9 +447,10 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
  */
 export function GamePage({ gameId, ...props }: Props) {
   const { game, setGame, loaded, setLoaded, error, reload } = useLoadedGame(gameId, props.userId, props.onBack);
-  useStatusWhileAway(gameId, game, reload);
+  useStatusWhileAway(gameId, game, { onChanged: reload, onStored: setGame, onMissing: props.onBack });
+  useSaveOnChange(gameId, props.userId);
 
-  if (game) {
+  if (game && loaded) {
     return (
       <GameScreen
         // Nach Start (#6) und Ende (#7) neu aufbauen, damit alles mit dem frisch geladenen Stand erscheint.
@@ -453,14 +458,14 @@ export function GamePage({ gameId, ...props }: Props) {
         game={game}
         loaded={loaded}
         onSaved={setGame}
-        onInviteRenewed={(inviteCode) => setLoaded((current) => ({ ...current, inviteCode }))}
+        onInviteRenewed={(inviteCode) => setLoaded((current) => current && { ...current, inviteCode })}
         onStatusChanged={reload}
         {...props}
       />
     );
   }
   return (
-    <WorkScreen>
+    <WorkScreen stand={SAVED.game(gameId)}>
       <button type="button" className="back" onClick={props.onBack}>
         Zurück
       </button>
