@@ -209,6 +209,34 @@ test.describe('eingebauter Browser eines Messengers', () => {
     expect(await copied()).toEqual([`${new URL(page.url()).origin}/`]);
   });
 
+  test('Speicher gesperrt: „Link kopieren“ kopiert trotzdem die Einladung (Prüfung, Befund 1)', async ({ page }) => {
+    const copied = await recordClipboard(page);
+    await page.addInitScript(() => {
+      for (const name of ['getItem', 'setItem', 'removeItem'] as const) {
+        Object.defineProperty(Storage.prototype, name, {
+          value() {
+            throw new DOMException('gesperrt', 'SecurityError');
+          },
+        });
+      }
+    });
+    const { code } = await tomsGame();
+    await page.goto(`/einladung/${code}`);
+    await page.getByRole('button', { name: 'Link kopieren' }).click();
+    await expect(page.getByRole('status')).toBeVisible();
+    expect(await copied()).toEqual([`${new URL(page.url()).origin}/einladung/${code}`]);
+  });
+
+  test.describe('dunkel', () => {
+    test.use({ colorScheme: 'dark' });
+    test('die Linie über dem Hinweis hebt sich von der Karte ab (Prüfung, Befund 2)', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.getByText(OPEN_IN_SAFARI)).toBeVisible();
+      const line = await page.locator('.safari-hint').evaluate((element) => getComputedStyle(element).borderTopColor);
+      expect(line).not.toBe(await page.locator('.card').evaluate((element) => getComputedStyle(element).backgroundColor));
+    });
+  });
+
   test('S5 Ben meldet sich trotzdem an und tritt bei; die Karte erscheint dort nicht', async ({ page }) => {
     const email = uniqueEmail('ben');
     await createAccount(email, 'Ben');
