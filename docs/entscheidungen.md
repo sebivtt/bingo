@@ -515,3 +515,23 @@ Teil 1 von OFF-01; Klärung und Szenarien im Issue #40, die Warteschlange folgt 
 9. **„Neu seit deinem letzten Besuch“** zeigt ohne Netz den gespeicherten Stand und vermerkt keinen Besuch.
 10. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Ihr Abschnitt „Bingo“ nennt den Zwischenspeicher im Browser für das Spielen ohne Netz schon; `was_removed` sagt der Person nichts, was sie nicht schon über den Einladungscode erfuhr.
 11. **Befunde der unabhängigen Prüfung,** alle „mittel“ und behoben: Befund 1: Bei langsamem Netz (Antwort nach mehr als 5 Sekunden) kam der neue Stand nie an. Befund 2: Was man beim Zurückkehren in ein offenes Spiel sah, wurde nicht gespeichert. Befund 3: Vor dem Start fehlten nach einem Funkloch neue Mitspieler. Befund 4: Im Funkloch wartete jede Seite erneut 5 Sekunden. Befund 5: Riss das Netz mitten im Laden einer neuen Fassung ab, blieb die Seite leer. Befund 6: Eine beim Veröffentlichen fehlende Datei konnte die App dauerhaft leer lassen. Befund 7: Eine überholte Antwort konnte den gespeicherten eigenen Haken verschlucken. Befund 8: „Du wurdest aus diesem Spiel entfernt.“ konnte doppelt dastehen.
+
+## 2026-12-30 Ohne Netz: Warteschlange für Haken, Fotos, Videos und Anfragen (#41)
+
+Teil 2 von OFF-01; Klärung und Szenarien im Issue #41. OFF-01 lautet in `docs/anforderungen.md` jetzt so, wie Sebastian es am 04.12.2026 freigegeben hat (Text von #41). Löst Nr. 11 von „Video als Nachweis (#10)“ für den Fall ohne Netz ab und bestätigt die Vermutung in Nr. 2 von „Ohne Netz: App öffnen mit letztem Stand (#40)“.
+
+### Von der KI entschieden
+
+1. **Einträge und Dateien liegen in IndexedDB** (großer Speicher des Browsers), weil Videos nicht in den kleinen aus #40 passen. Kein Zusatzpaket.
+2. **Feste Kennung je Eintrag,** bei Foto und Video zugleich der Dateiname. Geht nur die Antwort verloren, sendet die App dasselbe noch einmal, und der Server trägt es trotzdem nur einmal ein.
+3. **Ein Sendeweg für sofort und später:** Auch mit Netz liegt ein neuer Eintrag schon vor dem Senden auf dem Handy, ohne dass man es sieht. Reißt das Netz ab oder geht die App zu, geht er beim nächsten Mal hinaus.
+4. **Nur Neues wartet.** Einen schon gesendeten Nachweis ersetzen, zurücknehmen, bestätigen und alles Übrige geht weiter nur mit Netz.
+5. **Es zählt immer der Zeitpunkt des Tippens,** auch wenn sofort gesendet wird und bei „Nochmal hochladen“. Vorher zählte bei Foto und Video, wann das Hochladen fertig war.
+6. **Nachfrist:** Die Datenbank nimmt bis 12:00 Uhr am Folgetag an, was laut Handy zwischen Start und Ende gemacht wurde. Der Speicher kennt diesen Zeitpunkt nicht und nimmt in der Nachfrist Dateien zu eigenen Feldern an; als Beweis gelten sie erst, wenn die Datenbank zustimmt, und bis dahin sieht sie niemand.
+7. **Störung beim Server, obwohl Netz da ist:** Beim Tippen bleibt es bei der bisherigen Meldung. Aus der Warteschlange versucht die App es alle 30 Sekunden wieder und sagt es ab dem zweiten Fehlschlag. Kommt beim Hochladen 30 Sekunden lang nichts voran, gilt das Netz als weg.
+8. **Bitte, die Warteschlange zu behalten** (`navigator.storage.persist()`): erst, wenn wirklich etwas wartet.
+9. **Beendet der Server die Anmeldung,** bleibt die Warteschlange für dasselbe Konto liegen. Meldet sich ein anderes Konto an, wird sie gelöscht.
+10. **Spielt der genannte Zeuge nicht mehr mit,** geht die Anfrage ohne ihn hinaus, statt liegen zu bleiben.
+11. **„In Fotos sichern“ öffnet das Teilen-Menü des Geräts;** direkt in die Mediathek darf eine Web-App nicht schreiben. Ohne dieses Menü (am Computer) wird die Datei heruntergeladen, und die Meldung bleibt bis „Verwerfen“.
+12. **Zusätzlicher Wortlaut:** „Du spielst hier nicht mehr mit. ‚…‘ wurde nicht gesendet.“ (ausgetreten oder Spiel gelöscht), „Verstanden“ bei Haken und Anfragen, weil es dort nichts zu sichern gibt, „Das Feld ist schon erledigt.“ und beim Abmelden ein Satz zu Fotos und Videos, die noch nicht gesichert sind.
+13. **Datenschutzerklärung der Vereinsseite betroffen:** Fotos und Videos liegen jetzt bis zum Senden auf dem Handy, nicht Angenommenes bis zum Sichern oder Verwerfen. Das zieht `sebivtt/scpp-homepage#136` nach.

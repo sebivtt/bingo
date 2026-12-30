@@ -61,7 +61,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 
 | ID | Anforderung | Priorität |
 |---|---|---|
-| OFF-01 | Ohne Netz lassen sich Fotos und Videos aufnehmen; sie werden auf dem Handy zwischengespeichert und automatisch hochgeladen, sobald wieder Netz da ist. | Muss |
+| OFF-01 | Ohne Netz öffnet sich die App mit dem letzten Stand. Fotos, Videos, Haken ohne Nachweis und Bestätigungsanfragen werden auf dem Handy zwischengespeichert und automatisch gesendet, sobald die App offen ist und wieder Netz hat; bis dahin lassen sie sich ersetzen oder verwerfen. Fotos und Videos, die nicht mehr angenommen werden, kann man in der Mediathek sichern. | Muss |
 | OFF-02 | Beim Öffnen zeigt die App offene Bestätigungsanfragen und neue Bingos. | Muss |
 | OFF-03 | Benachrichtigungen aufs Handy bei einer Bestätigungsanfrage und bei einem Bingo (nur wenn die App auf dem Home-Bildschirm liegt). | Soll |
 
@@ -129,5 +129,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Gewinner | Wer das früheste noch bestehende Bingo hat (SPL-03); ohne Bingo nach dem Ende der Sieger nach Punkten. | `winner`, `by_points` |
 | Beenden | Der Ersteller beendet das Spiel vor dem Enddatum, endgültig. | `end_game`, `ended_at` |
 | Nachfrist | Zeit vom Spielende bis 12:00 Uhr am Folgetag, in der die Rangliste vorläufig ist (SPL-05). | `grace`, `isProvisional` |
+| Warteschlange | Was ohne Netz gemacht wurde und auf dem Handy wartet, bis es gesendet ist (OFF-01). | `queue` |
+| Eintrag | Ein Haken, Foto, Video oder eine Anfrage in der Warteschlange, mit fester Kennung und dem Zeitpunkt vom Handy. | `WaitingEntry`, `entry_id` |
 | Konto | Wer sich mit einer Mail-Adresse angemeldet hat; dazu gehört der Anzeigename. | `profile` |
 | Anzeigename | Name, unter dem die Mitspieler jemanden sehen. | `display_name` |
