@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { deletePhotoQuestion, removePhotoQuestion, removedByLabel } from '../../src/lib/photoRules';
-import { needsVideo } from '../../src/lib/playRules';
+import { allowsProof } from '../../src/lib/playRules';
 import { withoutVideoMetadata } from '../../src/lib/videoMetadata';
 import { VIDEO_MESSAGES, clock, thumbnailOf, uploadingVideo, videoProblem } from '../../src/lib/videoRules';
 
@@ -118,9 +118,9 @@ describe('Wortlaut (Issue #10, „Beispiel“)', () => {
 });
 
 describe('Felder und Dateien', () => {
-  it('V41 nur Felder mit genau „Video“ gehen per Video; mehrere Nachweise kommen mit #50', () => {
-    expect(needsVideo(['video'])).toBe(true);
-    for (const types of [['none'], ['photo'], ['confirmation'], ['photo', 'video']] as const) expect(needsVideo([...types])).toBe(false);
+  it('V41 nur Felder, die ein Video erlauben, gehen per Video, auch neben anderen Nachweisen (#50)', () => {
+    for (const types of [['video'], ['photo', 'video']] as const) expect(allowsProof([...types], 'video')).toBe(true);
+    for (const types of [['none'], ['photo'], ['confirmation'], ['photo', 'confirmation']] as const) expect(allowsProof([...types], 'video')).toBe(false);
   });
 
   it('das Vorschaubild liegt neben dem Video', () => {

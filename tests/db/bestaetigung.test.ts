@@ -412,9 +412,9 @@ describe('verboten', () => {
     expect(await onBoard(people.Anna, gameId)).toEqual([]);
   });
 
-  it('V32 Felder ohne Nachweis, mit Foto, Video oder mehreren Nachweisen (#50) gehen nicht per Anfrage', async () => {
+  it('V32 Felder ohne Nachweis, mit Foto oder Video gehen nicht per Anfrage; mehrere Nachweise: mehrere-nachweise.test.ts (#50)', async () => {
     const gameId = await runningGame();
-    for (const cell of [4, 5, 6, 7]) {
+    for (const cell of [4, 5, 7]) {
       expect((await tryAsk(people.Anna, gameId, cell)).error?.message, String(cell)).toBe('confirmation_not_allowed');
     }
     // Und umgekehrt: ein Feld mit Bestätigung nicht mit „Erledigt“ (#6, V17).

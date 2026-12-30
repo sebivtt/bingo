@@ -9,7 +9,7 @@ import {
   removedByLabel,
   withoutMetadata,
 } from '../../src/lib/photoRules';
-import { needsPhoto } from '../../src/lib/playRules';
+import { allowsProof } from '../../src/lib/playRules';
 
 describe('Foto verkleinern (NAW-03)', () => {
   it('höchstens 1600 Pixel an der langen Seite, hoch wie quer, Seitenverhältnis bleibt', () => {
@@ -71,10 +71,12 @@ describe('Wortlaut der Karte', () => {
     expect(removedByLabel('Tom')).toBe('Tom hat dein Foto entfernt.');
   });
 
-  it('nur Felder mit genau „Foto“ gehen per Foto; mehrere Nachweise kommen mit #50 (V36)', () => {
-    expect(needsPhoto(['photo'])).toBe(true);
-    for (const types of [['none'], ['video'], ['confirmation'], ['photo', 'confirmation']] as const) {
-      expect(needsPhoto([...types]), types.join()).toBe(false);
+  it('nur Felder, die ein Foto erlauben, gehen per Foto, auch neben anderen Nachweisen (V36, #50)', () => {
+    for (const types of [['photo'], ['photo', 'confirmation'], ['photo', 'video']] as const) {
+      expect(allowsProof([...types], 'photo'), types.join()).toBe(true);
+    }
+    for (const types of [['none'], ['video'], ['confirmation'], ['video', 'confirmation']] as const) {
+      expect(allowsProof([...types], 'photo'), types.join()).toBe(false);
     }
   });
 });

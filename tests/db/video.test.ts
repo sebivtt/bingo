@@ -333,10 +333,10 @@ describe('wer das nicht darf', () => {
     expect(await evidenceFor(Ben.client, gameId)).toEqual([{ user_id: Ben.id, path: old, seconds: 20 }]);
   });
 
-  it('V41 andere Felder gehen nicht per Video, Video-Felder nicht per Foto und nicht ohne', async () => {
+  it('V41 andere Felder gehen nicht per Video, Video-Felder nicht per Foto und nicht ohne; mehrere Nachweise: mehrere-nachweise.test.ts (#50)', async () => {
     const { Ben } = people;
     const gameId = await runningGame();
-    for (const cell of [3, 4, 5, 6]) {
+    for (const cell of [3, 4, 6]) {
       const task = await taskId(gameId, cell);
       const path = newPath(gameId, Ben.id, task);
       expect(await upload(Ben, path)).not.toBeNull();
