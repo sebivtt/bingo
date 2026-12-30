@@ -438,3 +438,4 @@ Klärung und Szenarien im Issue #73.
 4. **Im eingebauten Browser erscheint die Karte auch nach der Anmeldung nicht,** weil „Zum Home-Bildschirm“ dort meist fehlt. Der Hinweis auf Safari steht nur vor der Anmeldung.
 5. **Schritte anders formuliert als in der Klärung:** Im Safari von iOS 27 gibt es unten keinen Teilen-Knopf mehr. „Teilen“ steckt im Menü neben der Adresse, „Zum Home-Bildschirm“ hinter „Mehr anzeigen“ (im Simulator nachgesehen). Der neue Wortlaut passt zu beiden Fassungen.
 6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Gemerkt wird nur auf dem Gerät, dass der Hinweis geschlossen ist, ohne Personenbezug.
+7. **Bei gesperrtem Gerätespeicher merkt sich die App eine geöffnete Einladung, solange sie offen ist,** damit „Link kopieren“ sie mitkopiert. Nebenbei führt auch die Anmeldung dann zurück zur Einladung, solange die Seite nicht neu lädt. (Unabhängige Prüfung, Befund 1, mittel.)

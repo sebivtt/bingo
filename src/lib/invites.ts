@@ -77,26 +77,31 @@ export async function joinGame(code: string): Promise<{ gameId: string | null; e
 
 const PENDING_KEY = 'bingo.pending-invite';
 
+/** Die gemerkte Einladung, wenn der Speicher des Geräts gesperrt ist; gilt nur, solange die App offen ist (#73). */
+let unstoredInvite: string | null = null;
+
 /**
  * Merkt sich eine geöffnete Einladung auf dem Gerät, damit es nach der Anmeldung zurück zu ihr geht (E3), auch wenn
  * das iPhone die Seite beim Wechsel in die Mail-App neu lädt oder der Link aus der Mail auf die Startseite führt.
  */
 export function storePendingInvite(code: string | null) {
+  unstoredInvite = null;
   try {
     if (code) localStorage.setItem(PENDING_KEY, code);
     else localStorage.removeItem(PENDING_KEY);
   } catch {
-    // Ohne Speicher geht das Beitreten trotzdem, nur führt die Anmeldung danach auf „Meine Spiele“.
+    // Ohne Speicher übersteht die Einladung kein Neuladen, etwa beim Wechsel in die Mail-App.
+    unstoredInvite = code;
   }
 }
 
 /** Die gemerkte Einladung, falls es eine gibt. */
 export function loadPendingInvite(): string | null {
   try {
-    return localStorage.getItem(PENDING_KEY);
+    return localStorage.getItem(PENDING_KEY) ?? unstoredInvite;
   } catch {
-    // Speicher gesperrt: Dann gibt es eben keine gemerkte Einladung.
-    return null;
+    // Speicher gesperrt: Dann gilt, was seit dem Öffnen gemerkt ist.
+    return unstoredInvite;
   }
 }
 
