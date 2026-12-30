@@ -64,6 +64,7 @@ create function public.check_cell(task uuid, phone_time timestamptz default null
   declare
     cell public.board_cells;
     started timestamptz;
+    arrived timestamptz;
     counted timestamptz;
   begin
     select b.checked_at into counted from public.board_cells b
@@ -80,8 +81,10 @@ create function public.check_cell(task uuid, phone_time timestamptz default null
       return cell.checked_at;
     end if;
     select g.started_at into started from public.games g where g.id = cell.game_id;
-    counted := case when phone_time between started and now() then phone_time else now() end;
-    update public.board_cells b set checked_at = counted, arrived_at = now(), entry_id = entry
+    -- Erst nach der Sperre, wie in 20261229170000_confirmations_without_names.sql.
+    arrived := clock_timestamp();
+    counted := case when phone_time between started and arrived then phone_time else arrived end;
+    update public.board_cells b set checked_at = counted, arrived_at = arrived, entry_id = entry
       where b.game_id = cell.game_id and b.user_id = cell.user_id and b.task_id = cell.task_id;
     return counted;
   end
@@ -209,15 +212,16 @@ create or replace function public.add_photo(task uuid, photo text, replaces text
   language plpgsql volatile security definer set search_path = '' as $$
   declare
     since timestamptz := public.own_evidence_since(photo);
+    cell public.board_cells;
   begin
     if since is not null then
       return since;
     end if;
+    cell := public.own_open_cell(task, array['photo'], 'photo_not_allowed', phone_time);
     if photo ~ '\.(thumb\.jpg|mp4|mov)$' then
       raise exception 'photo_missing' using errcode = 'check_violation';
     end if;
-    return public.add_evidence(
-      public.own_open_cell(task, array['photo'], 'photo_not_allowed', phone_time), photo, array[photo], null, replaces, phone_time);
+    return public.add_evidence(cell, photo, array[photo], null, replaces, phone_time);
   end
   $$;
 
@@ -228,16 +232,17 @@ create or replace function public.add_video(
   language plpgsql volatile security definer set search_path = '' as $$
   declare
     since timestamptz := public.own_evidence_since(video);
+    cell public.board_cells;
   begin
     if since is not null then
       return since;
     end if;
+    cell := public.own_open_cell(task, array['video'], 'video_not_allowed', phone_time);
     if video !~ '\.(mp4|mov)$' then
       raise exception 'photo_missing' using errcode = 'check_violation';
     end if;
     return public.add_evidence(
-      public.own_open_cell(task, array['video'], 'video_not_allowed', phone_time),
-      video, array[video, split_part(video, '.', 1) || '.thumb.jpg'], seconds, replaces, phone_time);
+      cell, video, array[video, split_part(video, '.', 1) || '.thumb.jpg'], seconds, replaces, phone_time);
   end
   $$;
 
