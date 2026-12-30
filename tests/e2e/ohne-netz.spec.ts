@@ -240,11 +240,12 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
       const { origin } = new URL(localSupabase().API_URL);
       await page.route((url) => url.origin === origin, (route) => (hangs ? undefined : route.abort('connectionreset')));
       await page.reload();
-      await expect(hello(page, 'Carla')).toBeVisible({ timeout: 12_000 });
-      await expect(entry(page)).toBeVisible({ timeout: 8000 });
+      // Gewartet wird nur einmal; danach weiß die App, dass kein Netz da ist (Prüfung, Befund 4).
+      await expect(hello(page, 'Carla')).toBeVisible({ timeout: 8000 });
+      await expect(entry(page)).toBeVisible({ timeout: 1500 });
       await expect(notice(page)).toHaveText(/^Ohne Netz · Stand von heute/);
       await entry(page).click();
-      await expect(page.getByText('0 von 9 erledigt')).toBeVisible({ timeout: 8000 });
+      await expect(page.getByText('0 von 9 erledigt')).toBeVisible({ timeout: 1500 });
       await checkFor(gameId, people.Carla.id, [4]);
       await page.unrouteAll();
       await expect(page.getByText('1 von 9 erledigt')).toBeVisible({ timeout: 40_000 });
@@ -252,6 +253,85 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
       await expect(page.getByRole('alert')).toHaveCount(0);
     });
   }
+
+  const api = (path = '') => {
+    const { origin } = new URL(localSupabase().API_URL);
+    return (url: URL) => url.origin === origin && url.pathname.includes(path);
+  };
+
+  test('langsames Netz: Erst der gespeicherte Stand, dann der neue; der Hinweis bleibt weg (Prüfung, Befund 1)', async ({ page }) => {
+    test.setTimeout(120_000);
+    const { gameId, people } = await gameWith(page, 'Carla');
+    await expect.poll(async () => (await savedKeys(page)).filter((key) => key.includes(gameId)).length).toBe(4);
+    await checkFor(gameId, people.Carla.id, [4]);
+    await adminClient().from('games').update({ title: 'Skiurlaub 2027 neu' }).eq('id', gameId);
+    await page.route(api('/rest/'), async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 6500));
+      await route.continue().catch(() => undefined);
+    });
+    await page.reload();
+    await expect(notice(page)).toBeVisible({ timeout: 8000 });
+    await expect(entry(page)).toContainText('Skiurlaub 2027 neu', { timeout: 20_000 });
+    await expect(notice(page)).toHaveCount(0);
+    await entry(page).click();
+    await expect(page.getByText('1 von 9 erledigt')).toBeVisible({ timeout: 25_000 });
+    await expect(notice(page)).toHaveCount(0);
+    // Länger als der Abstand, in dem die App nach dem Netz sieht.
+    await page.waitForTimeout(17_000);
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test('eine ältere Antwort überschreibt den gespeicherten eigenen Haken nicht (Prüfung, Befund 7)', async ({ page }) => {
+    const { gameId, people } = await gameWith(page, 'Carla');
+    await expect.poll(async () => (await savedKeys(page)).filter((key) => key.includes(gameId)).length).toBe(4);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let first = true;
+    await page.route(api('/board_cells'), async (route) => {
+      const mine = first && route.request().url().includes(people.Carla.id);
+      if (mine) first = false;
+      const response = await route.fetch();
+      if (mine) await held;
+      await route.fulfill({ response });
+    });
+    await page.reload();
+    await expect.poll(() => first).toBe(false);
+    await entry(page).click();
+    await cell(page, 4).click();
+    await button(page, 'Erledigt').click();
+    await expect(cell(page, 4)).toHaveAccessibleName(/erledigt/);
+    const savedChecks = () =>
+      page.evaluate((key) => (localStorage.getItem(key)!.match(/"checkedAt":"/g) ?? []).length, `bingo.saved.game.${gameId}`);
+    await expect.poll(savedChecks).toBeGreaterThan(0);
+    release();
+    await page.waitForTimeout(1500);
+    expect(await savedChecks()).toBeGreaterThan(0);
+  });
+
+  test('zwei Ladevorgänge zugleich: „Du wurdest aus diesem Spiel entfernt.“ steht nur einmal da (Prüfung, Befund 8)', async ({ page, context }) => {
+    const { gameId, people } = await gameWith(page, 'Carla');
+    await expect.poll(async () => (await savedKeys(page)).filter((key) => key.includes(gameId)).length).toBe(4);
+    await context.setOffline(true);
+    await expect(notice(page)).toBeVisible();
+    const { error } = await people.Tom.client.rpc('remove_player', { game: gameId, player: people.Carla.id });
+    expect(error).toBeNull();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let asked = 0;
+    await page.route(api('/was_removed'), async (route) => {
+      if (route.request().method() === 'POST') asked += 1;
+      await held;
+      await route.continue();
+    });
+    await context.setOffline(false);
+    await expect.poll(() => asked).toBe(1);
+    await returnToApp(page);
+    await expect.poll(() => asked).toBe(2);
+    release();
+    await expect(page.getByText(REMOVED)).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(page.getByText(REMOVED)).toHaveCount(1);
+  });
 });
 
 test.describe('S49 Netz kommt zurück, App offen', () => {
@@ -300,7 +380,70 @@ test.describe('S49 Netz kommt zurück, App offen', () => {
   });
 });
 
+test.describe('Nach dem Zurückkehren (Prüfung, Befunde 2 und 3)', () => {
+  test('was beim Zurückkehren ins offene Spiel zu sehen war, ist auch ohne Netz noch da', async ({ page: first, context }) => {
+    const { gameId, people } = await gameWith(first, 'Carla');
+    await loadWithNet(first, gameId);
+    await entry(first).click();
+    await expect(first.getByText('0 von 9 erledigt')).toBeVisible();
+    await checkAs(people.Ben, gameId, 5);
+    await returnToApp(first);
+    await expect(section(first, 'Verlauf').getByRole('listitem')).toHaveCount(1);
+    await first.waitForTimeout(1500);
+    const page = await reopenOffline(first, context);
+    await entry(page).click();
+    await expect(section(page, 'Verlauf').getByRole('listitem')).toHaveCount(1);
+  });
+
+  test('Spiel in Vorbereitung: Wer inzwischen beigetreten ist, steht nach dem Funkloch in der Liste', async ({ page: first, context }) => {
+    const { gameId } = await gameWith(first, 'Tom', false);
+    await entry(first).click();
+    const list = first.getByRole('list', { name: 'Mitspieler' }).getByRole('listitem');
+    await expect(list).toHaveCount(4);
+    await context.setOffline(true);
+    await expect(notice(first)).toBeVisible();
+    await addPlayer(gameId, await createAccount(uniqueEmail('dora'), 'Dora'));
+    await context.setOffline(false);
+    await expect(notice(first)).toHaveCount(0);
+    await expect(list).toHaveCount(5);
+  });
+});
+
 test.describe('S50 neue Fassung der App', () => {
+  test('das Netz reißt nach der Seite ab: Die gespeicherte Fassung öffnet sich, keine leere Seite (Prüfung, Befund 5)', async ({ page, context }) => {
+    const server = await serveApp();
+    try {
+      await page.goto(server.url);
+      await appSaved(page);
+      server.publish('Neue Fassung');
+      server.stallAssets();
+      const next = await context.newPage();
+      await next.goto(server.url, { waitUntil: 'commit' });
+      await expect(next.getByLabel('Deine Mail-Adresse')).toBeVisible({ timeout: 10_000 });
+      await expect(next).toHaveTitle('Pisten-Bingo');
+    } finally {
+      server.close();
+    }
+  });
+
+  test('fehlt eine Datei der neuen Fassung, bleibt die alte ganz (Prüfung, Befund 6)', async ({ page, context }) => {
+    const server = await serveApp();
+    try {
+      await page.goto(server.url);
+      await appSaved(page);
+      server.publish('Neue Fassung');
+      server.loseScript();
+      await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.update());
+      await page.waitForTimeout(1500);
+      expect(await page.evaluate(async () => (await (await caches.match('/'))!.text()).includes('Neue Fassung'))).toBe(false);
+      const next = await context.newPage();
+      await next.goto(server.url);
+      await expect(next.getByLabel('Deine Mail-Adresse')).toBeVisible({ timeout: 10_000 });
+    } finally {
+      server.close();
+    }
+  });
+
   test('beim nächsten Öffnen mit Netz da, danach auch ohne Netz; keine alte bleibt hängen', async ({ page: first, context }) => {
     const server = await serveApp();
     try {

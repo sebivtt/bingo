@@ -1,6 +1,6 @@
 // Ein kleiner Server für die fertig gebaute App, dessen Fassung sich im Test austauschen lässt (Issue #40, S50).
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -36,18 +36,16 @@ export async function serveApp() {
   const folder = mkdtempSync(join(tmpdir(), 'bingo-app-'));
   cpSync('dist', folder, { recursive: true });
   let delay = 0;
+  let stalled = false;
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
-    const file = extname(path) ? path : '/index.html';
+    // Ein Funkloch mitten im Laden: Die Seite kam noch an, ihre Programmdateien nicht mehr.
+    if (stalled && path.startsWith('/assets/')) return;
+    // Wie beim Hosting (wrangler.jsonc) zeigt jede Adresse, die es nicht gibt, die App-Seite, auch die einer Datei.
+    const file = extname(path) && existsSync(join(folder, path)) ? path : '/index.html';
     const answer = () => {
-      try {
-        const content = readFileSync(join(folder, file));
-        response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
-        response.end(content);
-      } catch {
-        // Eine Datei der vorigen Fassung gibt es nach dem Veröffentlichen nicht mehr.
-        response.writeHead(404).end();
-      }
+      response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+      response.end(readFileSync(join(folder, file)));
     };
     if (file === '/index.html' && delay > 0) setTimeout(answer, delay);
     else answer();
@@ -58,6 +56,15 @@ export async function serveApp() {
     publish: (title: string) => publish(folder, title),
     slow: (milliseconds: number) => {
       delay = milliseconds;
+    },
+    /** Ab jetzt bleiben Programmdateien ohne Antwort. */
+    stallAssets: () => {
+      stalled = true;
+    },
+    /** Die Programmdatei fehlt, etwa mitten in einer Veröffentlichung. */
+    loseScript: () => {
+      const assets = join(folder, 'assets');
+      for (const name of readdirSync(assets)) if (name.endsWith('.js')) rmSync(join(assets, name));
     },
     close: () => {
       server.closeAllConnections();
