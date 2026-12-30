@@ -439,3 +439,23 @@ Klärung und Szenarien im Issue #73.
 5. **Schritte anders formuliert als in der Klärung:** Im Safari von iOS 27 gibt es unten keinen Teilen-Knopf mehr. „Teilen“ steckt im Menü neben der Adresse, „Zum Home-Bildschirm“ hinter „Mehr anzeigen“ (im Simulator nachgesehen). Der neue Wortlaut passt zu beiden Fassungen.
 6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Gemerkt wird nur auf dem Gerät, dass der Hinweis geschlossen ist, ohne Personenbezug.
 7. **Bei gesperrtem Gerätespeicher merkt sich die App eine geöffnete Einladung, solange sie offen ist,** damit „Link kopieren“ sie mitkopiert. Nebenbei führt auch die Anmeldung dann zurück zur Einladung, solange die Seite nicht neu lädt. (Unabhängige Prüfung, Befund 1, mittel.)
+
+## 2026-12-30 Foto als Nachweis und Verlauf (#9)
+
+NAW-01 und NAW-05 bekommen in `docs/anforderungen.md` die Sätze aus dem Issue #9 (von Sebastian am 04.12.2026 freigegeben, Frage 7 im „Protokoll der Klärung (04.12.2026)“ in #9). Klärung und Szenarien im Issue.
+
+**Von Sebastian entschieden** (30.12.2026, „Mit löschen“, Frage 2 im Protokoll von `sebivtt/scpp-homepage#111`): Wird das Konto eines Erstellers gelöscht, verschwinden mit seinen Spielen auch die Fotos aller Mitspieler darin.
+
+### Von der KI entschieden
+
+1. **Datei im Speicher, Zuordnung in der Datenbank:** Der Speicher `evidence` ist nicht öffentlich. Welche Datei als Foto eines Felds gilt, steht in der Tabelle `evidence`, höchstens eine je Feld; ändern lässt sie sich nur über Funktionen. Der Haken kommt erst mit diesem Eintrag. Bricht das Hochladen vorher ab, bleibt das Feld offen.
+2. **Nichts wird überschrieben:** Jedes Foto bekommt einen eigenen Dateinamen. Ersetzen legt eine neue Datei an und löscht danach die alte. Entfernt der Ersteller das Foto im selben Moment, zählt, was zuerst ankommt; der andere liest „Das Foto hat sich inzwischen geändert.“
+3. **Die App räumt den Speicher auf:** Die Datenbank kann Dateien nicht selbst löschen. Scheitert das Löschen im Funkloch oder wird jemand entfernt, holt es die App beim nächsten Öffnen nach, bei der Person selbst oder beim Ersteller. Dateien aus gelöschten Konten und Spielen darf jede angemeldete App löschen, weil sonst niemand mehr da ist, der es dürfte; ansehen kann sie dabei niemand. Verworfen: ein eigener Dienst auf dem Server, der nachts aufräumt (mehr Technik und ein geheimer Schlüssel im Betrieb).
+4. **Reste eines abgebrochenen Hochladens gelten erst nach einer Stunde als übrig.** Vorher könnte es ein Foto sein, das gerade noch hochlädt.
+5. **Metadaten doppelt entfernt:** Beim Verkleinern wird das Bild neu gemalt, damit sind Ortsangaben weg. Safari schreibt danach einen eigenen Block mit Farbraum und Größe hinein; auch den entfernt die App.
+6. **Links gelten eine Stunde, und Zwischenspeicher sollen Fotos nicht länger behalten.** Laut Anleitung von Supabase kann dessen Zwischenspeicher einen Link trotzdem noch nach dem Ablauf beantworten, solange die Datei besteht; wird sie gelöscht, ist sie auf der Stufe „Pro“ nach etwa einer Minute auch dort weg. Wer mitspielt und sich auskennt, kann sich an der App vorbei auch selbst einen länger gültigen Link machen; der Speicher prüft die Dauer nicht. Beides betrifft nur Fotos, die diese Person ohnehin ansehen und weitergeben konnte, und endet, sobald die Datei gelöscht ist.
+7. **Wer bestätigt hat, sehen im Verlauf alle Mitspieler** (Wortlaut im Issue). Auf fremden Brettern bleibt der Name wie bisher verborgen („Bestätigung durch einen Mitspieler (#8)“, Nr. 2).
+8. **Verlauf nach dem Neuladen:** so weit aufgeklappt wie vorher, höchstens 199 Einträge; „Mehr laden“ zeigt den Rest.
+9. **Zusätzlicher Wortlaut:** „Das Foto hat sich inzwischen geändert.“, „Das Foto lädt gerade nicht.“ und nach dem Spielende der Knopf „Foto löschen“, weil „Doch nicht erledigt“ dann nicht mehr stimmt.
+10. **Datenschutzerklärung der Vereinsseite:** Ihr Abschnitt „Bingo“ nennt Fotos, wer sie sieht, Ort, Dauer und Löschen schon (`sebivtt/scpp-homepage#111`); ein weiteres Issue ist nicht nötig.
+11. **Befunde der unabhängigen Prüfung:** Befund 1 (mittel): Fotos im Verlauf blieben nach einem Funkloch oder nach über einer Stunde kaputt, bis man das Spiel neu öffnete; jetzt holt die App beim Zurückkehren neue Links. Befund 2 (mittel): Safari las ein Video als Foto. Befund 4 (gering): lange gültige Links, siehe Nr. 6. Befund 5 (gering): „Mehr laden“ während des Neuladens konnte Einträge verschlucken. Bewusst nicht behoben, Befund 3 (gering): Wer an der App vorbei die eigene Datei genau beim Eintragen löscht, hat ein erledigtes Feld ohne Foto. Das gelingt nur mit Absicht und bringt nicht mehr als ein schwarzes Bild.

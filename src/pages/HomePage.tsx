@@ -3,6 +3,7 @@ import { winnerSummary, type GameWinner } from '../lib/bingoRules';
 import { bingoLine, type NewBingo, type OpenRequest } from '../lib/confirmationRules';
 import { loadNewBingos, loadOpenRequests, markVisit } from '../lib/confirmations';
 import { listGames } from '../lib/games';
+import { deleteLeftovers } from '../lib/photos';
 import { sortGames, summaryLine, type Game } from '../lib/gameRules';
 import { loadWinners } from '../lib/standings';
 import { ConfirmationRequests } from './ConfirmationRequests';
@@ -37,7 +38,8 @@ type GamesState =
  * `retry` lädt nach einer Meldung neu.
  * Beim Zurückkehren in die App lädt es neu (Prüfung zu #7, Befund 4). Scheitert das, bleibt die Liste ohne Meldung
  * stehen: Angetippt hat man nichts, und das nächste Zurückkehren versucht es wieder. Der Besuch ist erst vermerkt, wenn
- * die Seite geladen ist; sonst ginge ein neues Bingo im Funkloch verloren.
+ * die Seite geladen ist; sonst ginge ein neues Bingo im Funkloch verloren. Danach räumt die App liegen gebliebene
+ * Dateien aus dem Speicher (#9, G44).
  */
 function useMyGames(visit: VisitMemory) {
   const [state, setState] = useState<GamesState>({ status: 'loading' });
@@ -59,6 +61,7 @@ function useMyGames(visit: VisitMemory) {
         setState({ status: 'loaded', games, winners, requests, bingos: found.bingos });
         visit.setSince(found.since);
         if (found.until) void markVisit(found.until);
+        void deleteLeftovers();
       });
     };
     const returned = () => {

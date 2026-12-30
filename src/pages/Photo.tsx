@@ -1,0 +1,73 @@
+import { useEffect, useRef, useState } from 'react';
+import { PHOTO_MESSAGES } from '../lib/photoRules';
+import { forgetLink, photoLinks } from '../lib/photos';
+
+/** Stand der Links zu Fotos: `undefined` heißt, die App holt ihn noch; `null`, er ließ sich nicht holen. */
+export type LinkOf = (photo: string) => string | null | undefined;
+
+/**
+ * Holt Links zu diesen Fotos und noch einmal, sobald sich `photos` oder `renew` ändert: die, die vorher scheiterten, und
+ * die, die bald ablaufen. `renew` ist der zuletzt geladene Stand, zu dem die Fotos gehören.
+ */
+export function usePhotoLinks(photos: string[], renew?: unknown): LinkOf {
+  const [links, setLinks] = useState<{ known: Map<string, string>; asked: Set<string> }>({
+    known: new Map(),
+    asked: new Set(),
+  });
+  const wanted = photos.join(' ');
+  useEffect(() => {
+    const paths = wanted === '' ? [] : wanted.split(' ');
+    if (paths.length === 0) return;
+    let active = true;
+    void photoLinks(paths).then((known) => {
+      if (active) setLinks({ known, asked: new Set(paths) });
+    });
+    return () => {
+      active = false;
+    };
+  }, [wanted, renew]);
+  return (photo) => links.known.get(photo) ?? (links.asked.has(photo) ? null : undefined);
+}
+
+type PhotoProps = { link: string | null | undefined; label: string; className: string };
+
+/** Ein Foto; bis es da ist, ein leerer Rahmen, und statt eines kaputten Bilds ein Satz. */
+export function Photo({ link, label, className }: PhotoProps) {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (link === null || (link !== undefined && broken === link)) {
+    return <span className="photo-missing">{PHOTO_MESSAGES.unavailable}</span>;
+  }
+  if (link === undefined) return <span className={`${className} photo-loading`} aria-busy="true" />;
+  const onError = () => {
+    forgetLink(link);
+    setBroken(link);
+  };
+  return <img src={link} alt={label} className={className} loading="lazy" onError={onError} />;
+}
+
+type ViewerProps = { link: string; label: string; title: string; onClose: () => void };
+
+/** Ein Foto bildschirmfüllend (S36), als echtes Fenster des Browsers; `title` ist die Zeile aus dem Verlauf. */
+export function PhotoViewer({ link, label, title, onClose }: ViewerProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="photo-viewer"
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <Photo link={link} label={label} className="photo-full" />
+      <button type="button" onClick={onClose}>
+        Schließen
+      </button>
+    </dialog>
+  );
+}
