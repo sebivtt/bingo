@@ -410,6 +410,44 @@ test.describe('wenn etwas nicht klappt', () => {
     await expect(cell(page)).toHaveAccessibleName(/erledigt/);
   });
 
+  test('G30 die Aufnahme geht nicht verloren: „Nochmal hochladen“ auch nach dem Schließen der Karte (Prüfung, Befund 1)', async ({ page }) => {
+    await fakeCamera(page);
+    const { gameId } = await runningGame(page, 'Ben');
+    await openGame(page);
+    await page.route(VIDEO_UPLOAD, (route) => route.abort());
+    await startRecorder(page);
+    await record(page);
+    await recorder(page).getByRole('button', { name: 'Verwenden' }).click();
+    await expect(card(page).getByRole('alert')).toBeVisible();
+    await expect(card(page).getByRole('button', { name: 'Nochmal hochladen' })).toBeVisible();
+    await card(page).getByRole('button', { name: 'Schließen' }).click();
+    await page.unrouteAll();
+    await cell(page).click();
+    await card(page).getByRole('button', { name: 'Nochmal hochladen' }).click();
+    await expect(cell(page)).toHaveAccessibleName(/erledigt/);
+    expect(await askedFor(page)).toHaveLength(1);
+    await expect.poll(() => filesOf(gameId)).toHaveLength(2);
+    await cell(page).click();
+    await expect(thumb(page)).toBeVisible();
+    await expect(card(page).getByRole('button', { name: 'Nochmal hochladen' })).toHaveCount(0);
+  });
+
+  test('Auswahl abgebrochen oder Escape bei der Aufnahme: Die Karte bleibt offen (Prüfung, Befund 2)', async ({ page }) => {
+    await fakeCamera(page);
+    await runningGame(page, 'Ben');
+    await openGame(page);
+    await cell(page).click();
+    // So meldet der Browser, dass man die Auswahl ohne Datei schließt.
+    await card(page).locator('input[type=file]').evaluate((input) => input.dispatchEvent(new Event('cancel', { bubbles: true })));
+    await expect(card(page).getByRole('button', { name: 'Video aufnehmen' })).toBeVisible();
+    await card(page).getByRole('button', { name: 'Video aufnehmen' }).click();
+    await expect(recorder(page).getByRole('button', { name: 'Aufnahme starten' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(recorder(page)).toHaveCount(0);
+    await expect(card(page)).toBeVisible();
+    expect(await cameraRuns(page)).toBe(false);
+  });
+
   test('G30 der Upload bricht ab: Meldung, Feld offen, auch das Vorschaubild bleibt nicht liegen', async ({ page }) => {
     const { gameId, people } = await runningGame(page, 'Ben');
     await openGame(page);

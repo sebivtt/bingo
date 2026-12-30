@@ -78,6 +78,19 @@ describe('Ortsangaben und andere Zusatzangaben entfernen (S42)', () => {
     expect(Buffer.from(withoutVideoMetadata(extended)!).includes(MARK)).toBe(false);
   });
 
+  it('auch unbekannte Blöcke mitten in der Beschreibung gehen (Prüfung, Befund 3)', () => {
+    const start = original.indexOf('moov') - 4;
+    const end = start + original.readUInt32BE(start);
+    for (const type of ['loci', 'smta', 'xyz ']) {
+      const extra = box(type, MARK);
+      const extended = Buffer.concat([original.subarray(0, end), extra, original.subarray(end)]);
+      extended.writeUInt32BE(end - start + extra.length, start);
+      const cleaned = withoutVideoMetadata(extended);
+      expect(cleaned).not.toBeNull();
+      expect(Buffer.from(cleaned!).includes(MARK)).toBe(false);
+    }
+  });
+
   it('was sich nicht sicher säubern lässt, kommt nicht durch', () => {
     const cut = original.subarray(0, original.length - 100);
     for (const file of [Buffer.from('kein Video'), Buffer.alloc(0), cut, box('ftyp', 'qt  '), Buffer.concat([original, box('moof', MARK)])]) {
