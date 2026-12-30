@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { cellNumber, proofLabel, type Cell, type Task } from '../lib/boardRules';
-import { PLAY_MESSAGES, canCheckHere, needsConfirmation, needsPhoto, needsVideo, type BoardCell } from '../lib/playRules';
+import type { Noun } from '../lib/photoRules';
+import { PLAY_MESSAGES, allowsProof, canCheckHere, isConfirmed, type BoardCell } from '../lib/playRules';
 import { CheckButton, UncheckButton, type SaveAction } from './CardActions';
 import { ConfirmationCard, type ConfirmationActions } from './ConfirmationCard';
 import { OtherPhotoCard, OwnPhotoCard, type PhotoActions } from './PhotoCard';
@@ -32,8 +33,9 @@ type Props = {
 
 /**
  * Karte eines Felds (Issue #6): die ganze Aufgabe, bei jeder Größe; auf dem eigenen Brett dazu der Nachweis und, bei
- * Nachweis „keiner“, „Erledigt“ bzw. „Doch nicht erledigt“ mit Rückfrage, bei „Bestätigung“ die Anfrage (#8), bei
- * „Foto“ das Foto (#9) und bei „Video“ das Video (#10), beides auch auf fremden Brettern. Ein echtes Fenster des Browsers (`dialog`), wie das Fenster beim Füllen (#33).
+ * Nachweis „keiner“, „Erledigt“ bzw. „Doch nicht erledigt“ mit Rückfrage, sonst alle erlaubten Wege (#50): Foto (#9),
+ * Video (#10) und Bestätigung (#8). Fotos und Videos sind auch auf fremden Brettern zu sehen. Ein echtes Fenster des
+ * Browsers (`dialog`), wie das Fenster beim Füllen (#33).
  */
 export function PlayCard(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -102,49 +104,60 @@ function OtherTask({ task, own, other, photos }: Props & { task: Task }) {
   );
 }
 
-/** Der Teil der eigenen Karte, der vom Nachweis abhängt: Bestätigung (#8), Foto (#9), Video (#10) oder einfach abhaken (#6). */
-function ProofPart(props: Props & { task: Task; checked: boolean }) {
-  const { task, own, checked } = props;
-  const playing = props.mode === 'play';
-  if (needsConfirmation(task.proofTypes)) {
-    return (
-      <ConfirmationCard
-        {...props.confirming}
-        text={task.text}
-        checked={checked}
-        confirmation={own?.confirmation ?? null}
-        playing={playing}
-        onUncheck={props.onUncheck}
-      />
-    );
-  }
-  if (needsPhoto(task.proofTypes) || needsVideo(task.proofTypes)) return <EvidencePart {...props} />;
-  return <PlainCheck {...props} />;
+/** Was ein Feld von Foto und Video erlaubt, in der Reihenfolge der Karte. */
+function allowedNouns({ proofTypes }: Task): Noun[] {
+  return [...(allowsProof(proofTypes, 'photo') ? (['Foto'] as const) : []), ...(allowsProof(proofTypes, 'video') ? (['Video'] as const) : [])];
 }
 
-/** Foto (#9) oder Video (#10) auf der eigenen Karte. */
-function EvidencePart({ task, own, checked, mode, photos, creatorName }: Props & { task: Task; checked: boolean }) {
+/**
+ * Der Teil der eigenen Karte, der vom Nachweis abhängt: einfach abhaken (#6) oder alle erlaubten Wege (#50). Ist das
+ * Feld erledigt, zeigen beide Teile nur, was zum benutzten Weg gehört.
+ */
+function ProofPart(props: Props & { task: Task; checked: boolean }) {
+  const { task, own, checked } = props;
+  if (canCheckHere(task.proofTypes)) return <PlainCheck {...props} />;
+  const nouns = allowedNouns(task);
+  const confirmed = checked && (nouns.length === 0 || isConfirmed(own));
+  const evidence = nouns.length > 0 && <EvidencePart {...props} nouns={nouns} confirmed={confirmed} />;
+  if (!allowsProof(task.proofTypes, 'confirmation')) return evidence;
+  return (
+    <ConfirmationCard
+      {...props.confirming}
+      text={task.text}
+      done={checked ? (confirmed ? 'confirmed' : 'otherwise') : null}
+      confirmation={own?.confirmation ?? null}
+      playing={props.mode === 'play'}
+      onUncheck={props.onUncheck}
+    >
+      {evidence}
+    </ConfirmationCard>
+  );
+}
+
+type EvidencePartProps = Props & { task: Task; checked: boolean; nouns: Noun[]; confirmed: boolean };
+
+/** Foto (#9) und Video (#10) auf der eigenen Karte. */
+function EvidencePart({ task, own, checked, mode, photos, creatorName, nouns, confirmed }: EvidencePartProps) {
   return (
     <OwnPhotoCard
       {...photos}
-      noun={needsVideo(task.proofTypes) ? 'Video' : 'Foto'}
+      nouns={nouns}
       text={task.text}
       photo={own?.photo ?? null}
       seconds={own?.seconds ?? null}
-      checked={checked}
+      done={checked ? (confirmed ? 'otherwise' : 'evidence') : null}
       playing={mode === 'play'}
-      removedBy={own?.photoRemoved ? creatorName : null}
+      removed={own?.removed ? { noun: own.removed, by: creatorName } : null}
     />
   );
 }
 
-/** Stand und Knopf eines Felds, das man selbst abhakt (#6); Felder mit mehreren Nachweisen haben noch keinen Knopf (#50). */
+/** Stand und Knopf eines Felds ohne Nachweis, das man selbst abhakt (#6). */
 function PlainCheck({ task, checked, mode, onCheck, onUncheck }: Props & { task: Task; checked: boolean }) {
-  const editable = mode === 'play' && canCheckHere(task.proofTypes);
   return (
     <>
       {checked && <p className="card-done">Erledigt</p>}
-      {editable && (checked ? <UncheckButton text={task.text} onUncheck={onUncheck} /> : <CheckButton onCheck={onCheck} />)}
+      {mode === 'play' && (checked ? <UncheckButton text={task.text} onUncheck={onUncheck} /> : <CheckButton onCheck={onCheck} />)}
     </>
   );
 }

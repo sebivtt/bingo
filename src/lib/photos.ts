@@ -1,4 +1,5 @@
 import { MESSAGES, type ActionResult } from './auth';
+import { alreadyAnswered } from './confirmationRules';
 import { run } from './games';
 import { shrinkPhoto } from './photoFile';
 import { PHOTO_MESSAGES } from './photoRules';
@@ -32,6 +33,8 @@ const refusals = (messages: { uploadFailed: string; changed: string }): Refusals
   photo_changed: () => messages.changed,
   photo_gone: () => messages.changed,
   game_ended: () => PLAY_MESSAGES.gameOver,
+  // Jemand hat bestätigt, während es hochlud (#50, M14).
+  already_confirmed: (name) => alreadyAnswered('confirmed', name),
 });
 
 /** Zu welchem eigenen Feld ein Foto oder Video gehört; `replaces` ist das bisherige, falls es eins gibt. */

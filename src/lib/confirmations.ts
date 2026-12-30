@@ -8,9 +8,11 @@ import {
   type OpenRequest,
 } from './confirmationRules';
 import { run } from './games';
+import { PHOTO_MESSAGES } from './photoRules';
 import { PLAY_MESSAGES } from './playRules';
 import { callOrRefuse, type Refusals } from './refusals';
 import { supabase } from './supabase';
+import { VIDEO_MESSAGES } from './videoRules';
 
 // Zugang der App zu Anfragen um Bestätigung und zu „Neu seit deinem letzten Besuch“ (Issue #8). Wer fragen, antworten
 // und was sehen darf, entscheidet die Datenbank selbst (supabase/migrations/20261229160000_confirmations.sql).
@@ -46,6 +48,9 @@ const REFUSALS: Refusals = {
   request_expired: () => CONFIRMATION_MESSAGES.expired,
   witness_not_player: () => CONFIRMATION_MESSAGES.witnessGone,
   game_ended: () => PLAY_MESSAGES.gameOver,
+  // Auf einem anderen Gerät ist das Feld inzwischen mit Foto oder Video erledigt (#50).
+  photo_changed: () => PHOTO_MESSAGES.changed,
+  video_changed: () => VIDEO_MESSAGES.changed,
 };
 
 /** Ergebnis einer Änderung; `refused`: Inzwischen gilt etwas anderes, die Anzeige gehört neu geladen. */

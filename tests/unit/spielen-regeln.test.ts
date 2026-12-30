@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '../../src/lib/boardRules';
 import {
   PLAY_MESSAGES,
+  allowsProof,
   canCheckHere,
   doneLabel,
   endDatePassed,
+  isConfirmed,
   parkedNotice,
   placeOnBoard,
   startQuestion,
@@ -99,5 +101,28 @@ describe('eigene Anordnung', () => {
 
   it('eine Aufgabe, die die App (noch) nicht kennt, fehlt einfach', () => {
     expect(placeOnBoard([], [cellOf('a', 0, 0)])).toEqual([]);
+  });
+});
+
+describe('mehrere erlaubte Nachweise (#50)', () => {
+  it('M1 jeder erlaubte Nachweis ist ein Weg, andere nicht', () => {
+    expect(allowsProof(['photo', 'confirmation'], 'photo')).toBe(true);
+    expect(allowsProof(['photo', 'confirmation'], 'confirmation')).toBe(true);
+    expect(allowsProof(['photo', 'confirmation'], 'video')).toBe(false);
+    expect(allowsProof(['none'], 'confirmation')).toBe(false);
+  });
+
+  it('M11 mit mehreren Nachweisen gibt es kein „Erledigt“ ohne Nachweis', () => {
+    expect(canCheckHere(['photo', 'confirmation'])).toBe(false);
+  });
+
+  it('bestätigt ist ein Feld nur, wenn es erledigt ist und die Bestätigung zählt; sonst war es Foto oder Video', () => {
+    const confirmation = { requestId: 'a', witness: null, answeredBy: null, reason: null };
+    const done = cellOf('x', 0, 0, '2027-03-06T14:00:00Z');
+    expect(isConfirmed({ ...done, confirmation: { ...confirmation, status: 'confirmed' } })).toBe(true);
+    expect(isConfirmed({ ...done, photo: 'a.jpg' })).toBe(false);
+    expect(isConfirmed(done)).toBe(false);
+    expect(isConfirmed({ ...done, checkedAt: null, confirmation: { ...confirmation, status: 'open' } })).toBe(false);
+    expect(isConfirmed(undefined)).toBe(false);
   });
 });

@@ -276,6 +276,7 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 - [ ] Um Bestätigung bitten; eine andere Person sieht die Anfrage und bestätigt.
 - [ ] Ein Foto aufnehmen und eines aus der Mediathek wählen; beide sind im Verlauf bei den anderen zu sehen (#9).
 - [ ] Ein Video in der App aufnehmen und eines aus der Mediathek wählen; beide laufen bei den anderen mit Ton (#10).
+- [ ] Bei einem Feld mit Foto oder Bestätigung erst um Bestätigung bitten, dann doch ein Foto hinzufügen: Es ist sofort erledigt, und die Anfrage ist bei den anderen weg (#50).
 - [ ] Eine volle Reihe schaffen: Das Bingo erscheint bei allen, der Gewinner stimmt.
 - [ ] Am Tag nach dem Enddatum nach 12:00 Uhr: Das Spiel ist beendet, die Rangliste endgültig und bei allen gleich.
 

@@ -9,22 +9,22 @@ import {
 } from '../lib/photoRules';
 import type { VideoSource } from '../lib/videoFile';
 import { uploadingVideo } from '../lib/videoRules';
-import { ActionMessage, ConfirmedAction, type SaveAction } from './CardActions';
+import { ActionMessage, ConfirmedAction, useAction, type SaveAction } from './CardActions';
 import { Photo, usePhotoLinks } from './Photo';
 import { VideoButton, filesOfVideo } from './Video';
 import { VideoRecorder } from './VideoRecorder';
 
 /**
- * Stand des Hochladens zu einem Feld; die Meldung bleibt bis zum nächsten Versuch oder bis die Karte zugeht. `percent`
+ * Stand des Hochladens zu einem Feld, `noun`: Foto oder Video; die Meldung bleibt bis zum nächsten Versuch oder bis die Karte zugeht. `percent`
  * gibt es nur bei Videos (#10). `retry` ist ein Video, dessen Hochladen scheiterte: Eine Aufnahme aus der App gibt es
  * sonst nirgends, sie ginge verloren.
  */
-export type Upload = { busy: boolean; message: string | null; percent?: number; retry?: EvidenceSource };
+export type Upload = { noun: Noun; busy: boolean; message: string | null; percent?: number; retry?: EvidenceSource };
 
 /** Was hochgeladen werden soll: ein Foto oder ein Video. */
 export type EvidenceSource = { photo: File } | { video: VideoSource };
 
-/** Was die Karte eines Felds mit Foto oder Video tun kann. */
+/** Was die Karte eines Felds tun kann, das Foto oder Video erlaubt. */
 export type PhotoActions = {
   /** Fehlt, solange für dieses Feld nichts hochlädt oder gescheitert ist. */
   upload: Upload | undefined;
@@ -89,8 +89,11 @@ function ChoosePhoto({ replacing, onChoose }: ChooseProps) {
   return <FileButton label={label} accept="image/*" outline={replacing} onFile={(photo) => onChoose({ photo })} />;
 }
 
-/** „Video aufnehmen“ und „Aus Mediathek wählen“ (#10, S39, S42); gibt es schon eins, erst nach „Video ersetzen“ (S43). */
-function ChooseVideo({ replacing, onChoose }: ChooseProps) {
+/**
+ * „Video aufnehmen“ und „Aus Mediathek wählen“ (#10, S39, S42); gibt es schon eins, erst nach „Video ersetzen“ (S43).
+ * Erlaubt das Feld auch Fotos, heißt es „Video aus Mediathek wählen“; sonst suchte man dort ein Foto aus (#50).
+ */
+function ChooseVideo({ replacing, onChoose, besidePhoto }: ChooseProps & { besidePhoto: boolean }) {
   const [open, setOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -117,7 +120,12 @@ function ChooseVideo({ replacing, onChoose }: ChooseProps) {
       >
         Video aufnehmen
       </button>
-      <FileButton label="Aus Mediathek wählen" accept="video/*" outline onFile={(file) => onChoose({ video: { file, seconds: null } })} />
+      <FileButton
+        label={besidePhoto ? 'Video aus Mediathek wählen' : 'Aus Mediathek wählen'}
+        accept="video/*"
+        outline
+        onFile={(file) => onChoose({ video: { file, seconds: null } })}
+      />
       {recording && (
         <VideoRecorder
           onUse={(clip) => {
@@ -161,40 +169,62 @@ function Uploading({ noun, percent = 0 }: { noun: Noun; percent?: number }) {
 }
 
 type OwnProps = PhotoActions & {
-  /** Was das Feld verlangt. */
-  noun: Noun;
+  /** Was das Feld davon erlaubt, Foto vor Video. */
+  nouns: Noun[];
   text: string;
   photo: string | null;
   seconds: number | null;
-  checked: boolean;
+  /** Womit das Feld erledigt ist: mit Foto oder Video, über eine Bestätigung (#50) oder noch gar nicht. */
+  done: 'evidence' | 'otherwise' | null;
   /** Nach dem Ende lässt sich das Foto oder Video nur noch löschen; der Haken bleibt (S35, V35, S46, V40). */
   playing: boolean;
-  /** Name des Erstellers, wenn er das Foto oder Video entfernt hat (S34, S45). */
-  removedBy: string | null;
+  /** Was der Ersteller entfernt hat, und wie er heißt (S34, S45). */
+  removed: { noun: Noun; by: string } | null;
 };
 
-/** Die Knöpfe der eigenen Karte: nochmal hochladen, hinzufügen oder ersetzen, löschen. */
-function OwnActions({ noun, text, photo, playing, upload, onChoose, onRemove }: OwnProps) {
-  const Choose = noun === 'Video' ? ChooseVideo : ChoosePhoto;
+type WaysProps = Pick<OwnProps, 'nouns' | 'upload' | 'onChoose'> & { current: Noun | null };
+
+/**
+ * Hinzufügen oder ersetzen. Ersetzt wird nur Foto durch Foto und Video durch Video; für den anderen Weg muss das Feld
+ * erst wieder offen sein (#50).
+ */
+function ChooseWays({ nouns, current, upload, onChoose }: WaysProps) {
+  const offers = (noun: Noun) => (current ? current === noun : nouns.includes(noun));
+  return (
+    <>
+      {offers('Video') && upload?.retry && <RetryUpload source={upload.retry} onChoose={onChoose} />}
+      {offers('Foto') && <ChoosePhoto replacing={current !== null} onChoose={onChoose} />}
+      {offers('Video') && <ChooseVideo replacing={current !== null} onChoose={onChoose} besidePhoto={nouns.includes('Foto')} />}
+    </>
+  );
+}
+
+/** Die Knöpfe zu Foto und Video auf der eigenen Karte; keine, wenn das Feld über eine Bestätigung erledigt ist (#50). */
+function OwnActions({ nouns, text, photo, seconds, done, playing, upload, onChoose, onRemove }: OwnProps) {
+  if (done === 'otherwise') return null;
+  const current: Noun | null = photo === null ? null : seconds === null ? 'Foto' : 'Video';
   return (
     <div className="card-actions">
-      {playing && upload?.retry && <RetryUpload source={upload.retry} onChoose={onChoose} />}
-      {playing && <Choose replacing={photo !== null} onChoose={onChoose} />}
-      {photo && <DeleteEvidence text={text} playing={playing} noun={noun} onRemove={onRemove} />}
+      {playing && <ChooseWays nouns={nouns} current={current} upload={upload} onChoose={onChoose} />}
+      {current && <DeleteEvidence text={text} playing={playing} noun={current} onRemove={onRemove} />}
     </div>
   );
 }
 
-/** Teil der eigenen Karte eines Felds mit Nachweis „Foto“ (#9) oder „Video“ (#10): Bild, Stand und was man tun kann. */
+/**
+ * Teil der eigenen Karte eines Felds, das Foto (#9) oder Video (#10) erlaubt: Bild, Stand und was man tun kann. Hält auch
+ * die Meldung zum Löschen: Gilt inzwischen etwas anderes, verschwindet dabei der Knopf (#50).
+ */
 export function OwnPhotoCard(props: OwnProps) {
-  const { noun, text, photo, seconds, checked, removedBy, upload } = props;
+  const { text, photo, seconds, done, removed, upload, onRemove } = props;
+  const { message, act } = useAction();
   return (
     <>
       {photo && <CardEvidence photo={photo} seconds={seconds} text={text} />}
-      {checked && <p className="card-done">Erledigt</p>}
-      {removedBy && <p>{removedByLabel(removedBy, noun)}</p>}
-      <ActionMessage message={upload?.message ?? null} />
-      {upload?.busy ? <Uploading noun={noun} percent={upload.percent} /> : <OwnActions {...props} />}
+      {done === 'evidence' && <p className="card-done">Erledigt</p>}
+      {removed && <p>{removedByLabel(removed.by, removed.noun)}</p>}
+      <ActionMessage message={message ?? upload?.message ?? null} />
+      {upload?.busy ? <Uploading noun={upload.noun} percent={upload.percent} /> : <OwnActions {...props} onRemove={() => act(onRemove).then(() => null)} />}
     </>
   );
 }

@@ -254,14 +254,6 @@ test.describe('Anna fragt', () => {
     await lift(page).click();
     await expect(card(page).getByRole('option')).toHaveText(['Keine Angabe', 'Anna', 'Carla']);
   });
-
-  test('V32 ein Feld mit „Foto oder Bestätigung“ lässt sich hier noch nicht anfragen (#50)', async ({ page }) => {
-    await runningGame(page, 'Anna');
-    await openGame(page);
-    await page.getByTestId('brett').getByRole('button', { name: 'Aufgabe 2' }).click();
-    await expect(card(page).getByText('Nachweis: Foto oder Bestätigung')).toBeVisible();
-    await expect(askButton(page)).toHaveCount(0);
-  });
 });
 
 test.describe('nach dem Ende', () => {

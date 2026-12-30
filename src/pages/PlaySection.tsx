@@ -173,9 +173,9 @@ function withChecked(cells: BoardCell[], taskId: string, checkedAt: string | nul
   return cells.map((cell) => (cell.taskId === taskId ? { ...cell, checkedAt, confirmation: null } : cell));
 }
 
-/** Die Felder mit geänderter Anfrage zu einer Aufgabe (#8). */
+/** Die Felder mit geänderter Anfrage zu einer Aufgabe (#8); wer neu fragt, hat den Hinweis auf ein entferntes Foto gelesen (#50, M8). */
 function withConfirmation(cells: BoardCell[], taskId: string, confirmation: CellConfirmation | null): BoardCell[] {
-  return cells.map((cell) => (cell.taskId === taskId ? { ...cell, confirmation } : cell));
+  return cells.map((cell) => (cell.taskId === taskId ? { ...cell, confirmation, removed: null } : cell));
 }
 
 const hasEnded = (game: Game) => gameStatus(game, new Date()) === 'ended';
@@ -189,9 +189,9 @@ function cardModeOf(game: Game, ownerId: string, userId: string): CardMode {
 /**
  * „Erledigt“ und „Doch nicht erledigt“: erst speichern, dann anzeigen und die Karte schließen; sonst bleibt sie mit der
  * Meldung offen und nichts ändert sich (G7). `changed` übernimmt den neuen Stand, auch nach einem Foto (#9); `celebrate`
- * zählt dabei hoch, wenn der eigene Haken eine Reihe schließt (#7, S10).
+ * zählt dabei hoch, wenn der eigene Haken eine Reihe schließt (#7, S10). Gilt inzwischen etwas anderes, lädt das Brett neu.
  */
-function useCheck({ game, state, setState, onChanged }: BoardProps, task: Task | undefined, close: () => void) {
+function useCheck({ game, state, setState, onChanged, onStale }: BoardProps, task: Task | undefined, close: () => void) {
   const [celebrate, setCelebrate] = useState(0);
   const lines = (cells: BoardCell[]) => fullLines(cells, game.size, game.freeCell).length;
   const changed = (change: (cells: BoardCell[]) => BoardCell[], before: BoardCell[]) => {
@@ -201,7 +201,8 @@ function useCheck({ game, state, setState, onChanged }: BoardProps, task: Task |
   };
   const change = async (checked: boolean): Promise<string | null> => {
     if (!task) return null;
-    const result = checked ? await checkCell(task.id) : { checkedAt: null, error: await uncheckCell(task.id) };
+    const result = await (checked ? checkCell(task.id) : uncheckCell(task.id));
+    if (result.refused) onStale();
     if (result.error) return result.error;
     changed((cells) => withChecked(cells, task.id, result.checkedAt), state.cells);
     close();
