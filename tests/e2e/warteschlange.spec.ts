@@ -337,6 +337,28 @@ test.describe('wartet auf dem Handy und wird später gesendet', () => {
     await expect(cell(page, 4)).toHaveAccessibleName(DONE);
   });
 
+  test('S58 Tom hat inzwischen beendet, Carla sendet in der Nachfrist: Es zählt, und die vorläufige Rangliste passt sich an', async ({ page, context }) => {
+    const game = await carlaInGame(page);
+    await goOffline(page, context);
+    const before = Date.now();
+    await addPhoto(page);
+    for (const number of [4, 5, 6]) await check(page, number);
+    const after = Date.now();
+    expect((await game.tom.client.rpc('end_game', { game: game.gameId })).error).toBeNull();
+    await context.setOffline(false);
+    const ranking = page.getByRole('list', { name: 'Rangliste' });
+    await expect(ranking).toContainText('1 Bingo · 4 Felder', { timeout: 15_000 });
+    await expect(page.getByText(/vorläufig/i).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('4 von 9 erledigt')).toBeVisible();
+    await expect(news(page)).toHaveCount(0);
+    for (const number of [PHOTO, 4, 5, 6]) {
+      const at = Date.parse((await checkedAt(game, number))!);
+      expect(at).toBeGreaterThanOrEqual(before);
+      expect(at).toBeLessThanOrEqual(after);
+    }
+    expect(await waitingOnPhone(page)).toEqual({ kinds: [], files: 0 });
+  });
+
   test('G42 das Spiel startete, während Carla ohne Netz war: noch „nicht gestartet“, abhaken erst mit Netz', async ({ page, context }) => {
     const { gameId } = await carlaInGame(page, { started: false });
     await goOffline(page, context);
