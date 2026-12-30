@@ -8,6 +8,7 @@ import {
   adminClient,
   createAccount,
   createGameFor,
+  deleteExpired,
   endGame,
   fullBoard,
   latestMail,
@@ -598,6 +599,62 @@ test.describe('Fotos und Videos sichern (#42)', () => {
       const id = await signIn(page, 'Anna');
       await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
       await visitSaving(page, id, (where) => expectNothingEscapes(page, where), (where) => expectViewerFits(page, where));
+    });
+  }
+});
+
+/** Löschen nach 30 Tagen (#43): Hinweis in „Meine Spiele“ und im Spiel, danach der Satz statt des Fotos. `check` prüft alles. */
+async function visitExpiry(page: Page, userId: string, check: (where: string) => Promise<void>) {
+  const gameId = await createGameFor(userId, { title: 'Löschen', size: 3 });
+  await addTasks(gameId, fullBoard(3).map((task) => ({ ...task, proof_types: ['photo'] })));
+  await startGame(gameId);
+  const admin = adminClient();
+  const { data } = await admin.from('board_cells').select('task_id').eq('game_id', gameId).limit(1).single();
+  const own = { game_id: gameId, user_id: userId, task_id: (data as { task_id: string }).task_id };
+  const now = new Date().toISOString();
+  await admin.from('board_cells').update({ checked_at: now, arrived_at: now }).match(own);
+  const { error } = await admin.from('evidence').insert({ ...own, path: `${gameId}/${userId}/${own.task_id}/${randomUUID()}.jpg` });
+  if (error) throw error;
+  await endGame(gameId, 2);
+  const open = async () => {
+    await page.reload();
+    await page.getByRole('listitem').filter({ hasText: 'Löschen' }).getByRole('button').click();
+  };
+  await page.reload();
+  await expect(page.getByText(/Fotos und Videos sind noch bis/)).toBeVisible();
+  await check('Meine Spiele mit Hinweis');
+  await open();
+  await expect(page.getByText(/Fotos und Videos sind noch bis/)).toBeVisible();
+  await check('Spiel mit Hinweis');
+  await endGame(gameId, 31);
+  expect(deleteExpired()).toMatchObject({ exitCode: 0 });
+  await open();
+  await expect(page.getByText('Foto nach 30 Tagen gelöscht')).toBeVisible();
+  await check('Verlauf nach dem Löschen');
+  await page.getByRole('button', { name: /^Feld \d: .+, erledigt/ }).click();
+  await expect(page.getByRole('dialog').getByText('Foto nach 30 Tagen gelöscht')).toBeVisible();
+  await check('Karte nach dem Löschen');
+}
+
+test.describe('Fotos und Videos löschen (#43)', () => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(colorScheme === 'light' ? 'hell' : 'dunkel', () => {
+      test.use({ colorScheme });
+
+      test('V1 kein Text unter der Mindest-Lesbarkeit', async ({ page }) => {
+        const id = await signIn(page, 'Anna');
+        await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+        await visitExpiry(page, id, async (where) => expect(await contrastProblems(page), where).toEqual([]));
+      });
+    });
+  }
+
+  for (const viewport of [{ width: 390, height: 844 }, devices['iPhone SE'].viewport]) {
+    test(`G2 große Schrift bricht nicht aus, ${viewport.width} Punkte breit`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const id = await signIn(page, 'Anna');
+      await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+      await visitExpiry(page, id, (where) => expectNothingEscapes(page, where));
     });
   }
 });

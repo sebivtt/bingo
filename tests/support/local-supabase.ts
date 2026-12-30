@@ -1,6 +1,6 @@
 // Zugang zur lokalen Supabase für Tests (Issue #3). Die Schlüssel kommen bei jedem Lauf frisch aus
 // `supabase status`, damit kein Schlüssel im Repo steht und die Tests nie eine echte Datenbank treffen.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
 
@@ -133,6 +133,19 @@ export async function endGame(gameId: string, daysAgo = 1): Promise<void> {
   } finally {
     await client.end();
   }
+}
+
+/**
+ * Führt das nächtliche Löschen (#43) aus wie auf GitHub, nur gegen die lokale Supabase; `env` ersetzt einzelne Angaben,
+ * etwa um einen Ausfall nachzustellen.
+ */
+export function deleteExpired(env: Record<string, string> = {}): { exitCode: number | null; output: string } {
+  const { API_URL, DB_URL, PUBLISHABLE_KEY } = localSupabase();
+  const result = spawnSync(process.execPath, ['scripts/delete-expired.ts'], {
+    encoding: 'utf8',
+    env: { ...process.env, SUPABASE_DB_URL: DB_URL, VITE_SUPABASE_URL: API_URL, VITE_SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY, ...env },
+  });
+  return { exitCode: result.status, output: result.stdout + result.stderr };
 }
 
 /** Nimmt jemanden direkt als Mitspieler auf, ohne den Weg über Einladung und „Beitreten“ (#36). */

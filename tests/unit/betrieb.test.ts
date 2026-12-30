@@ -194,6 +194,33 @@ describe('Wächter vor dem Veröffentlichen (Issue #62)', () => {
   });
 });
 
+describe('Nächtliches Löschen der Fotos und Videos (Issue #43)', () => {
+  const cleanUp = () => withoutComments(read('.github/workflows/loeschen.yml'));
+
+  it('läuft jede Nacht nach Mitternacht deutscher Zeit, im Sommer wie im Winter', () => {
+    // GitHub rechnet in Weltzeit: 1 Uhr dort ist 2 Uhr (Winter) bzw. 3 Uhr (Sommer) hier.
+    const [, minute, hour] = /cron: '(\d+) (\d+) \* \* \*'/.exec(cleanUp()) ?? [];
+    expect(Number(hour)).toBeGreaterThanOrEqual(0);
+    expect(Number(hour)).toBeLessThanOrEqual(4);
+    // Zur vollen Stunde ist GitHub oft überlastet und lässt Läufe aus.
+    expect(Number(minute)).toBeGreaterThan(0);
+  });
+
+  it('löscht in der echten Datenbank, mit dem Programm, das die Tests prüfen', () => {
+    expect(cleanUp()).toContain('environment: production');
+    expect(cleanUp()).toContain('run: node scripts/delete-expired.ts');
+  });
+
+  it('braucht keinen geheimen Supabase-Schlüssel, nur die drei vorhandenen Angaben', () => {
+    const names = [...cleanUp().matchAll(/secrets\.(\w+)/g)].map((match) => match[1]);
+    expect(names.sort()).toEqual(['SUPABASE_DB_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'VITE_SUPABASE_URL']);
+  });
+
+  it('G49 endet rot, wenn das Löschen scheitert; nur dann schickt GitHub eine Mail', () => {
+    expect(cleanUp()).not.toMatch(/continue-on-error|always\(\)|failure\(\)|cancelled\(\)|\|\| true/);
+  });
+});
+
 describe('Hosting bei Cloudflare', () => {
   it('läuft unter bingo.scpisteundprosecco.de; die Hauptadresse bleibt frei', () => {
     expect(wrangler().routes).toEqual([{ pattern: 'bingo.scpisteundprosecco.de', custom_domain: true }]);
