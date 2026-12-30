@@ -380,7 +380,8 @@ describe('wer das nicht darf', () => {
     const old = await addPhoto(Anna, gameId);
     const late = newPath(gameId, Anna.id, task);
     expect(await upload(Anna, late)).toBeNull();
-    await endGame(gameId);
+    // Nach der Nachfrist; was in ihr noch ankommen darf, prüft nachfrist.test.ts (#41).
+    await endGame(gameId, 2);
     expect(await upload(Anna, newPath(gameId, Anna.id, task))).not.toBeNull();
     expect((await register(Anna, task, late, { replaces: old })).error?.message).toBe('game_ended');
     expect(await evidenceFor(Anna.client, gameId)).toEqual([{ user_id: Anna.id, path: old }]);

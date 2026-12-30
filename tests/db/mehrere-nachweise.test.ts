@@ -366,14 +366,14 @@ describe('gleichzeitig: Was zuerst ankommt, zählt', () => {
 });
 
 describe('nach dem Ende', () => {
-  it('M17 in der Nachfrist geht kein Foto mehr, bestätigen lässt sich die Anfrage noch', async () => {
+  it('M17 in der Nachfrist geht kein neues Foto mehr, bestätigen lässt sich die Anfrage noch', async () => {
     const { Tom, Anna, Carla } = people;
     const gameId = await runningGame();
     const asked = ago(20);
     const request = await ask(Anna, gameId, 1, asked);
     const photo = await uploaded(Anna, gameId, 1, 'photo');
     expect((await Tom.client.rpc('end_game', { game: gameId })).error).toBeNull();
-    for (const error of await upload(Anna, newPath(gameId, Anna.id, await taskId(gameId, 1), 'photo'))) expect(error).not.toBeNull();
+    // Der Speicher nimmt bis zum Ende der Nachfrist Dateien an (#41); ob das Foto noch zählt, entscheidet die Datenbank.
     expect((await register(Anna, gameId, 1, photo)).error?.message).toBe('game_ended');
     expect((await answer(Carla, request, true)).error).toBeNull();
     expect(await doneAt(gameId, 1)).toBe(asked);
