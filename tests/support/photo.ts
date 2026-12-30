@@ -64,3 +64,30 @@ export function heicPhoto(jpeg: Buffer): Buffer {
     rmSync(folder, { recursive: true, force: true });
   }
 }
+
+/** Ein kurzes MP4, im Browser aufgenommen (blinkende Farbfläche); `null`, wenn er das nicht kann. */
+export async function shortVideo(page: Page): Promise<Buffer | null> {
+  const encoded = await page.evaluate(async () => {
+    if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported('video/mp4')) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 240;
+    const context = canvas.getContext('2d')!;
+    const recorder = new MediaRecorder(canvas.captureStream(20), { mimeType: 'video/mp4' });
+    const parts: Blob[] = [];
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    recorder.start();
+    for (let frame = 0; frame < 20; frame += 1) {
+      context.fillStyle = frame % 2 ? 'red' : 'blue';
+      context.fillRect(0, 0, 320, 240);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await new Promise((resolve) => {
+      recorder.onstop = resolve;
+      recorder.stop();
+    });
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    return btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), ''));
+  });
+  return encoded === null ? null : Buffer.from(encoded, 'base64');
+}

@@ -17,7 +17,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
-import { LOCATION_MARK, cameraPhoto, heicPhoto } from '../support/photo';
+import { LOCATION_MARK, cameraPhoto, heicPhoto, shortVideo } from '../support/photo';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
 const test = base.extend({ serviceWorkers: 'block' });
@@ -313,6 +313,17 @@ test.describe('wenn etwas nicht klappt', () => {
     expect(await filesOf(gameId)).toEqual([]);
   });
 
+  test('G21 ein echtes Video, das Safari auch als Bild lesen könnte: „Diese Datei ist kein Foto.“ (Prüfung, Befund 2)', async ({ page }) => {
+    const { gameId } = await runningGame(page, 'Anna');
+    await openGame(page);
+    const video = await shortVideo(page);
+    test.skip(!video, 'Dieser Browser kann kein MP4 aufnehmen');
+    await cell(page).click();
+    await choose(page, 'Foto hinzufügen', { name: 'fahrt.mp4', mimeType: 'video/mp4', buffer: video! });
+    await expect(card(page).getByRole('alert')).toHaveText('Diese Datei ist kein Foto.');
+    expect(await filesOf(gameId)).toEqual([]);
+  });
+
   test('G21 ein Video oder eine andere Datei: „Diese Datei ist kein Foto.“', async ({ page }) => {
     const { gameId } = await runningGame(page, 'Anna');
     await openGame(page);
@@ -428,6 +439,70 @@ test.describe('Verlauf', () => {
     await expect(entries(page)).toHaveCount(34);
     await expect(more).toHaveCount(0);
   });
+
+  for (const [what, address] of [
+    ['der Link ließ sich nicht holen', /\/storage\/v1\/object\/sign\/evidence$/],
+    ['das Bild brach beim Laden ab', /\/storage\/v1\/object\/sign\/evidence\/.+token=/],
+  ] as const) {
+    test(`${what}: Nach dem Zurückkehren in die App ist das Foto da (Prüfung, Befund 1)`, async ({ page }) => {
+      const { gameId, people } = await runningGame(page, 'Tom');
+      await photoFrom(page, people.Anna, gameId);
+      await page.route(address, (route) => route.abort());
+      await openGame(page);
+      await feed(page).scrollIntoViewIfNeeded();
+      await expect(entries(page).first()).toContainText('Das Foto lädt gerade nicht.');
+      await page.unrouteAll();
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await expect.poll(() => feed(page).getByRole('img').evaluateAll((all) => all.map((image) => (image as HTMLImageElement).naturalWidth))).toEqual([1200]);
+    });
+  }
+
+  test('nach zwei Stunden holt die App beim Zurückkehren neue Links (Prüfung, Befund 1)', async ({ page }) => {
+    const { gameId, people } = await runningGame(page, 'Tom');
+    await photoFrom(page, people.Anna, gameId);
+    await openGame(page);
+    const image = feed(page).getByRole('img');
+    const old = (await image.getAttribute('src'))!;
+    await page.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + 2 * 3600_000;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(image).not.toHaveAttribute('src', old);
+  });
+
+  for (const first of ['Neuladen', 'Mehr laden'] as const) {
+    test(`„Mehr laden“ während der Verlauf neu lädt, zuerst antwortet „${first}“: nichts fehlt (Prüfung, Befund 5)`, async ({ page }) => {
+      const { gameId, people } = await runningGame(page, 'Tom');
+      const now = new Date(Date.now() - 60_000).toISOString();
+      for (const name of ['Anna', 'Ben'] as const) {
+        await adminClient().from('board_cells').update({ checked_at: now, arrived_at: now }).eq('game_id', gameId).eq('user_id', people[name].id);
+      }
+      await openGame(page);
+      await expect(entries(page)).toHaveCount(20);
+      const held = { Neuladen: () => {}, 'Mehr laden': () => {} };
+      const waiting = { Neuladen: new Promise<void>((go) => (held.Neuladen = go)), 'Mehr laden': new Promise<void>((go) => (held['Mehr laden'] = go)) };
+      const answered: string[] = [];
+      await page.route(/\/rpc\/game_feed/, async (route) => {
+        const kind = (route.request().postDataJSON() as { before_key: string | null }).before_key ? 'Mehr laden' : 'Neuladen';
+        await waiting[kind];
+        await route.continue();
+        answered.push(kind);
+      });
+      await cell(page, 'Aufgabe 9').click();
+      await card(page).getByRole('button', { name: 'Erledigt' }).click();
+      await expect(card(page)).toHaveCount(0);
+      await feed(page).getByRole('button', { name: 'Mehr laden' }).click();
+      held[first]();
+      await expect.poll(() => answered).toContain(first);
+      await page.waitForTimeout(300);
+      held.Neuladen();
+      held['Mehr laden']();
+      // Je Person 9 Felder und 8 Bingos, dazu Toms Haken ganz oben.
+      await expect(entries(page)).toHaveCount(35);
+      await expect(entries(page).first()).toContainText('Tom hat ‚Aufgabe 9‘ geschafft');
+    });
+  }
 
   test('lädt der Speicher kein Foto, bleibt der Verlauf lesbar und das Brett bespielbar', async ({ page }) => {
     const { gameId, people } = await runningGame(page, 'Tom');
