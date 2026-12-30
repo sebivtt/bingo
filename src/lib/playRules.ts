@@ -2,6 +2,7 @@ import type { Task } from './boardRules';
 import type { CellConfirmation } from './confirmationRules';
 import { berlinToday, type ProofType } from './gameRules';
 import type { Noun } from './photoRules';
+import type { WaitingEntry } from './waitingRules';
 
 // Regeln fürs Spielen, die ohne Datenbank gelten (Issue #6). Was die Datenbank zusätzlich selbst prüft (wer startet,
 // wer wo abhakt, wann), steht in supabase/migrations/20261206130000_boards.sql.
@@ -22,6 +23,8 @@ export type BoardCell = {
   seconds?: number | null;
   /** Was der Ersteller hier entfernt hat, falls er das tat; das erfährt nur, wer es hochgeladen hat (#9, S34). */
   removed?: Noun | null;
+  /** Was für dieses eigene Feld auf dem Handy auf Netz wartet (#41); kommt nie vom Server. */
+  waiting?: WaitingEntry | null;
 };
 
 /** Wortlaut aus dem Issue #6, „Beispiel“. */
