@@ -307,7 +307,9 @@ describe('Nächtliche Sicherung (Issue #116)', () => {
   it('läuft nur auf main, nie für Pull Requests', () => {
     const triggers = /^on:\n([\s\S]*?)\n\S/m.exec(check())?.[1] ?? '';
     expect([...triggers.matchAll(/^ {2}(\w+):/gm)].map((match) => match[1])).toEqual(['schedule', 'workflow_dispatch']);
-    for (const job of check().split(/\n {2}(?=\w+:\n {4})/).slice(1)) expect(job).toContain("github.ref == 'refs/heads/main'");
+    const jobs = check().split('\njobs:')[1]!.split(/\n {2}(?=\w+:\n)/).slice(1);
+    expect(jobs).toHaveLength(2);
+    for (const job of jobs) expect(job).toContain("github.ref == 'refs/heads/main'");
     expect(check()).toContain('environment: production');
   });
 
