@@ -69,7 +69,8 @@ const SENTENCES = {
   start: (name: string, { title }: Row) => `${name} hat ‚${title}‘ gestartet. Los geht’s!`,
   request: (name: string, { task, i_am_witness }: Row) => `${name} bittet um Bestätigung: ${task}${i_am_witness ? ' · Du warst dabei' : ''}`,
   bingo: (name: string) => `${name} hat ein Bingo!`,
-  win: (name: string) => `${name} hat gewonnen!`,
+  // Nicht „hat gewonnen“: Das Spiel läuft weiter, und bis zum Ende der Nachfrist kann der Gewinner noch wechseln (Issue #139).
+  win: (name: string) => `${name} hat das erste Bingo!`,
 };
 
 /** Was auf dem Handy steht und wohin ein Tipp führt; gelesen von public/sw.js und src/lib/gameLink.ts. */
