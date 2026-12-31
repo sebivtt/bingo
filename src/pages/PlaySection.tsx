@@ -297,12 +297,11 @@ type CorrectProps = {
   game: Game;
   placed: Task[];
   cell: Cell;
-  onSaved: ComponentProps<typeof CellDialog>['onSaved'];
   onClose: () => void;
-};
+} & Pick<ComponentProps<typeof CellDialog>, 'busy' | 'onBusy' | 'onSaved' | 'onCleared' | 'onFailed'>;
 
 /** Fenster aus #33 zum Korrigieren einer Aufgabe nach dem Start (S8); leeren und tauschen geht dann nicht mehr. */
-function CorrectDialog({ game, placed, cell, onSaved, onClose }: CorrectProps) {
+function CorrectDialog({ game, placed, cell, ...rest }: CorrectProps) {
   return (
     <CellDialog
       key={`${cell.row}-${cell.column}`}
@@ -314,10 +313,8 @@ function CorrectDialog({ game, placed, cell, onSaved, onClose }: CorrectProps) {
       cell={cell}
       task={taskAt(placed, cell)}
       mode="correct"
-      onSaved={onSaved}
-      onCleared={onClose}
       onSwap={() => undefined}
-      onClose={onClose}
+      {...rest}
     />
   );
 }
@@ -358,8 +355,8 @@ function useShownCells({ game, ownerId, userId, state }: BoardProps): BoardCell[
   return ownerId === userId ? withWaiting(state.cells, waiting.filter((entry) => entry.gameId === game.id)) : state.cells;
 }
 
-/** Meldungen zu gescheitertem Hochladen, wenn die Karte des Felds schon zu ist (#9, G20). */
-function UploadMessages({ messages }: { messages: string[] }) {
+/** Meldungen zu gescheitertem Hochladen (#9, G20) und Korrigieren (Issue 76, G127), wenn das Fenster des Felds schon zu ist. */
+function LateMessages({ messages }: { messages: string[] }) {
   return messages.map((message) => (
     <p key={message} className="message" role="alert">
       {message}
@@ -376,7 +373,7 @@ function PlayBoard(props: BoardProps) {
   const placed = placeOnBoard(state.tasks, state.cells);
   const setTasks = (change: (tasks: Task[]) => Task[]) =>
     setState((current) => current && { ...current, tasks: change(current.tasks) });
-  const { open, setOpen, saved } = useOpenCell(
+  const { open, setOpen, tap, dialogFor, failures } = useOpenCell(
     { tasks: placed, setTasks, size: game.size, freeCell: game.freeCell },
     true,
   );
@@ -404,13 +401,13 @@ function PlayBoard(props: BoardProps) {
         cells={cells}
         onTap={(cell) => {
           setCorrecting(false);
-          setOpen(cell);
+          tap(cell);
         }}
       />
-      <UploadMessages messages={photos.messages(placed, task?.id)} />
+      <LateMessages messages={[...photos.messages(placed, task?.id), ...failures.messages]} />
       {mode === 'play' && <Celebration count={celebrate} />}
       {open && correcting && (
-        <CorrectDialog game={game} placed={placed} cell={open} onSaved={saved} onClose={() => setOpen(null)} />
+        <CorrectDialog game={game} placed={placed} cell={open} {...dialogFor(open)} onClose={close} />
       )}
       {open && !correcting && (
         <PlayCard

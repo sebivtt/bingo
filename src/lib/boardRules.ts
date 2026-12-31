@@ -85,7 +85,7 @@ export function cellNumber(cell: Cell, size: number): number {
 }
 
 /** Alle Felder, die eine Aufgabe brauchen, in Lesereihenfolge; ohne das Freifeld. */
-function taskCells(size: number, freeCell: boolean): Cell[] {
+export function taskCells(size: number, freeCell: boolean): Cell[] {
   const cells: Cell[] = [];
   for (let row = 0; row < size; row += 1) {
     for (let column = 0; column < size; column += 1) {

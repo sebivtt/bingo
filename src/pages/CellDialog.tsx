@@ -26,12 +26,16 @@ type Props = Board & {
   cell: Cell;
   task: Task | undefined;
   mode: DialogMode;
+  /** Dieses Feld wird gerade gespeichert oder geleert, vielleicht noch aus einem schon geschlossenen Fenster (Issue 76). */
+  busy: boolean;
+  onBusy: (busy: boolean) => void;
+  // `late` heißt bei allen dreien: Die Antwort kam erst, nachdem dieses Fenster geschlossen war (Issue 76).
   /** Gespeichert; `next` heißt „Speichern und weiter“. */
-  onSaved: (task: Task, next: boolean) => void;
+  onSaved: (task: Task, next: boolean, late: boolean) => void;
   /** Geleert; `outdated`: Das Feld war schon vorher leer, das Brett hier ist also veraltet. */
-  onCleared: (id: string, outdated: boolean) => void;
-  /** Speichern oder Leeren ist gescheitert; das Fenster bleibt mit der Meldung offen. */
-  onFailed?: (message: string) => void;
+  onCleared: (id: string, outdated: boolean, late: boolean) => void;
+  /** Speichern oder Leeren ist gescheitert; ist das Fenster noch offen, bleibt es das, mit der Meldung. */
+  onFailed: (message: string, late: boolean) => void;
   onSwap: () => void;
   onClose: () => void;
 };
@@ -85,77 +89,90 @@ function ReadOnly({ task, onClose }: { task: Task | undefined; onClose: () => vo
 
 type Message = { field: 'text' | 'keyword' | 'form'; text: string } | null;
 
-/** Stichwort mit Vorschlag: Es folgt dem ersten Wort der Aufgabe, bis Tom es selbst ändert (B3). */
-function useKeyword(task: Task | undefined) {
-  const [keyword, setKeyword] = useState(task?.keyword ?? suggestKeyword(task?.text ?? ''));
-  const [touched, setTouched] = useState(task?.keyword != null && task.keyword !== suggestKeyword(task.text));
+/**
+ * Aufgabe, Stichwort und Nachweis im Fenster. Was Tom nicht angefasst hat, folgt dem Feld: Kommt eine späte Antwort an,
+ * steht das eben Gespeicherte da, und „Speichern“ überschreibt es nicht mit dem alten Stand (Issue 76, G128). Das
+ * Stichwort folgt dem ersten Wort der Aufgabe, bis Tom es selbst ändert (B3).
+ */
+function useInputs(task: Task | undefined, defaultProofTypes: ProofType[]) {
+  const [typedText, setText] = useState<string | null>(null);
+  const [typedKeyword, setKeyword] = useState<string | null>(null);
+  const [chosenTypes, setProofTypes] = useState<ProofType[] | null>(null);
+  const text = typedText ?? task?.text ?? '';
+  const ownKeyword = task && task.keyword !== suggestKeyword(task.text) ? task.keyword : null;
   return {
-    keyword,
-    typed: (value: string) => {
-      setTouched(true);
-      setKeyword(value);
-    },
-    followText: (text: string) => {
-      if (!touched) setKeyword(suggestKeyword(text));
-    },
+    text,
+    setText,
+    keyword: typedKeyword ?? ownKeyword ?? suggestKeyword(text),
+    setKeyword,
+    proofTypes: chosenTypes ?? task?.proofTypes ?? defaultProofTypes,
+    setProofTypes,
   };
+}
+
+/** Ob dieses Fenster inzwischen geschlossen ist, auch wenn dasselbe Feld wieder offen ist. */
+function useClosed() {
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+  return closed;
 }
 
 /** Zustand und Speichern des Fensters; ohne Netz bleibt alles Eingetippte samt Häkchen stehen (G6, M10). */
 function useTaskForm(props: Props) {
-  const { cell, task, mode, size } = props;
-  const [id] = useState(() => task?.id ?? crypto.randomUUID());
-  const [text, setText] = useState(task?.text ?? '');
-  const keyword = useKeyword(task);
-  const [proofTypes, setProofTypes] = useState(task?.proofTypes ?? props.defaultProofTypes);
+  const { cell, task, mode, size, onBusy } = props;
+  const [newId] = useState(() => task?.id ?? crypto.randomUUID());
+  // Eine späte Antwort kann das leere Feld inzwischen gefüllt haben; dann gilt deren Aufgabe (Issue 76, G128).
+  const id = task?.id ?? newId;
+  const inputs = useInputs(task, props.defaultProofTypes);
+  const { text, keyword, proofTypes } = inputs;
   const [message, setMessage] = useState<Message>(null);
-  const [busy, setBusy] = useState(false);
+  const closed = useClosed();
 
   function fail(text: string) {
     setMessage({ field: 'form', text });
-    props.onFailed?.(text);
+    props.onFailed(text, closed.current);
   }
 
   async function save(next: boolean) {
-    const checked = checkTask(text, keyword.keyword, size);
+    const checked = checkTask(text, keyword, size);
     if (!checked.ok) {
       setMessage({ field: checked.field, text: checked.message });
       return;
     }
     // Bis 5×5 bleibt ein früher eingegebenes Stichwort unberührt, falls das Brett wieder größer wird.
     const input = { text: checked.text, keyword: needsKeyword(size) ? checked.keyword : (task?.keyword ?? null) };
-    setBusy(true);
+    onBusy(true);
     const result =
       mode === 'correct'
         ? await correctTask(id, input)
         : await saveTask(props.gameId, cell, id, task === undefined, { ...input, proofTypes });
-    setBusy(false);
-    if (result.task) props.onSaved(result.task, next);
+    onBusy(false);
+    if (result.task) props.onSaved(result.task, next, closed.current);
     else fail(result.error ?? '');
   }
 
   async function clear() {
-    setBusy(true);
+    onBusy(true);
     const { error, alreadyGone } = await deleteTask(props.gameId, id);
-    setBusy(false);
+    onBusy(false);
     if (error) fail(error);
-    else props.onCleared(id, alreadyGone);
+    else props.onCleared(id, alreadyGone, closed.current);
   }
 
-  function typeText(value: string) {
-    setText(value);
-    keyword.followText(value);
-  }
-
-  return { text, typeText, keyword, proofTypes, setProofTypes, message, busy, save, clear };
+  return { ...inputs, message, save, clear };
 }
 
 /** Eingaben eines Felds: Aufgabe, bei 6×6 und 7×7 das Stichwort, die Häkchen für den Nachweis und die Knöpfe. */
 function TaskForm(props: Props) {
   const form = useTaskForm(props);
   // Nach dem Start darf auch das Stichwort nicht leer werden (unabhängige Prüfung, Befund 1).
-  const keywordMissing = props.mode === 'correct' && needsKeyword(props.size) && form.keyword.keyword.trim() === '';
-  const blocked = form.busy || form.text.trim() === '' || keywordMissing;
+  const keywordMissing = props.mode === 'correct' && needsKeyword(props.size) && form.keyword.trim() === '';
+  const blocked = props.busy || form.text.trim() === '' || keywordMissing;
   const messageAt = (field: NonNullable<Message>['field']) => (form.message?.field === field ? form.message.text : null);
   const formMessage = messageAt('form');
   return (
@@ -168,14 +185,14 @@ function TaskForm(props: Props) {
     >
       <TaskText
         value={form.text}
-        onChange={form.typeText}
+        onChange={form.setText}
         message={messageAt('text')}
         hint={duplicateHint(form.text, props.tasks, props.size, props.freeCell, props.task?.id ?? null)}
       />
       {needsKeyword(props.size) && (
         <KeywordField
-          value={form.keyword.keyword}
-          onChange={form.keyword.typed}
+          value={form.keyword}
+          onChange={form.setKeyword}
           message={messageAt('keyword')}
         />
       )}
@@ -188,7 +205,7 @@ function TaskForm(props: Props) {
         Speichern und weiter
       </button>
       {props.mode === 'fill' && props.task && (
-        <FillButtons busy={form.busy} onSwap={props.onSwap} onClear={() => void form.clear()} />
+        <FillButtons busy={props.busy} onSwap={props.onSwap} onClear={() => void form.clear()} />
       )}
       <button type="button" className="cancel" onClick={props.onClose}>
         Abbrechen
