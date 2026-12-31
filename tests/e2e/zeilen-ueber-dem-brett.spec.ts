@@ -179,7 +179,7 @@ test.describe('Anfragen im Spiel', () => {
   test('V74 Anna sieht zu ihrer eigenen Anfrage keine Zeile, zu Bens schon', async ({ page }) => {
     const game = await runningGame(page, 'Anna');
     await openGame(page);
-    await board(page).getByRole('button', { name: /Aufgabe 1$/ }).click();
+    await board(page).getByRole('button', { name: /Aufgabe 1\b/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Um Bestätigung bitten' }).click();
     await expect(board(page).getByText('wartet', { exact: true })).toBeVisible();
     await expect(requestsLine(page)).toHaveCount(0);
@@ -258,7 +258,14 @@ test.describe('beide Zeilen', () => {
       await openGame(page);
       await expect(page.getByText('Tom hat gewonnen!')).toBeVisible();
       // Beide sind wirklich nur eine Zeile hoch.
-      for (const line of [installLine(page), requestsLine(page)]) expect((await line.boundingBox())!.height).toBeLessThan(50);
+      for (const line of [installLine(page), requestsLine(page)]) {
+        const rows = await line.locator('span').evaluate((text) => {
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          return new Set([...range.getClientRects()].map((row) => Math.round(row.top))).size;
+        });
+        expect(rows).toBe(1);
+      }
       expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       await expect(board(page)).toBeInViewport({ ratio: 1 });

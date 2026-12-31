@@ -63,6 +63,8 @@ async function expectFits(page: Page, area: string) {
       const box = document.querySelector(selector)!;
       const edge = box.getBoundingClientRect();
       const outside = [...box.querySelectorAll('*')].filter((element) => {
+        // Zugeklappt (#135) sind die Schritte nicht zu sehen; aufgeklappt prüft der Test sie eigens.
+        if (!element.checkVisibility()) return false;
         const { left, right, bottom } = element.getBoundingClientRect();
         return left < edge.left - 1 || right > edge.right + 1 || bottom > edge.bottom + 1 || element.scrollWidth > element.clientWidth + 1;
       });

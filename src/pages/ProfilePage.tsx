@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueue } from '../lib/queue';
 import { signOutQuestion } from '../lib/waitingRules';
 import { ConfirmDialog } from './ConfirmDialog';
+import { InstallSection } from './InstallHints';
 import { Eyebrow, WorkScreen } from './Layout';
 
 /** „Abmelden“; wartet noch etwas auf Netz, erst nach einer Rückfrage, denn es ginge verloren (#41, G39). */
@@ -30,7 +31,8 @@ function SignOut({ onSignOut }: { onSignOut: () => void }) {
 type Props = { name: string; onChangeName: () => void; onSignOut: () => void; onBack: () => void };
 
 /**
- * Das Profil (Issue 134): der eigene Name, „Name ändern“ und „Abmelden“, was man selten braucht. Die Mail-Adresse steht
+ * Das Profil (Issue 134): der eigene Name, „Name ändern“, auf iPhone und iPad im Browser die Schritte zum Home-Bildschirm
+ * (Issue 135) und „Abmelden“, was man selten braucht. Die Mail-Adresse steht
  * bewusst nicht da (V73).
  */
 export function ProfilePage({ name, onChangeName, onSignOut, onBack }: Props) {
@@ -47,6 +49,7 @@ export function ProfilePage({ name, onChangeName, onSignOut, onBack }: Props) {
           Name ändern
         </button>
       </section>
+      <InstallSection />
       <SignOut onSignOut={onSignOut} />
     </WorkScreen>
   );

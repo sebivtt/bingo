@@ -103,7 +103,7 @@ function GameSections(props: SectionsProps) {
     <>
       {started && <ResultCard game={game} standings={standings} />}
       <DeadlineCard lastDay={lastDay} />
-      <ConfirmationRequests requests={open.requests} showGame={false} onDone={refreshResults} tapped={props.tappedRequest} />
+      <ConfirmationRequests requests={open.requests} inGame onDone={refreshResults} tapped={props.tappedRequest} />
       {/* Den Code bekommt nur der Ersteller (Issue #36). */}
       {!started && loaded.inviteCode && (
         <InviteCard gameId={game.id} code={loaded.inviteCode} title={game.title} onRenewed={props.onInviteRenewed} />

@@ -183,7 +183,7 @@ function RemovedFrom({ games }: { games: GameTitle[] }) {
 /**
  * Startseite nach der Anmeldung (Issue #3, Bildschirm 4) mit „Meine Spiele“ (Issue #32), als Arbeitsbildschirm (#38);
  * die Spiele zuerst, darunter „Neues Spiel“ und „Spiel beitreten“ (Issue #36), oben rechts das Profil (Issue 134). Ganz oben
- * der Hinweis zum Home-Bildschirm, sobald man in einem Spiel ist (#73), oder dort die Frage nach Mitteilungen (Issue 118),
+ * die Zeile zum Home-Bildschirm (Issue 135), sobald man in einem Spiel ist (#73), oder dort die Frage nach Mitteilungen (Issue 118),
  * darunter offene Anfragen und neue Bingos, falls es welche gibt (#8).
  */
 export function HomePage(props: Props) {
@@ -200,7 +200,7 @@ export function HomePage(props: Props) {
         <>
           {state.home.games.length > 0 && <InstallCard />}
           {state.home.questionKey && <NotificationQuestion userId={userId} publicKey={state.home.questionKey} />}
-          <ConfirmationRequests requests={state.home.requests} showGame />
+          <ConfirmationRequests requests={state.home.requests} inGame={false} />
           <NewBingos bingos={state.home.visit.bingos} />
         </>
       )}

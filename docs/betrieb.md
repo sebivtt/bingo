@@ -352,7 +352,7 @@ Die höhere Stundengrenze gilt nur vorübergehend, damit Fremde nicht dauerhaft 
 
 ## Die App auf dem iPhone
 
-In Safari die Adresse öffnen (echt oder Vorschau) → Teilen-Knopf → „Zum Home-Bildschirm“ → „Hinzufügen“. Im Safari von iOS 27 (im Simulator nachgesehen, 30.12.2026) steckt „Teilen“ im Menü links in der Adressleiste und „Zum Home-Bildschirm“ hinter „Mehr anzeigen“. Auf iPhone und iPad zeigt die App diese Schritte selbst, sobald man in einem Spiel ist, bis man „Verstanden“ tippt (#73). Auf dem Home-Bildschirm steht dann „Pisten-Bingo“ mit dem weißen Berg auf Blauviolett; die App öffnet ohne Adressleiste. Eine Vorschau auf dem Home-Bildschirm bleibt beim Stand ihres Pull Requests und kann danach wieder gelöscht werden.
+In Safari die Adresse öffnen (echt oder Vorschau) → Teilen-Knopf → „Zum Home-Bildschirm“ → „Hinzufügen“. Im Safari von iOS 27 (im Simulator nachgesehen, 30.12.2026) steckt „Teilen“ im Menü links in der Adressleiste und „Zum Home-Bildschirm“ hinter „Mehr anzeigen“. Auf iPhone und iPad zeigt die App diese Schritte selbst: als Zeile zum Aufklappen, sobald man in einem Spiel ist, bis man „Verstanden“ tippt (#73), und immer im Profil (#135). Auf dem Home-Bildschirm steht dann „Pisten-Bingo“ mit dem weißen Berg auf Blauviolett; die App öffnet ohne Adressleiste. Eine Vorschau auf dem Home-Bildschirm bleibt beim Stand ihres Pull Requests und kann danach wieder gelöscht werden.
 
 ## Eingeschlafenes Supabase-Projekt wecken
 
@@ -560,7 +560,7 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 
 - [ ] In der App vom Home-Bildschirm im Spiel oben rechts auf das Zahnrad, dann „Mitteilungen einschalten“ → „Erlauben“. App schließen, Bildschirm sperren. Sebastian startet das Spiel: Beide bekommen die Mitteilung, Sebastian nicht. Ein Tipp öffnet das Spiel, einmal bei geschlossener und einmal bei offener App.
 - [ ] Eine Person meldet sich ab; Sebastian startet ein zweites Spiel mit beiden: Nur die andere bekommt die Mitteilung. Danach meldet sie sich wieder an und schaltet im Spiel hinter dem Zahnrad neu ein.
-- [ ] Eine Person bittet um Bestätigung und nennt die andere als Zeugen: Nur die bekommt „… bittet um Bestätigung: … · Du warst dabei“. Ein Tipp öffnet „Bitte bestätigen“ (#118).
+- [ ] Eine Person bittet um Bestätigung und nennt die andere als Zeugen: Nur die bekommt „… bittet um Bestätigung: … · Du warst dabei“. Ein Tipp öffnet das Spiel mit der aufgeklappten Anfrage (#118, #135).
 - [ ] Noch eine Anfrage, und sie zurückziehen, bevor die andere Person auf die Mitteilung tippt: Beim Tipp steht dort „Die Anfrage wurde zurückgezogen.“ (#118).
 - [ ] Eine Person schafft das erste Bingo: Alle anderen bekommen „… hat gewonnen!“. Die nächste schafft ihres: „… hat ein Bingo!“ (#118).
 

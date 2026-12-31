@@ -1,5 +1,9 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { dismissInstallCard, hintForThisDevice, isInstallCardDismissed, linkForSafari } from '../lib/install';
+import { Fold } from './Fold';
+import { Eyebrow } from './Layout';
+
+const INSTALL_TITLE = 'Leg Pisten-Bingo auf deinen Home-Bildschirm';
 
 /** Passt zu Safari mit und ohne sichtbaren Teilen-Knopf; in iOS 27 stecken beide Punkte in Menüs (im Simulator geprüft). */
 const STEPS = [
@@ -8,18 +12,10 @@ const STEPS = [
   '‚Hinzufügen‘ tippen',
 ];
 
-/**
- * Karte „Leg Pisten-Bingo auf deinen Home-Bildschirm“ (Issue #73) für iPhone und iPad im Browser, bis man auf diesem
- * Gerät „Verstanden“ tippt; sonst nichts. Steht erst dort, wo man schon in einem Spiel ist: Eine offene Einladung geht
- * beim Hinzufügen nicht mit in die App.
- */
-export function InstallCard() {
-  const titleId = useId();
-  const [dismissed, setDismissed] = useState(isInstallCardDismissed);
-  if (dismissed || hintForThisDevice() !== 'add-to-home-screen') return null;
+/** Warum und wie: die drei Schritte auf den Home-Bildschirm, für den Hinweis und das Profil. */
+function InstallSteps() {
   return (
-    <section className="card install-card" aria-labelledby={titleId}>
-      <h2 id={titleId}>Leg Pisten-Bingo auf deinen Home-Bildschirm</h2>
+    <>
       <p>Dann startet es wie eine App, und du bleibst angemeldet.</p>
       {STEPS.map((step, index) => (
         <p key={step} className="install-step">
@@ -27,16 +23,49 @@ export function InstallCard() {
         </p>
       ))}
       <p>Beim ersten Öffnen meldest du dich dort noch einmal an.</p>
-      <button
-        type="button"
-        onClick={() => {
-          dismissInstallCard();
-          setDismissed(true);
-        }}
-      >
-        Verstanden
-      </button>
+    </>
+  );
+}
+
+/**
+ * Zeile „Leg Pisten-Bingo auf deinen Home-Bildschirm“ (Issues 73 und 135) für iPhone und iPad im Browser, bis man auf diesem
+ * Gerät „Verstanden“ tippt; sonst nichts. Ein Tipp klappt die Schritte auf. Steht erst dort, wo man schon in einem Spiel ist: Eine offene Einladung geht
+ * beim Hinzufügen nicht mit in die App.
+ */
+export function InstallCard() {
+  const [open, setOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(isInstallCardDismissed);
+  if (dismissed || hintForThisDevice() !== 'add-to-home-screen') return null;
+  return (
+    <section className="install-card" aria-label={INSTALL_TITLE}>
+      <Fold label={INSTALL_TITLE} open={open} onToggle={() => setOpen(!open)}>
+        <div className="card">
+          <InstallSteps />
+          <button
+            type="button"
+            onClick={() => {
+              dismissInstallCard();
+              setDismissed(true);
+            }}
+          >
+            Verstanden
+          </button>
+        </div>
+      </Fold>
     </section>
+  );
+}
+
+/** Abschnitt „Auf den Home-Bildschirm“ im Profil (Issue 135), auf denselben Geräten wie die Zeile, auch nach „Verstanden“. */
+export function InstallSection() {
+  if (hintForThisDevice() !== 'add-to-home-screen') return null;
+  return (
+    <>
+      <Eyebrow>Auf den Home-Bildschirm</Eyebrow>
+      <section className="card install-steps">
+        <InstallSteps />
+      </section>
+    </>
   );
 }
 
