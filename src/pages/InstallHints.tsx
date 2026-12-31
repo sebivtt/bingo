@@ -29,8 +29,8 @@ function InstallSteps() {
 
 /**
  * Zeile „Leg Pisten-Bingo auf deinen Home-Bildschirm“ (Issues 73 und 135) für iPhone und iPad im Browser, bis man auf diesem
- * Gerät „Verstanden“ tippt; sonst nichts. Ein Tipp klappt die Schritte auf. Steht erst dort, wo man schon in einem Spiel ist: Eine offene Einladung geht
- * beim Hinzufügen nicht mit in die App.
+ * Gerät „Verstanden“ tippt; sonst nichts. Ein Tipp klappt die Schritte auf. Steht erst dort, wo man schon in einem
+ * Spiel ist: Eine offene Einladung geht beim Hinzufügen nicht mit in die App.
  */
 export function InstallCard() {
   const [open, setOpen] = useState(false);

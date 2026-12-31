@@ -58,8 +58,8 @@ function FoldedRequests({ count, tappedIsOpen, children }: { count: number; tapp
 }
 
 /**
- * Abschnitt „Bitte bestätigen“ (Issue #8, OFF-02) auf der Startseite und, als Zeile zum Aufklappen, im Spiel. War jemand schneller oder ist die
- * Anfrage zurückgezogen, verschwindet sie, und die Meldung bleibt bis zur nächsten Antwort (G15, G16). Eine erledigte
+ * Abschnitt „Bitte bestätigen“ (Issue #8, OFF-02) auf der Startseite und, als Zeile zum Aufklappen, im Spiel. War jemand
+ * schneller oder ist die Anfrage zurückgezogen, verschwindet sie, und die Meldung bleibt bis zur nächsten Antwort (G15, G16). Eine erledigte
  * kommt nie wieder; deshalb merkt sich der Baustein sie, falls eine ältere Liste erst danach eintrifft (Prüfung zu #8,
  * Befund 3). Nach dem Tipp auf eine Mitteilung holt er sich ins Bild; wartet die Anfrage nicht mehr, steht dort, was aus
  * ihr wurde (Issue 118, S82, G58, G69).
@@ -87,7 +87,11 @@ export function ConfirmationRequests({ requests, inGame, onDone, tapped = null }
     // Bei vielen Anfragen passt der Abschnitt nicht auf den Bildschirm; dann zählt die angetippte.
     const target = section.current?.querySelector('[data-tapped]') ?? section.current;
     target?.scrollIntoView({ block: 'nearest' });
-  }, [tapped, notice, waiting]);
+  }, [tapped, waiting]);
+  useEffect(() => {
+    // Die Meldung steht über der Liste; wer weiter unten geantwortet hat, sähe sie sonst nicht (Prüfung zu Issue 135, M1).
+    if (notice) section.current?.querySelector(':scope > .message')?.scrollIntoView({ block: 'nearest' });
+  }, [notice]);
   if (open.length === 0 && !notice) return null;
   const list = (
     <ul className="request-list">

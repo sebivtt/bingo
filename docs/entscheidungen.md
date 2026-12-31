@@ -784,3 +784,4 @@ Für OFF-02, NAW-04 und NFA-01; die Anforderungen selbst ändern sich nicht. Kl�
 4. **Nach dem Tipp auf eine Mitteilung holt die App genau diese Anfrage ins Bild,** auch wenn mehrere offen sind. Vorher galt das nur für den ganzen Abschnitt.
 5. **Der Hinweis ist kleiner geschrieben als die Anfragen und hat keine Karte.** So passt er in eine Zeile, und die Anfragen fallen mehr auf.
 6. **Karte des Gewinners und Abstände im Spiel sind etwas flacher,** sonst passte das Brett nicht ganz ins Bild.
+7. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Wer über eine Mitteilung kam und bei einer anderen Anfrage zu spät war, sah die Meldung nicht, weil die Seite zur angetippten zurücksprang. Behoben; die Meldung kommt jetzt immer ins Bild. G1 (gering): In `docs/gestaltung.md` fehlte, dass das Brett nur mit einzeiligem Titel und Gewinner ganz zu sehen ist; ergänzt. G2 (gering): Zwei Kommentarzeilen im Code waren zu lang; umbrochen.
