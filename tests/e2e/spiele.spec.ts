@@ -56,7 +56,6 @@ async function gamesOf(userId: string) {
 async function openGameSettings(page: Page, title: string) {
   await entry(page, title).getByRole('button').click();
   await openSettings(page);
-  await expect(page.getByLabel('Titel')).toBeVisible();
 }
 
 /** Speichert ein Textfeld wie beim Weitertippen in ein anderes Feld. */

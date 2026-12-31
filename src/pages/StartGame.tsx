@@ -40,7 +40,7 @@ export function StartGame({ game, parkedCount, onStarted }: Props) {
       setAsking(false);
       onStarted();
     } else if (error === PLAY_MESSAGES.endDatePassed) {
-      // Die Meldung gehört unter den Knopf, wo man danach das Enddatum ändert.
+      // Ein zweiter Tipp auf „Starten“ hülfe nicht; die Meldung sagt, wo man das Enddatum ändert.
       setAsking(false);
       setMessage(error);
     } else {

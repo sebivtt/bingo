@@ -730,3 +730,21 @@ Für SPL-02, SPL-04 und NAW-05. Klärung und Szenarien im Issue #132. Ersetzt au
 5. **Auch wenn nur das Enddatum verstreicht, beginnt die Seite wieder bei „Brett“,** wie nach „Spiel beenden“.
 6. **„Mitspieler verwalten“ zeigt nur Personen, bei denen der Ersteller etwas tun kann,** also nicht ihn selbst. Nach dem Spielende fehlt der Abschnitt; wer entfernt wurde, steht dann nirgends mehr.
 7. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Verstrich das Enddatum, während im Verlauf ein Foto groß offen war, sperrte das unsichtbar gewordene Fenster die ganze App. M2 (mittel): „Nochmal versuchen“ in Rangliste und Verlauf lud das Brett nicht mit. M3 (mittel): Bei der größten Schrift ließ sich „Brett“ auf dem iPhone SE zur Seite schieben, weil eine Überschrift der Einstellungen nicht umbrach; das war schon vorher so. Alle drei behoben. G1 (gering): Beim Ersteller ragen bei der größten Schrift weiter die Knöpfe „Entfernen“ über; das ist #85. G2 (gering): Die Beschreibung des Pull Requests war noch ein Entwurf. G3 (gering): Test ergänzt.
+
+## 2026-12-31 Eigener Einstellungsbereich im Spiel hinter einem Zahnrad (#133)
+
+Für BRT-05, BRT-07, EIN-01, EIN-02, SPL-05 und OFF-03; die Anforderungen selbst ändern sich nicht. Klärung und Szenarien im Issue #133. **Mitspieler sehen die Einstellungen nur noch als kurze Zeile,** z. B. „5×5 · läuft bis 12.03.“. Das ersetzt aus „Meine Spiele und Spiel anlegen (#32)“, dass sie alle Einstellungen gesperrt sehen, und aus „Drei Reiter im Spiel (#132)“, KI Nr. 6, dass unter dem Brett verwaltet wird; wen die Liste zeigt, bleibt wie dort.
+
+### Von Sebastian entschieden
+
+1. **Ein eigener Einstellungsbereich statt einer langen Seite** (31.12.2026, im Text des Issues zitiert).
+
+### Von der KI entschieden
+
+1. **Eine Seite ohne Untermenüs,** höchstens fünf kurze Abschnitte. Endgültiges steht ganz unten.
+2. **Spiel und Einstellungen bleiben beide aufgebaut,** nur eins ist zu sehen. So läuft Hochladen weiter, und „Zurück“ führt an dieselbe Stelle.
+3. **Nur was gespeichert ist, lässt sich verlassen.** Scheitert das Speichern bei „Zurück“, bleiben die Einstellungen mit der Meldung am Feld offen. Neu gilt das auch für einen Schalter, dessen Speichern erst nach dem Tipp auf „Zurück“ scheitert; sonst spränge er unbemerkt zurück.
+4. **Tippt man auf eine Mitteilung, während ein Titel halb getippt ist,** speichert die App ihn erst und wechselt dann. Geht das nicht, bleiben die Einstellungen offen; zur Mitteilung geht es mit dem nächsten gelungenen „Zurück“.
+5. **Zwei Meldungen nennen jetzt den Ort,** weil das Feld nicht mehr auf derselben Seite steht: „Das Enddatum ist schon vorbei. Wähle in den Einstellungen ein neues.“ und „Kopie angelegt. Pass Titel und Enddatum in den Einstellungen an.“
+6. **In „Mitspieler“ rutscht der Knopf bei großer Schrift unter den Namen.** Sonst ragte er über den Rand (G98). Alles Weitere dazu bleibt bei #85.
+7. **Die Spielseite beginnt beim Öffnen immer oben,** auch nach Start und Ende. Sonst stünde nach „Spiel beenden“ das Ergebnis außerhalb des Bilds.

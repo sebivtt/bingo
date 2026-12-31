@@ -181,6 +181,15 @@ test.describe('Tom leitet das laufende Spiel', () => {
     expect(data).toEqual({ title: 'Skiurlaub 2028', ends_on: berlinDate(7) });
   });
 
+  test('ändert Tom den Titel auf einem anderen Gerät, steht er beim Zurückkehren in die App auch im Feld', async ({ page }) => {
+    const { gameId } = await game(page, 'Tom');
+    await openSettings(page);
+    await expect(page.getByLabel('Titel')).toHaveValue('Skiurlaub 2027');
+    await adminClient().from('games').update({ title: 'Skiurlaub 2028' }).eq('id', gameId);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByLabel('Titel')).toHaveValue('Skiurlaub 2028');
+  });
+
   test('S105 entfernt Tom Ben, fehlt er danach in der Rangliste', async ({ page }) => {
     await game(page, 'Tom');
     await openSettings(page);

@@ -558,8 +558,8 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 
 **Mitteilungen** (zwei Personen mit iPhone, vor dem Start des Spiels; #117)
 
-- [ ] In der App vom Home-Bildschirm unten im Spiel „Mitteilungen einschalten“ → „Erlauben“. App schließen, Bildschirm sperren. Sebastian startet das Spiel: Beide bekommen die Mitteilung, Sebastian nicht. Ein Tipp öffnet das Spiel, einmal bei geschlossener und einmal bei offener App.
-- [ ] Eine Person meldet sich ab; Sebastian startet ein zweites Spiel mit beiden: Nur die andere bekommt die Mitteilung. Danach meldet sie sich wieder an und schaltet unten im Spiel neu ein.
+- [ ] In der App vom Home-Bildschirm im Spiel oben rechts auf das Zahnrad, dann „Mitteilungen einschalten“ → „Erlauben“. App schließen, Bildschirm sperren. Sebastian startet das Spiel: Beide bekommen die Mitteilung, Sebastian nicht. Ein Tipp öffnet das Spiel, einmal bei geschlossener und einmal bei offener App.
+- [ ] Eine Person meldet sich ab; Sebastian startet ein zweites Spiel mit beiden: Nur die andere bekommt die Mitteilung. Danach meldet sie sich wieder an und schaltet im Spiel hinter dem Zahnrad neu ein.
 - [ ] Eine Person bittet um Bestätigung und nennt die andere als Zeugen: Nur die bekommt „… bittet um Bestätigung: … · Du warst dabei“. Ein Tipp öffnet „Bitte bestätigen“ (#118).
 - [ ] Noch eine Anfrage, und sie zurückziehen, bevor die andere Person auf die Mitteilung tippt: Beim Tipp steht dort „Die Anfrage wurde zurückgezogen.“ (#118).
 - [ ] Eine Person schafft das erste Bingo: Alle anderen bekommen „… hat gewonnen!“. Die nächste schafft ihres: „… hat ein Bingo!“ (#118).
@@ -630,7 +630,7 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
 
   Danach mit Schritt F11 gleich eine neue Sicherung anlegen, nicht erst in der nächsten Nacht. Hilft das nicht, der KI den Link geben, nie eine Sicherung. Ist ein späterer Lauf grün, das Issue schließen.
 - **Mitteilungen kommen nicht an** (#117): Das Spiel selbst ist davon nie betroffen.
-  - Nur bei einer Person: In der App vom Home-Bildschirm unten im Spiel nachsehen, was unter „Meine Mitteilungen“ steht, und ob der passende Schalter an ist („Bestätigungsanfragen“, „Bingos“, „Spielstart“). Auf dem iPhone außerdem „Einstellungen“ → „Mitteilungen“ → „Pisten-Bingo“ und den Fokus („Nicht stören“) prüfen. Der Ersteller bekommt zu seinem eigenen Start nie eine, niemand eine zu seinem eigenen Bingo, und eine Anfrage mit Zeugen geht nur an ihn.
+  - Nur bei einer Person: In der App vom Home-Bildschirm im Spiel oben rechts auf das Zahnrad tippen und nachsehen, was unter „Meine Mitteilungen“ steht, und ob der passende Schalter an ist („Bestätigungsanfragen“, „Bingos“, „Spielstart“). Auf dem iPhone außerdem „Einstellungen“ → „Mitteilungen“ → „Pisten-Bingo“ und den Fokus („Nicht stören“) prüfen. Der Ersteller bekommt zu seinem eigenen Start nie eine, niemand eine zu seinem eigenen Bingo, und eine Anfrage mit Zeugen geht nur an ihn.
   - Bei allen gar nichts, und in den „Logs“ steht „take_notifications nicht ausgeführt (404)“: Das neue Programm ist eingesetzt, bevor der Pull Request zu #118 übernommen ist. Übernehmen; danach geht es von selbst.
   - Nur der Spielstart kommt an, Anfragen und Bingos bei niemandem: Bei Supabase läuft noch das Programm aus #117; Schritt G3 mit dem neuen Inhalt wiederholen (#118).
   - Bei allen: Supabase → Projekt → „Edge Functions“ → `send-notifications` → „Logs“. Steht dort nichts: Schritt G3 bis G5 prüfen (Name, `KENNUNG`, Schalter, dasselbe Geheimnis an beiden Stellen; „401“ unter „Invocations“ heißt, dass es nicht dasselbe ist). „VAPID_KEY fehlt“ oder „unbrauchbar“: Schritt G5. „403 …“ oder „400 VapidPkHashMismatch“: Öffentlicher und geheimer Schlüssel gehören nicht zusammen; Schritt G2, G4 und G5 neu machen, danach schaltet jeder neu ein. „keine Antwort“ oder eine Zahl ab 500: Störung bei Apple. Sonst den Text der KI geben.

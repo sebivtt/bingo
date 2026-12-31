@@ -457,6 +457,55 @@ button.back {
   background: transparent;
 }
 
+/* Oben im Spiel: links „Zurück“, rechts das Zahnrad (Issue 133). */
+.page-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-s);
+}
+
+.page-nav button.back {
+  margin: 0;
+}
+
+/* Das Zeichen sitzt am rechten Rand des Inhalts; antippen lässt sich auch die Fläche links davon. */
+.settings-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  width: auto;
+  min-width: max(2.75rem, 44px);
+  min-height: max(2.75rem, 44px);
+  padding: 0;
+  color: var(--color-link);
+  background: transparent;
+}
+
+.settings-button svg {
+  width: min(1.75rem, 14vw);
+  height: min(1.75rem, 14vw);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+
+/* Was sich nicht zurücknehmen lässt, steht ganz unten; der Abstand schützt vor Danebentippen. */
+.settings button.danger {
+  margin-top: var(--space-xl);
+}
+
+.card .setting-fact,
+.card.settings-summary p {
+  margin: 0;
+}
+
+.card.settings-summary p + p {
+  margin-top: var(--space-s);
+}
+
 /* „Neues Spiel“ und „Spiel beitreten“ nebeneinander (#36); bei großer Schrift untereinander. */
 .home-actions {
   display: flex;
@@ -510,9 +559,11 @@ button.danger {
   list-style: none;
 }
 
-/* Name links, Knopf rechts; lange Namen brechen um, statt die Seite zu verbreitern. */
+/* Name links, Knopf rechts; lange Namen brechen um, statt die Seite zu verbreitern. Bei großer Schrift steht der Knopf
+   unter dem Namen (Issue 133, G98). */
 .player-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-m);
@@ -528,21 +579,17 @@ button.danger {
   overflow-wrap: anywhere;
 }
 
+.player-list .player-name {
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
 .player-list button {
   width: auto;
+  max-width: 100%;
   flex: none;
   padding: var(--space-s) var(--space-l);
   font-size: 1rem;
-}
-
-/* Abstand zu „Einstellungen“ darunter, wie zwischen zwei Karten. */
-button.danger.leave {
-  margin: 0 0 var(--space-xl);
-}
-
-/* Nach dem Start steht es direkt unter dem Brett; der Abstand schützt vor Danebentippen. */
-[role='tabpanel'] button.danger.leave {
-  margin-top: var(--space-xl);
 }
 
 .card .player-list-heading {
