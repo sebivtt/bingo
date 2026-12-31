@@ -1,10 +1,11 @@
-// Was das Sicherungsprogramm sichert, wer es starten darf und wann eine Sicherung gilt (Issue #23, Szenarien V1, V5, G2, G4, G5).
-// Läuft gegen die lokale Supabase (`npm run db:start`) mit dem echten Programm (supabase/functions/create-backup) und einer
-// nachgestellten Ablage auf dem eigenen Rechner. Anna, Tom und alle Adressen sind erfunden.
+// Was das Sicherungsprogramm sichert, wer es starten darf und wann eine Sicherung gilt (Issue #23, Szenarien V1, V5, G2, G4, G5;
+// Issue #116, Szenarien S1, V3, G1).
+// Läuft gegen die lokale Supabase (`npm run db:start`) mit dem echten Programm (supabase/functions/create-backup) und einem
+// nachgestellten Cloudflare (tests/support/backup.ts). Anna, Tom und alle Adressen sind erfunden.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { backupFile, createBackup, unpack, type Backup } from '../support/backup';
+import { backupFile, createBackup, R2, unpack, type Backup } from '../support/backup';
 import {
   addPlayer,
   addTasks,
@@ -167,12 +168,55 @@ describe('wer sichern darf', () => {
       expect(data).toBeNull();
     }
   });
+});
 
-  it('legt bis #116 nur auf dem eigenen Rechner ab, nie im Internet', async () => {
-    const run = await createBackup({ env: { BACKUP_STORE_URL: 'https://example.org' } });
+describe('wo die Sicherung liegt', () => {
+  it('S1 bei Cloudflare, immer über die Adresse für Speicher in der EU', async () => {
+    const run = await createBackup();
+    expect(run.status).toBe(200);
+    expect(run.requests.map((request) => request.method)).toEqual(['PUT', 'GET']);
+    for (const request of run.requests) expect(request.url.startsWith(`${R2.store}bingo-`)).toBe(true);
+  });
+
+  it('V3 ohne gültigen Zugang nimmt Cloudflare nichts an, und die Sicherung gilt als gescheitert', async () => {
+    const wrong: Record<string, string>[] = [{ R2_SECRET_ACCESS_KEY: 'falsch' }, { R2_ACCESS_KEY_ID: 'falsch' }];
+    for (const env of wrong) {
+      const run = await createBackup({ env });
+      expect(run.status).toBe(500);
+      expect(run.output).toContain('403');
+      expect(run.files.size).toBe(0);
+    }
+  });
+
+  it('ein mitkopierter Zeilenumbruch in den Angaben stört nicht', async () => {
+    const env = { R2_ACCOUNT_ID: `${R2.account}\n`, R2_ACCESS_KEY_ID: `${R2.keyId}\n`, R2_SECRET_ACCESS_KEY: ` ${R2.secret}\n` };
+    expect((await createBackup({ env })).status).toBe(200);
+  });
+
+  it('eine falsche Angabe zum Konto oder Speicher führt nie zu einer anderen Adresse', async () => {
+    const wrong: Record<string, string>[] = [{ R2_ACCOUNT_ID: 'example.org/' }, { R2_ACCOUNT_ID: `${R2.account}.us` }, { R2_BUCKET: '../anderer' }, { R2_BUCKET: 'a/b' }];
+    for (const env of wrong) {
+      const run = await createBackup({ env });
+      expect(run.status).toBe(500);
+      expect(run.requests).toEqual([]);
+    }
+  });
+
+  it('außerhalb von Frankfurt sichert das Programm nichts', async () => {
+    const elsewhere = await createBackup({ env: { SB_REGION: 'us-east-1' } });
+    expect(elsewhere.status).toBe(500);
+    expect(elsewhere.output).toContain('Frankfurt');
+    expect(elsewhere.requests).toEqual([]);
+    expect((await createBackup({ env: { SB_REGION: 'eu-central-1' } })).status).toBe(200);
+  });
+
+  it('G1 ist Cloudflare nicht zu erreichen, gilt die Nacht als gescheitert, und ältere Sicherungen bleiben', async () => {
+    const { files } = await createBackup();
+    const [[address, older]] = [...files] as [[string, Buffer]];
+    const run = await createBackup({ files, unreachable: true });
     expect(run.status).toBe(500);
-    expect(run.output).toContain('nur lokal');
     expect((await lastRun())[0]!.ok).toBe(false);
+    expect([...files]).toEqual([[address, older]]);
   });
 });
 
@@ -180,7 +224,7 @@ describe('wann eine Sicherung gilt', () => {
   it('erst wenn sie abgelegt, wieder gelesen und geprüft ist', async () => {
     const run = await createBackup();
     expect(run.status).toBe(200);
-    expect([...run.files.keys()]).toEqual([expect.stringMatching(/^\/bingo-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ\.json\.gz$/)]);
+    expect([...run.files.keys()]).toEqual([expect.stringMatching(/\/bingo-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ\.json\.gz$/)]);
     expect((await lastRun())[0]!.ok).toBe(true);
   });
 
@@ -190,10 +234,11 @@ describe('wann eine Sicherung gilt', () => {
     ['die Ablage verfälscht ein Zeichen', { store: (file: Buffer) => Buffer.from(file.map((byte, index) => (index === file.length >> 1 ? byte ^ 1 : byte))) }],
     ['die Ablage nimmt nichts an', { refuse: 'PUT' as const }],
     ['die Ablage gibt nichts wieder her', { refuse: 'GET' as const }],
-    ['die Ablage ist nicht zu erreichen', { env: { BACKUP_STORE_URL: 'http://127.0.0.1:9' } }],
+    ['die Ablage ist nicht zu erreichen', { unreachable: true }],
     ['die Datenbank antwortet nicht', { env: { SUPABASE_URL: 'http://127.0.0.1:9' } }],
     ['der Zugang zur Datenbank fehlt', { env: { SUPABASE_SECRET_KEYS: '{}' } }],
-    ['die Ablage ist nicht eingerichtet', { env: { BACKUP_STORE_URL: '' } }],
+    ['der Speicher fehlt in den Angaben', { env: { R2_BUCKET: '' } }],
+    ['der Zugang zum Speicher fehlt', { env: { R2_SECRET_ACCESS_KEY: '' } }],
   ])('G2 gescheitert, wenn %s', async (_case, options) => {
     await createBackup();
     const before = (await lastRun())[0]!;
@@ -201,7 +246,7 @@ describe('wann eine Sicherung gilt', () => {
     expect(run.status).toBe(500);
     const after = (await lastRun())[0]!;
     // Ohne Datenbank lässt sich das Scheitern nicht festhalten; dann bleibt der alte Zeitpunkt und wird zu alt.
-    if ('env' in options && !('BACKUP_STORE_URL' in options.env)) expect(after).toEqual(before);
+    if ('env' in options && Object.keys(options.env).some((name) => name.startsWith('SUPABASE'))) expect(after).toEqual(before);
     else expect(after.ok).toBe(false);
   });
 
@@ -216,7 +261,7 @@ describe('wann eine Sicherung gilt', () => {
     expect(runs.map((run) => run.status)).toEqual([200, 500, 500]);
     for (const { output } of runs) {
       expect(output).not.toBe('');
-      for (const secret of ['@', 'Anna', 'Tom', 'Skiurlaub', 'Aufgabe', gameId, anna.id, 'erfunden', 'sb_secret']) expect(output).not.toContain(secret);
+      for (const secret of ['@', 'Anna', 'Tom', 'Skiurlaub', 'Aufgabe', gameId, anna.id, 'erfunden', 'sb_secret', R2.account]) expect(output).not.toContain(secret);
     }
   });
 

@@ -1,0 +1,64 @@
+# Sieht jeden Morgen nach, ob die Sicherung der Nacht gelang (Issue #116, docs/betrieb.md). Gesichert wird bei Supabase und
+# Cloudflare, nicht hier: Dieser Ablauf erfährt nur, wann die letzte Sicherung war und ob sie in Ordnung ist.
+name: Sicherung prüfen
+
+on:
+  schedule:
+    # Weltzeit; gut drei Stunden nach der Sicherung (1:47 Uhr Weltzeit). In Deutschland 6:23 Uhr (Winter) bzw. 7:23 Uhr (Sommer).
+    - cron: '23 5 * * *'
+  # Von Hand starten („Run workflow“), z. B. nach dem Einrichten.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sicherung
+  cancel-in-progress: false
+
+jobs:
+  pruefen:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Von hier kommen nur Adresse und öffentlicher Schlüssel der echten Datenbank, dieselben wie in der App.
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Ist die letzte Sicherung in Ordnung?
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: node scripts/check-backup.ts
+
+  # Warum ein Issue statt der üblichen Mail: .github/workflows/loeschen.yml.
+  melden:
+    needs: pruefen
+    # Auch wenn der Lauf zu lange dauerte; das zählt bei GitHub als abgebrochen.
+    if: always() && github.ref == 'refs/heads/main' && needs.pruefen.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Sebastian Bescheid geben
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nächtliche Sicherung ausgefallen"
+          text="Die Prüfung am Morgen ist gescheitert: $RUN_URL. Frühere Sicherungen sind noch da. Was zu tun ist: docs/betrieb.md, „Wenn etwas schiefgeht“."
+          open="$(gh issue list --state open --author "app/github-actions" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$text"
+          else
+            gh issue create --title "$title" --assignee "$OWNER" --body "$text"
+          fi
