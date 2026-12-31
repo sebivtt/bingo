@@ -18,6 +18,8 @@ const db = new pg.Client({ connectionString: localSupabase().DB_URL });
 let people: Record<Name, Person>;
 let gameId: string;
 const title = 'Skiurlaub 2027';
+/** „Meine Mitteilungen“ in der Voreinstellung; seit #118 drei Schalter. */
+const ALL_ON = { on_start: true, on_request: true, on_bingo: true };
 
 async function person(name: string): Promise<Person> {
   const email = uniqueEmail(name.toLowerCase());
@@ -180,7 +182,7 @@ describe('was niemand darf', () => {
     expect((await setStart(people.Ben.client, people.Ben.id, true)).error).toBeNull();
     expect((await people.Ben.client.from('notification_settings').update({ user_id: people.Anna.id }).eq('user_id', people.Ben.id)).error).not.toBeNull();
     expect((await anonymousClient().from('notification_settings').select('*')).error?.code).toBe('42501');
-    expect((await people.Anna.client.rpc('my_notifications', { game: gameId })).data).toEqual([{ public_key: PUBLIC_KEY, on_start: false }]);
+    expect((await people.Anna.client.rpc('my_notifications', { game: gameId })).data).toEqual([{ public_key: PUBLIC_KEY, ...ALL_ON, on_start: false }]);
   });
 
   it('V65 über die Schnittstelle kommt niemand an Zustelladressen, wartende Mitteilungen oder den Versand', async () => {
@@ -300,13 +302,13 @@ describe('wie die Datenbank den Versand startet', () => {
   });
 
   it('G66 ohne hinterlegten Schlüssel meldet die Datenbank der App keinen; Fremde erfahren nichts', async () => {
-    expect((await people.Anna.client.rpc('my_notifications', { game: gameId })).data).toEqual([{ public_key: PUBLIC_KEY, on_start: true }]);
+    expect((await people.Anna.client.rpc('my_notifications', { game: gameId })).data).toEqual([{ public_key: PUBLIC_KEY, ...ALL_ON }]);
     expect((await people.Dana.client.rpc('my_notifications', { game: gameId })).data).toEqual([]);
     await db.query('begin');
     try {
       await db.query("delete from vault.secrets where name = 'notifications_public_key'");
       await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: people.Anna.id })]);
-      expect((await db.query('select * from public.my_notifications($1)', [gameId])).rows).toEqual([{ public_key: null, on_start: true }]);
+      expect((await db.query('select * from public.my_notifications($1)', [gameId])).rows).toEqual([{ public_key: null, ...ALL_ON }]);
     } finally {
       await db.query('rollback');
     }

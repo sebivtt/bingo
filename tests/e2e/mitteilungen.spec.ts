@@ -2,8 +2,8 @@
 // lokale Supabase. Zustimmung und Zustelladresse des iPhones sind nachgestellt: Der Testbrowser kann beides nicht. Tom, Anna,
 // Ben und alle Adressen sind erfunden.
 import { devices, expect, test, type Page } from '@playwright/test';
-import pg from 'pg';
-import { addPlayer, adminClient, createAccount, createGameFor, latestMail, localSupabase, uniqueEmail } from '../support/local-supabase';
+import { ownersOf, signIn, stored, useIphone } from '../support/iphone';
+import { addPlayer, adminClient, createAccount, createGameFor, uniqueEmail } from '../support/local-supabase';
 import { PUBLIC_KEY } from '../support/notification-key';
 import { fakePhone } from '../support/push';
 
@@ -15,83 +15,10 @@ const section = (page: Page) => page.getByRole('region', { name: 'Meine Mitteilu
 const turnOn = (page: Page) => section(page).getByRole('button', { name: 'Mitteilungen einschalten' });
 const startSwitch = (page: Page) => section(page).getByRole('switch', { name: 'Spielstart' });
 
-type Phone = { standalone?: boolean; answer?: NotificationPermission };
-
-/** Stellt ein iPhone nach, das auf die Frage mit `answer` antwortet; der Zustand übersteht das Neuladen. */
-async function useIphone(page: Page, { standalone = true, answer = 'granted' }: Phone = {}) {
-  const phone = fakePhone();
-  const { device_endpoint: endpoint, device_key: p256dh, device_secret: auth } = phone.keys;
-  await page.addInitScript(
-    ({ standalone, answer, endpoint, keys }) => {
-      const get = (name: string) => localStorage.getItem(`iphone.${name}`);
-      const set = (name: string, value: string) => localStorage.setItem(`iphone.${name}`, value);
-      const subscription = {
-        endpoint,
-        toJSON: () => ({ endpoint, keys }),
-        get options() {
-          return { applicationServerKey: Uint8Array.from(atob(get('key') ?? ''), (character) => character.charCodeAt(0)).buffer };
-        },
-        unsubscribe: async () => {
-          localStorage.removeItem('iphone.subscribed');
-          return true;
-        },
-      };
-      const pushManager = {
-        getSubscription: async () => (get('subscribed') ? subscription : null),
-        subscribe: async (options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => {
-          if (get('permission') !== 'granted' || !options.userVisibleOnly) throw new DOMException('', 'NotAllowedError');
-          set('key', btoa(String.fromCharCode(...options.applicationServerKey)));
-          set('subscribed', 'yes');
-          return subscription;
-        },
-      };
-      class FakeNotification {
-        static get permission() {
-          return get('permission') ?? 'default';
-        }
-        static async requestPermission() {
-          // Wer schon geantwortet hat, wird nicht noch einmal gefragt.
-          if (get('permission')) return get('permission');
-          set('asked', String(Number(get('asked')) + 1));
-          set('permission', answer);
-          return answer;
-        }
-      }
-      Object.defineProperty(navigator, 'standalone', { value: standalone });
-      Object.defineProperty(window, 'Notification', { value: FakeNotification });
-      Object.defineProperty(window, 'PushManager', { value: class {} });
-      Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', { get: () => pushManager });
-    },
-    { standalone, answer, endpoint, keys: { p256dh, auth } },
-  );
-  return phone;
-}
-
-const stored = (page: Page, name: string) => page.evaluate((key) => localStorage.getItem(`iphone.${key}`), name);
-
-/** Wem die Zustelladresse in der Datenbank gehört. */
-async function ownersOf(endpoint: string): Promise<string[]> {
-  const db = new pg.Client({ connectionString: localSupabase().DB_URL });
-  await db.connect();
-  try {
-    return (await db.query<{ user_id: string }>('select user_id from public.push_devices where endpoint = $1', [endpoint])).rows.map((row) => row.user_id);
-  } finally {
-    await db.end();
-  }
-}
-
 /** Wie `signIn`, aber über den Link aus der Mail, während noch jemand anderes angemeldet ist. */
 async function openMailLink(page: Page, email: string, name: string) {
   const { data } = await adminClient().auth.admin.generateLink({ type: 'magiclink', email });
   await page.goto(`/?token_hash=${data.properties!.hashed_token}`);
-  await expect(page.getByRole('heading', { name: `Hallo ${name}`, exact: true })).toBeVisible();
-}
-
-async function signIn(page: Page, email: string, name: string) {
-  await page.getByLabel('Deine Mail-Adresse').fill(email);
-  await page.getByRole('button', { name: 'Code schicken' }).click();
-  await page.getByLabel('Code', { exact: true }).fill((await latestMail(email)).code);
-  await page.getByRole('button', { name: 'Anmelden' }).click();
   await expect(page.getByRole('heading', { name: `Hallo ${name}`, exact: true })).toBeVisible();
 }
 

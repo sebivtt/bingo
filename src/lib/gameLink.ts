@@ -7,6 +7,14 @@ const PENDING_KEY = 'bingo.pending-game';
 /** Das gemerkte Spiel, wenn der Speicher des Geräts gesperrt ist; gilt nur, solange die App offen ist. */
 let unstoredGame: string | null = null;
 
+/** Wohin ein Link führt: zu einem Spiel und dort, bei einer Mitteilung, zu einer Anfrage um Bestätigung (Issue 118). */
+export type GameLink = { gameId: string; requestId: string | null };
+
+/** Gerüst (Issue 118); der Inhalt folgt nach den Tests. */
+export function gameLinkFromPath(pathname: string): GameLink | null {
+  return pathname === 'folgt' ? { gameId: '', requestId: null } : null;
+}
+
 /** Die Kennung aus der Adresse eines Links zum Spiel, sonst `null`. */
 export function gameIdFromPath(pathname: string): string | null {
   return GAME_PATH.exec(pathname)?.[1]?.toLowerCase() ?? null;

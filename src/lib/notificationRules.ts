@@ -1,3 +1,4 @@
+import type { EndState } from './gameRules';
 import { isAppleMobile, type Device } from './installRules';
 
 // Regeln, was der Abschnitt „Meine Mitteilungen“ auf diesem Gerät anbietet (Issue 117). Wer welche Mitteilung bekommt,
@@ -26,4 +27,12 @@ export function notificationStep(state: DeviceState): NotificationStep {
   if (!state.supported) return 'too-old';
   if (state.permission === 'denied') return 'denied';
   return state.permission === 'granted' && state.registered ? 'on' : 'off';
+}
+
+/** Gerüst (Issue 118); der Inhalt folgt nach den Tests. */
+export const NOTIFICATION_QUESTION = '';
+
+/** Gerüst (Issue 118); der Inhalt folgt nach den Tests. */
+export function gameForQuestion<T extends EndState>(games: T[], now: Date): T | null {
+  return games.length > now.getTime() ? games[0]! : null;
 }
