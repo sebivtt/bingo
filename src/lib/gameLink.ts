@@ -37,10 +37,11 @@ export function loadPendingGame(): string | null {
   }
 }
 
-/** Wurde die App über einen Link zum Spiel geöffnet, merkt sie es sich und zeigt danach die normale Adresse. */
-export function takeGameFromAddress() {
+/** Wurde die App über einen Link zum Spiel geöffnet, merkt sie es sich und zeigt danach die normale Adresse; `true`, wenn es so war. */
+export function takeGameFromAddress(): boolean {
   const gameId = gameIdFromPath(window.location.pathname);
-  if (!gameId) return;
+  if (!gameId) return false;
   storePendingGame(gameId);
   window.history.replaceState(null, '', '/');
+  return true;
 }

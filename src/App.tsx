@@ -317,11 +317,16 @@ function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void
   }
 }
 
+/** Merkt sich eine Einladung oder ein Spiel aus der Adresse; der zuletzt geöffnete Link gilt, der andere ist vergessen. */
+function takeLinkFromAddress() {
+  if (takeInviteFromAddress()) storePendingGame(null);
+  else if (takeGameFromAddress()) storePendingInvite(null);
+}
+
 /** Die App: je nach Anmeldung die Startseite mit Mail-Feld oder die eigene Startseite (Issue #3), dazu Einladungen (#36). */
 export function App() {
   // Vor allem anderen, damit Einladung (E3) und Link zum Spiel (Issue 115) auch die Anmeldung überstehen.
-  useState(takeInviteFromAddress);
-  useState(takeGameFromAddress);
+  useState(takeLinkFromAddress);
   useConnectionWatch();
   const { session, linkError, dismissLinkError, signOut } = useSession();
   if (session === undefined) return <BrandScreen busy />;

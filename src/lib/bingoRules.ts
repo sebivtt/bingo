@@ -6,7 +6,8 @@ import { listNames, winnerText, type GameWinner } from './winnerText';
 export type { GameWinner };
 
 // Regeln zu Bingo, Rangliste und Spielende, die ohne Datenbank gelten (Issue #7). Wer gewonnen hat und wer auf welchem
-// Platz steht, rechnet die Datenbank aus (`leaderboard` in supabase/migrations/20261229160000_confirmations.sql); hier stehen der Wortlaut, die
+// Platz steht, rechnet die Datenbank aus (`game_standings` in
+// supabase/migrations/20261231020000_reminder_mails.sql); hier stehen der Wortlaut, die
 // Nachfrist und die vollen Reihen zum Hervorheben. Dass beide dieselben Reihen zählen, prüft tests/db/bingo.test.ts.
 
 /** Ein Mitspieler in der Rangliste. */
