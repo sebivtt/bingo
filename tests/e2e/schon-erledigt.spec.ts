@@ -18,6 +18,8 @@ import { openSettings } from '../support/settings';
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const FAILED = 'Das hat nicht geklappt. Versuch es gleich noch einmal.';
 const OVER = 'Dieses Spiel ist schon vorbei.';
+// Beim Leeren seit Issue #80 mit eigenem Satz.
+const STARTED = 'Das Spiel ist schon gestartet.';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
 const test = base.extend({ serviceWorkers: 'block' });
@@ -147,7 +149,7 @@ test.describe('nicht erlaubt gilt nie als erledigt', () => {
     expect(error).toBeNull();
     await startGame(gameId);
     await button(page, 'Feld leeren').click();
-    await expect(alert(page)).toContainText(FAILED);
+    await expect(alert(page)).toHaveText(STARTED);
     await expect(card(page)).toBeVisible();
     expect(await taskTexts(gameId)).toContain('Aufgabe 3');
   });
