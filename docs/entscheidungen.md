@@ -557,3 +557,19 @@ Teil 1 von NAW-06; Klärung in #12, Szenarien im Issue #42. NAW-06 selbst wird i
 11. **Bekannte Grenze:** Ein Paket aus 20 großen Videos aus der Mediathek kann bis zu 500 MB haben und den Arbeitsspeicher eines iPhones überfordern. Dann hilft, die Videos einzeln zu sichern. Wahrscheinlich ist das nicht: In der App aufgenommene Videos haben höchstens rund 6 MB.
 12. **Paket `ws` angehoben** auf 8.23.4 (Festlegung in `package.json`, „Betrieb (#2, #21)“, Nr. 8), weil am 30.12.2026 neue Sicherheitslücken in der bisherigen Fassung bekannt waren. Es steckt nur im Werkzeug `wrangler`, nicht in der App. Grundlage: „Anleitung für den Urlaub (#69)“, Nr. 1.
 13. **Befunde der unabhängigen Prüfung:** Befund 1 (mittel): Riss das Netz ab, bevor ein Video spielte, schloss sich sein Fenster beim Sichern ohne Meldung. Befund 2 (mittel): Kam im Funkloch gar nichts an, blieb „Paket 1 wird geladen …“ endlos stehen; jetzt kommt nach 10 Sekunden die Meldung. Beide behoben. Befund 3 (gering) ist die Grenze in Nr. 5.
+
+## 2026-12-31 Fotos und Videos löschen (#43)
+
+Teil 2 von NAW-06; Klärung in #12, Szenarien im Issue #43. NAW-06 selbst wird in `docs/anforderungen.md` erst mit #115 ergänzt. Ergänzt „Foto als Nachweis und Verlauf (#9)“, Nr. 3: Einen nächtlichen Ablauf gibt es jetzt doch, aber ohne den geheimen Schlüssel, wegen dem er dort verworfen wurde.
+
+### Von der KI entschieden
+
+1. **Der Ablauf läuft nachts auf GitHub** (`.github/workflows/loeschen.yml`), wie das Veröffentlichen, mit den vorhandenen Geheimnissen; Sebastian muss nichts einrichten. Verworfen: ein Programm bei Supabase (müsste eigens eingerichtet und überwacht werden) und das Löschen allein durch die App (nach dem Urlaub öffnet sie vielleicht niemand mehr).
+2. **Kein geheimer Supabase-Schlüssel:** Er dürfte alles. Stattdessen darf jeder, auch ohne Anmeldung, Dateien löschen, deren Frist um ist und die nicht mehr als Beweis gelten, und nur die. Ansehen oder auflisten kann er sie nicht. Schaden kann das nicht: Sie müssen ohnehin weg.
+3. **Erst sperren, dann löschen:** Die Datenbank nimmt den Beweisen zuerst die Datei, dann löscht der Ablauf sie aus dem Speicher. Bleibt etwas liegen, kann es niemand mehr über die App oder einen neuen Link ansehen, und die nächste Nacht löscht es. Nur ein schon geholter Link gilt so lange weiter, höchstens etwa eine Stunde (Ausnahme: #9, Nr. 6).
+4. **Die Frist steht nur in der Datenbank** (`evidence_last_day`): 30 Tage ab dem Tag des Spielendes nach deutscher Zeit. Die App zeigt das Datum nur an. Zwischen Mitternacht und dem Ablauf fehlt der Hinweis schon, die Fotos sind noch da; fällt der Ablauf aus, bis zur nächsten Nacht.
+5. **Gelöscht wird alles, was zu dem Spiel im Speicher liegt,** auch Reste, etwa von Entfernten.
+6. **„Foto nach 30 Tagen gelöscht“ sehen alle Mitspieler.** Was jemand selbst gelöscht oder der Ersteller vorher entfernt hat, zählt nicht dazu; dort bleibt alles wie bisher.
+7. **Scheitert der Ablauf, legt er ein Issue an und weist es Sebastian zu;** GitHub schickt dazu eine Mail. Die übliche Mail zu einem roten nächtlichen Lauf geht an das Konto, das den Zeitplan zuletzt geändert hat, und die Commits der KI gehören zu keinem Konto. In mehreren Nächten kommt ein Kommentar dazu statt eines neuen Issues. Issue und Protokoll sind öffentlich: Das Protokoll nennt Anzahlen und bei einem Fehler die Meldung der Datenbank samt Adresse ihres Servers, nie Zugangsdaten.
+8. **Datenschutzerklärung der Vereinsseite:** kein weiteres Issue. Ihr Abschnitt „Bingo“ nennt Dauer und Löschen schon („Foto als Nachweis und Verlauf (#9)“, Nr. 10), und neue Daten, Orte oder Empfänger kommen nicht dazu.
+9. **Befunde der unabhängigen Prüfung:** Befund 1 (gering): Das Protokoll nannte bei jedem Lauf die Adresse des Datenbankservers, obwohl hier „nur Anzahlen“ stand. Behoben; sie steht nur noch bei einem Fehler darin.

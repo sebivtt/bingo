@@ -4,6 +4,7 @@ import type { Task } from './boardRules';
 import { loadBoard } from './boards';
 import type { OpenRequest } from './confirmationRules';
 import { loadNewBingos, loadOpenRequests, type Visit } from './confirmations';
+import { loadDeadline, loadDeadlines, type Deadlines } from './expiry';
 import { loadFeed, type FeedPage } from './feed';
 import type { Game } from './gameRules';
 import { listGames, loadGame, run } from './games';
@@ -29,6 +30,8 @@ export type HomeState = {
   visit: Visit;
   /** Spiele, aus denen man seit dem letzten Laden entfernt wurde (G35). */
   removedFrom: GameTitle[];
+  /** Bis wann Fotos und Videos beendeter Spiele da sind (#43); fehlt in einem Stand, den eine ältere Fassung gespeichert hat. */
+  deadlines?: Deadlines;
 };
 
 /**
@@ -43,6 +46,8 @@ export type GameParts = {
   standings: Standing[];
   requests: OpenRequest[];
   feed: FeedPage;
+  /** Letzter Tag der Fotos und Videos (#43); fehlt in einem Stand, den eine ältere Fassung gespeichert hat. */
+  lastDay?: string | null;
 };
 
 /** Ein Spiel mit allem, was die Spielseite zeigt. */
@@ -70,13 +75,14 @@ async function removedSince(current: Game[]): Promise<Result<GameTitle[]>> {
 
 /** Lädt die Startseite; was es nicht mehr gibt, löscht erst die Seite vom Handy, wenn sie die Meldung dazu zeigt (G35). */
 export async function loadHome(since: string | null): Promise<Result<HomeState>> {
-  const [games, winners, requests, bingos] = await Promise.all([
+  const [games, winners, requests, bingos, expiry] = await Promise.all([
     listGames(),
     loadWinners(),
     loadOpenRequests(),
     loadNewBingos(since),
+    loadDeadlines(),
   ]);
-  const failed = firstError([games, winners, requests, bingos]);
+  const failed = firstError([games, winners, requests, bingos, expiry]);
   if (failed) return { data: null, error: failed };
   const removed = await removedSince(games.games);
   if (removed.error) return { data: null, error: removed.error };
@@ -87,6 +93,7 @@ export async function loadHome(since: string | null): Promise<Result<HomeState>>
       requests: requests.requests,
       visit: bingos.visit,
       removedFrom: removed.data ?? [],
+      deadlines: expiry.deadlines,
     },
     error: null,
   };
@@ -111,7 +118,7 @@ export function loadWholeGame(gameId: string, userId: string): Promise<Result<Wh
 }
 
 async function loadWholeGameOnce(gameId: string, userId: string): Promise<Result<WholeGame>> {
-  const [result, tasks, board, invite, players, ranking, open, feed] = await Promise.all([
+  const [result, tasks, board, invite, players, ranking, open, feed, expiry] = await Promise.all([
     loadGame(gameId),
     loadTasks(gameId),
     loadBoard(gameId, userId),
@@ -120,8 +127,9 @@ async function loadWholeGameOnce(gameId: string, userId: string): Promise<Result
     loadStandings(gameId),
     loadOpenRequests(gameId),
     loadFeed(gameId),
+    loadDeadline(gameId),
   ]);
-  const failed = firstError([result, tasks, board, invite, players, ranking, open, feed]);
+  const failed = firstError([result, tasks, board, invite, players, ranking, open, feed, expiry]);
   if (failed || !result.game) return { data: null, error: failed };
   const parts = {
     tasks: tasks.tasks,
@@ -131,6 +139,7 @@ async function loadWholeGameOnce(gameId: string, userId: string): Promise<Result
     standings: ranking.standings,
     requests: open.requests,
     feed: feed.page,
+    lastDay: expiry.lastDay,
   };
   return { data: { game: result.game, parts }, error: null };
 }

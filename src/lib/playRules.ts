@@ -23,6 +23,8 @@ export type BoardCell = {
   seconds?: number | null;
   /** Was der Ersteller hier entfernt hat, falls er das tat; das erfährt nur, wer es hochgeladen hat (#9, S34). */
   removed?: Noun | null;
+  /** Was hier 30 Tage nach dem Spielende gelöscht wurde (#43); das sehen alle Mitspieler. */
+  expired?: Noun | null;
   /** Was für dieses eigene Feld auf dem Handy auf Netz wartet (#41); kommt nie vom Server. */
   waiting?: WaitingEntry | null;
 };

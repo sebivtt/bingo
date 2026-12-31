@@ -1,7 +1,8 @@
 import { berlinToday, dayAfter } from './gameRules';
+import type { Noun } from './photoRules';
 
 // Regeln zum Verlauf, die ohne Datenbank gelten (Issue #9, NAW-05): Wortlaut und Uhrzeit. Was im Verlauf steht und wer
-// ihn sieht, bestimmt die Datenbank (`game_feed` in supabase/migrations/20261230150000_videos.sql).
+// ihn sieht, bestimmt die Datenbank (`game_feed` in supabase/migrations/20261231010000_delete_evidence.sql).
 
 /** Ein Eintrag im Verlauf: ein erledigtes Feld oder ein Bingo. */
 export type FeedEntry = {
@@ -15,10 +16,12 @@ export type FeedEntry = {
   confirmed: boolean;
   /** Fehlt, wenn die Person nicht mehr mitspielt. */
   confirmedBy: string | null;
-  /** Foto oder Video im Speicher; fehlt ohne oder wenn es nach dem Spielende gelöscht wurde. */
+  /** Foto oder Video im Speicher; fehlt ohne oder wenn es gelöscht wurde. */
   photo: string | null;
   /** Länge des Videos (#10); fehlt bei einem Foto. */
   seconds?: number | null;
+  /** Was hier 30 Tage nach dem Spielende gelöscht wurde (#43). */
+  expired?: Noun | null;
 };
 
 /** So viele Einträge auf einmal (G24). */

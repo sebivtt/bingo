@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { loadFeed, type FeedPage } from '../lib/feed';
+import { expiredLabel } from '../lib/expiryRules';
 import { FEED_MESSAGES, FEED_PAGE, feedLine, feedTime, refreshAmount, type FeedEntry } from '../lib/feedRules';
 import { photoLabel } from '../lib/photoRules';
 import { ActionMessage, useAction } from './CardActions';
@@ -112,9 +113,10 @@ export function FeedSection({ page, onMore, children }: Props) {
 
 type EvidenceProps = { entry: FeedEntry; linkOf: LinkOf; onOpen: (link: string) => void };
 
-/** Foto oder Video eines Eintrags; ohne beides nichts. */
+/** Foto oder Video eines Eintrags, nach 30 Tagen der Satz dazu (#43); ohne beides nichts. */
 function FeedEvidence({ entry, linkOf, onOpen }: EvidenceProps) {
-  const { photo, seconds, taskText } = entry;
+  const { photo, seconds, taskText, expired } = entry;
+  if (expired) return <p className="feed-expired">{expiredLabel(expired)}</p>;
   if (!photo) return null;
   if (seconds == null) return <FeedPhoto entry={entry} link={linkOf(photo)} onOpen={onOpen} />;
   return (

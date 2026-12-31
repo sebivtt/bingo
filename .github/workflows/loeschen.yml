@@ -1,0 +1,67 @@
+# Fotos und Videos 30 Tage nach dem Spielende löschen (Issue #43, docs/betrieb.md), jede Nacht in der echten Datenbank.
+# Was fällig ist, entscheidet die Datenbank; ein ausgefallener Lauf wird in der nächsten Nacht nachgeholt.
+name: Fotos und Videos löschen
+
+on:
+  schedule:
+    # Weltzeit; in Deutschland 2:23 Uhr (Winter) bzw. 3:23 Uhr (Sommer), also sicher nach Mitternacht.
+    - cron: '23 1 * * *'
+  # Von Hand starten („Run workflow“), z. B. nach einer Störung.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loeschen
+  cancel-in-progress: false
+
+jobs:
+  loeschen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Die Schlüssel der echten Datenbank; GitHub gibt sie nur an main heraus. Ein geheimer Supabase-Schlüssel ist nicht dabei.
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Endet rot, wenn danach noch etwas da ist (G49).
+      - name: Abgelaufene Fotos und Videos löschen
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: node scripts/delete-expired.ts
+
+  # Die übliche Mail zu einem roten geplanten Lauf geht an das Konto, das den Zeitplan zuletzt geändert hat. Das war hier
+  # die KI, deren Commits zu keinem Konto gehören. Ein zugewiesenes Issue erreicht Sebastian
+  # dagegen in der Voreinstellung von GitHub per Mail.
+  melden:
+    needs: loeschen
+    # Auch wenn der Lauf zu lange dauerte; das zählt bei GitHub als abgebrochen.
+    if: always() && needs.loeschen.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Sebastian Bescheid geben
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nächtliches Löschen der Fotos und Videos gescheitert"
+          text="Der Ablauf ist gescheitert: $RUN_URL. Die nächste Nacht holt es nach. Was zu tun ist: docs/betrieb.md, „Wenn etwas schiefgeht“."
+          open="$(gh issue list --state open --author "app/github-actions" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$text"
+          else
+            gh issue create --title "$title" --assignee "$OWNER" --body "$text"
+          fi

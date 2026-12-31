@@ -3,6 +3,8 @@ import { winnerSummary, type GameWinner } from '../lib/bingoRules';
 import { bingoLine, type NewBingo } from '../lib/confirmationRules';
 import { markVisit } from '../lib/confirmations';
 import { onReconnect } from '../lib/connection';
+import type { Deadlines } from '../lib/expiry';
+import { deadlineNotice } from '../lib/expiryRules';
 import { onChange } from '../lib/games';
 import { INVITE_MESSAGES } from '../lib/inviteRules';
 import { loadHome, saveGames, type GameTitle, type HomeState } from '../lib/lastState';
@@ -106,20 +108,28 @@ function useMyGames(userId: string, visit: VisitMemory) {
   };
 }
 
+/** Zweite Zeile eines beendeten Spiels: bis wann Fotos und Videos noch da sind (#43, S64); sonst nichts. */
+function DeadlineLine({ lastDay, now }: { lastDay: string | undefined; now: Date }) {
+  const notice = deadlineNotice(lastDay, now);
+  return notice && <span className="game-summary">{notice}</span>;
+}
+
 type ListProps = {
   games: Game[];
   winners: [string, GameWinner][];
+  deadlines: Deadlines;
   userId: string;
   onOpenGame: (id: string) => void;
 };
 
 /**
  * Liste „Meine Spiele“ (Issue #32): Titel und eine Zeile mit Zustand, bei beendeten dem Gewinner (#7), Größe und „Du
- * leitest“, sortiert nach A8.
+ * leitest“, sortiert nach A8; bei beendeten darunter, bis wann Fotos und Videos noch da sind (#43).
  */
-function GameList({ games, winners, userId, onOpenGame }: ListProps) {
+function GameList({ games, winners, deadlines, userId, onOpenGame }: ListProps) {
   const now = new Date();
   const winnerOf = new Map(winners);
+  const lastDayOf = new Map(deadlines);
   if (games.length === 0) {
     return (
       <section className="card">
@@ -136,6 +146,7 @@ function GameList({ games, winners, userId, onOpenGame }: ListProps) {
             <span className="game-summary">
               {summaryLine(game, userId, now, winnerSummary(game, winnerOf.get(game.id), now))}
             </span>
+            <DeadlineLine lastDay={lastDayOf.get(game.id)} now={now} />
           </button>
         </li>
       ))}
@@ -234,7 +245,13 @@ export function HomePage(props: Props) {
         </section>
       )}
       {state.status === 'loaded' && (
-        <GameList games={state.home.games} winners={state.home.winners} userId={userId} onOpenGame={onOpenGame} />
+        <GameList
+          games={state.home.games}
+          winners={state.home.winners}
+          deadlines={state.home.deadlines ?? []}
+          userId={userId}
+          onOpenGame={onOpenGame}
+        />
       )}
       <button type="button" className="secondary" onClick={onChangeName}>
         Name ändern

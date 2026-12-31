@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { cellNumber, proofLabel, type Cell, type Task } from '../lib/boardRules';
+import { expiredLabel } from '../lib/expiryRules';
 import type { Noun } from '../lib/photoRules';
 import { PLAY_MESSAGES, allowsProof, canCheckHere, isConfirmed, type BoardCell } from '../lib/playRules';
 import { CheckButton, UncheckButton, type SaveAction } from './CardActions';
@@ -88,11 +89,12 @@ function TaskCard(props: Props & { task: Task }) {
   );
 }
 
-/** Karte auf einem fremden Brett: nur lesen (#6, S7), mit dem Foto oder Video, falls es eins gibt (#9, S37; #10, S47). */
+/** Karte auf einem fremden Brett: nur lesen (#6, S7), mit dem Foto oder Video, falls es eins gibt (#9, S37; #10, S47) oder gab (#43). */
 function OtherTask({ task, own, other, photos }: Props & { task: Task }) {
   return (
     <>
       <p className="cell-dialog-task">{task.text}</p>
+      {own?.expired && <p>{expiredLabel(own.expired)}</p>}
       {own?.photo && other && (
         <OtherPhotoCard
           text={task.text}
@@ -156,6 +158,7 @@ function EvidencePart({ task, own, checked, mode, photos, creatorName, nouns, co
       done={checked ? (confirmed ? 'otherwise' : 'evidence') : null}
       playing={mode === 'play'}
       removed={own?.removed ? { noun: own.removed, by: creatorName } : null}
+      expired={own?.expired ?? null}
     />
   );
 }

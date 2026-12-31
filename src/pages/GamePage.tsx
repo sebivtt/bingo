@@ -18,6 +18,7 @@ import { loadPlayers } from '../lib/players';
 import { SAVED, loadOrSaved } from '../lib/saved';
 import { BoardSection } from './BoardSection';
 import { ConfirmationRequests, useOpenRequests } from './ConfirmationRequests';
+import { DeadlineCard, useDeadline } from './Deadline';
 import { EndGame } from './EndGame';
 import { FeedSection, useFeed } from './FeedSection';
 import { GameSettingsFields, type FieldMessage } from './GameSettingsFields';
@@ -149,13 +150,14 @@ type SectionsProps = {
 };
 
 /**
- * Rangliste, offene Anfragen (#8), Verlauf (#9) und Mitspieler; `refreshAll` lädt alles neu, auch wenn man auf einem
+ * Rangliste, offene Anfragen (#8), Verlauf (#9), Frist der Fotos und Videos (#43) und Mitspieler; `refreshAll` lädt alles neu, auch wenn man auf einem
  * fremden Brett etwas geändert hat. `error` zeigt das Brett.
  */
 function useSections(game: Game, loaded: GameParts, otherChanges: number) {
   const { standings, error, refresh } = useStandings(game.id, loaded.standings);
   const open = useOpenRequests(game.id, loaded.requests);
   const feed = useFeed(game.id, loaded.feed);
+  const deadline = useDeadline(game.id, loaded.lastDay ?? null);
   // Für „Wer war dabei?“ und die Mitspielerliste.
   const [players, setPlayers] = useState(loaded.players);
   const refreshResults = () => {
@@ -165,6 +167,7 @@ function useSections(game: Game, loaded: GameParts, otherChanges: number) {
   const refreshAll = () => {
     refreshResults();
     void open.refresh();
+    void deadline.refresh();
     // Scheitert das, bleibt der letzte Stand; wer nicht mehr dabei ist, den lehnt die Datenbank ab (V31).
     void loadPlayers(game.id).then((result) => {
       if (!result.error) setPlayers(result.players);
@@ -180,10 +183,12 @@ function useSections(game: Game, loaded: GameParts, otherChanges: number) {
     return started ? undefined : onReconnect(refreshAll);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- wie oben
   }, [started]);
-  return { standings, open, feed, players, refreshResults, refreshAll, error: error ?? open.error ?? feed.error };
+  const { lastDay } = deadline;
+  const failed = error ?? open.error ?? feed.error ?? deadline.error;
+  return { standings, open, feed, lastDay, players, refreshResults, refreshAll, error: failed };
 }
 
-/** Ergebnis, offene Anfragen (#8), Einladen (nur Ersteller), Brett, Rangliste, Verlauf (#9) und Mitspieler eines Spiels, über den Einstellungen. */
+/** Ergebnis, Frist der Fotos und Videos (#43), offene Anfragen (#8), Einladen (nur Ersteller), Brett, Rangliste, Verlauf (#9) und Mitspieler eines Spiels, über den Einstellungen. */
 function GameSections({
   game,
   loaded,
@@ -196,13 +201,14 @@ function GameSections({
   onShowBoard,
   otherChanges,
 }: SectionsProps) {
-  const { standings, open, feed, players, refreshResults, refreshAll, error } = useSections(game, loaded, otherChanges);
+  const { standings, open, feed, lastDay, players, refreshResults, refreshAll, error } = useSections(game, loaded, otherChanges);
   const started = game.startedAt !== null;
   // Das eigene Brett, wie es gerade zu sehen ist; daraus ergibt sich, was es zu sichern gibt (#42).
   const [ownCells, setOwnCells] = useState(loaded.cells);
   return (
     <>
       {started && <ResultCard game={game} standings={standings} />}
+      <DeadlineCard lastDay={lastDay} />
       <ConfirmationRequests
         requests={open.requests}
         showGame={false}
