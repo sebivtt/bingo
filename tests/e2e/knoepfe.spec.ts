@@ -25,6 +25,7 @@ import { cameraPhoto } from '../support/photo';
 import { openProfile } from '../support/profile';
 import { closeSettings, openSettings } from '../support/settings';
 import { openTab } from '../support/tabs';
+import { needsRecording } from '../support/video-support';
 import { fakeShareMenu } from '../support/waiting';
 
 const SE = { width: 320, height: 568 };
@@ -477,6 +478,39 @@ test.describe('Grenzfälle', () => {
     expect(await silentButtons(page)).toEqual([]);
   });
 
+  test('ein Tipp ganz am Rand zählt, obwohl der Knopf dabei schrumpft (unabhängige Prüfung, M1)', async ({ page }) => {
+    const { anna } = await runningGame();
+    await signIn(page, anna.email, 'Anna');
+    await gameEntry(page).click();
+    for (const edge of ['links', 'rechts', 'oben', 'unten']) {
+      await openCell(page, PLAIN);
+      const box = (await button(page, 'Schließen').boundingBox())!;
+      const x = { links: box.x + 2, rechts: box.x + box.width - 2 }[edge] ?? box.x + box.width / 2;
+      const y = { oben: box.y + 0.5, unten: box.y + box.height - 0.5 }[edge] ?? box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      // Bis der Knopf ganz geschrumpft ist.
+      await page.waitForTimeout(200);
+      await page.mouse.up();
+      await expect(dialog(page), edge).toHaveCount(0);
+    }
+  });
+
+  test('nach der Aufnahme ist „Verwenden“ grün, „Neu aufnehmen“ neutral (unabhängige Prüfung, G1) @chromium', async ({ page }) => {
+    await fakeCamera(page);
+    const { anna } = await runningGame();
+    await signIn(page, anna.email, 'Anna');
+    await needsRecording(page);
+    await gameEntry(page).click();
+    await openCell(page, VIDEO);
+    await button(page, 'Video aufnehmen').click();
+    await button(page, 'Aufnahme starten').click();
+    await page.waitForTimeout(1500);
+    await button(page, 'Aufnahme stoppen').click();
+    await expect(button(page, 'Verwenden')).toBeVisible();
+    await check(page, 'Aufgenommenes Video');
+  });
+
   test('G80 mit „Bewegung reduzieren“ hebt sich der Knopf ohne Bewegung hervor', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
@@ -486,7 +520,8 @@ test.describe('Grenzfälle', () => {
     const during = await pressStyle(target);
     expect(during.boxShadow).not.toBe(before.boxShadow);
     expect(during.transform).toBe('none');
-    expect(during.transitionDuration).toBe('0s');
+    // Losgelassen klingt die Hervorhebung auch hier aus, sonst sähe man einen kurzen Tipp kaum (unabhängige Prüfung, G2).
+    expect(before.transitionDuration).not.toBe('0s');
     await pressAway(page);
   });
 
