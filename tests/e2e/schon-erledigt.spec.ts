@@ -139,6 +139,19 @@ test.describe('nicht erlaubt gilt nie als erledigt', () => {
     expect(await taskTexts(gameId)).toContain('Aufgabe 3');
   });
 
+  test('V76 auf dem iPad kam die Aufgabe unter „Nicht mehr auf dem Brett“, dann der Start: Meldung (Prüfung, Befund 1)', async ({ page }) => {
+    const { gameId } = await openGame(page, 'Tom');
+    await cell(page, 3).click();
+    // Nach dem Start sieht auch Tom solche Aufgaben nicht mehr; „nicht zu finden“ heißt dann nicht „geleert“.
+    const { error } = await adminClient().from('tasks').update({ row_index: null, column_index: null }).eq('game_id', gameId).eq('text', 'Aufgabe 3');
+    expect(error).toBeNull();
+    await startGame(gameId);
+    await button(page, 'Feld leeren').click();
+    await expect(alert(page)).toContainText(FAILED);
+    await expect(card(page)).toBeVisible();
+    expect(await taskTexts(gameId)).toContain('Aufgabe 3');
+  });
+
   test('V76 auf dem iPad gestartet, Tom löscht das Spiel: Meldung, das Spiel bleibt', async ({ page }) => {
     const { gameId } = await openGame(page, 'Tom');
     await openSettings(page);
