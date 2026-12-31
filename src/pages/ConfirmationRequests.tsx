@@ -56,7 +56,7 @@ export function ConfirmationRequests({ requests, showGame, onDone, tapped = null
     let active = true;
     const ask = () => void whyRequestIsGone(tapped).then((reason) => active && reason && setNotice(reason));
     ask();
-    // Ohne Netz getippt: Die Antwort kommt erst, wenn es zurück ist (Prüfung zu #118, Befund M1).
+    // Ohne Netz getippt: Die Antwort kommt erst, wenn es zurück ist (Prüfung zu Issue 118, Befund M1).
     const unsubscribe = onReconnect(ask);
     return () => {
       active = false;
