@@ -132,5 +132,6 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Nachfrist | Zeit vom Spielende bis 12:00 Uhr am Folgetag, in der die Rangliste vorläufig ist (SPL-05). | `grace`, `isProvisional` |
 | Warteschlange | Was ohne Netz gemacht wurde und auf dem Handy wartet, bis es gesendet ist (OFF-01). | `queue` |
 | Eintrag | Ein Haken, Foto, Video oder eine Anfrage in der Warteschlange, mit fester Kennung und dem Zeitpunkt vom Handy. | `WaitingEntry`, `entry_id` |
+| Sicherung | Datei mit allen Konten und Spielständen, ohne Fotos und Videos, zum Zurückspielen nach einem Verlust (NFA-03). | `backup`, `create_backup`, `restore` |
 | Konto | Wer sich mit einer Mail-Adresse angemeldet hat; dazu gehört der Anzeigename. | `profile` |
 | Anzeigename | Name, unter dem die Mitspieler jemanden sehen. | `display_name` |

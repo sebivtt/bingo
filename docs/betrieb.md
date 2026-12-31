@@ -85,6 +85,7 @@ Ist etwas dringend, das hier nicht steht: Screenshot ohne Namen und Fotos andere
 | Fotos und Videos nach 30 Tagen löschen | GitHub, `.github/workflows/loeschen.yml` | jede Nacht gegen 2 bis 3 Uhr, manchmal später |
 | Erinnerungsmails verschicken | Supabase, Projekt `bingo`: Programm („Edge Function“) `send-reminders` in Frankfurt, gestartet von der Datenbank | jeden Tag um 12:07 Uhr, dazu eine Stunde davor (Winter) oder danach (Sommer) |
 | Nachsehen, ob die Erinnerungsmails liefen | GitHub, `.github/workflows/erinnerungen.yml` | jeden Tag gegen 13:30 Uhr (Winter) bzw. 14:30 Uhr (Sommer), manchmal später |
+| Spielstände sichern | bisher nur lokal auf dem Mac (#23); jede Nacht bei Supabase und Cloudflare erst mit #116 | – |
 
 Die Hauptadresse `scpisteundprosecco.de` bleibt frei für die Vereinsseite (#24).
 
@@ -304,6 +305,54 @@ Jeden Mittag schaut die echte Datenbank nach, wer eine Erinnerung bekommt (#115)
 - **Ob der Schlüssel von Resend stimmt,** zeigt erst die erste echte Mail, spätestens in der Generalprobe.
 - **Pause nach 60 Tagen:** Sie betrifft hier nur das Nachsehen auf GitHub (Ablauf „Erinnerungsmails prüfen“, sonst wie bei „Fotos und Videos nach 30 Tagen löschen“), nicht den Versand.
 - **Schläft die echte Datenbank absichtlich** (nach dem Urlaub), geht auch keine Erinnerung hinaus, und das Nachsehen scheitert täglich: unter „Actions“ → „Erinnerungsmails prüfen“ → „…“ → „Disable workflow“. Vor dem nächsten Spiel wieder einschalten.
+
+## Sicherung zurückspielen
+
+Eine Sicherung ist eine Datei mit allen Konten (Kennung und Mail-Adresse) und Spielständen, ohne Fotos und Videos (#23). Wer sie öffnet, sieht alle Mail-Adressen: nie weitergeben, nie ins Repo, nie in einen Chat, auch nicht der KI. Nach dem Zurückspielen melden sich alle mit derselben Mail-Adresse neu an und sehen ihre Spiele wieder. Das Programm schreibt alles oder nichts; steht am Ende „Nicht zurückgespielt“, ist nichts geändert.
+
+Gebraucht wird der Mac, einmalig vorbereitet nach `README.md`, „App lokal auf dem Mac starten“. Jeder Schritt ist ein Befehl im Terminal, im Ordner des Projekts.
+
+**Ausprobieren, nur mit erfundenen Konten.** Betrifft nur die lokale Datenbank auf dem Mac.
+
+1. Die App lokal starten (`README.md`, „Jedes Mal“, Schritt 1 bis 4), sich mit `anna@example.org` anmelden und ein Spiel anlegen.
+2. Ein zweites Terminal-Fenster öffnen, in den Ordner des Projekts wechseln und sichern. Zu sehen sind „Sicherung abgelegt und geprüft“ und eine Zeile „Datei: lokal/sicherungen/bingo-….json.gz“:
+   ```bash
+   npm run db:backup
+   ```
+3. Die lokale Datenbank leeren. Nach etwa einer Minute steht dort „Finished supabase db reset“; Annas Konto und Spiel sind weg:
+   ```bash
+   npx supabase db reset
+   ```
+4. Zurückspielen, am Ende mit dem Dateinamen aus Schritt 2. Zu sehen ist „Zurückgespielt: Stand vom …“ mit der Anzahl der Konten und Spiele:
+   ```bash
+   npm run db:restore -- lokal/sicherungen/bingo-….json.gz
+   ```
+5. Die App im Browser neu laden und noch einmal mit `anna@example.org` anmelden. Das Spiel ist wieder da.
+
+**Im Ernstfall in die echte Datenbank.** Erst möglich, wenn #116 echte Sicherungen anlegt. **Alles, was nach der Sicherung gespielt wurde, ist danach weg.** Deshalb nur, wenn wirklich viel fehlt; fehlt nur ein einzelnes Spiel, zuerst die KI fragen. Vorher der Gruppe Bescheid geben, dass gerade niemand spielt.
+
+1. Den jetzigen Stand noch einmal sichern und die gewünschte Sicherung von Cloudflare laden (Anleitung kommt mit #116). Die Datei in den Ordner `lokal/sicherungen` legen; er kommt nie ins Repo.
+2. Den neuesten Stand des Projekts holen. Am Ende steht „Already up to date.“ oder eine Liste geänderter Dateien:
+   ```bash
+   git pull origin main
+   ```
+3. Dem Terminal die Adresse der echten Datenbank geben. Nach dem Befehl passiert scheinbar nichts: Jetzt die Adresse aus Schritt B4 (Projekt `bingo`, mit Passwort) einfügen und die Eingabetaste drücken. Sie bleibt unsichtbar:
+   ```bash
+   read -rs SUPABASE_DB_URL && export SUPABASE_DB_URL
+   ```
+4. Zurückspielen, mit dem richtigen Dateinamen. `--ersetzen` löscht dabei alles, was jetzt an Konten und Spielständen in der Datenbank steht. Zu sehen ist „Zurückgespielt: Stand vom …“. Eine echte Sicherung nimmt das Programm nur für das Projekt an, aus dem sie stammt, also nie für `bingo-test`:
+   ```bash
+   npm run db:restore -- lokal/sicherungen/bingo-….json.gz --ersetzen
+   ```
+5. Die Adresse wieder vergessen lassen; zu sehen ist nichts:
+   ```bash
+   unset SUPABASE_DB_URL
+   ```
+6. In der App neu anmelden und nachsehen, ob die Spiele stimmen. Dann der Gruppe Bescheid geben: neu anmelden.
+7. **Konten, die seit der Sicherung gelöscht wurden, sind wieder da.** Jedes davon noch einmal löschen: „Konto auf Wunsch löschen“ unten. Dasselbe gilt für gelöschte Spiele. Fotos und Videos kommen nicht zurück: Was seit der Sicherung gelöscht wurde, fehlt, und der Verlauf zeigt dort nur, dass es sich nicht laden lässt.
+8. Die Datei vom Mac löschen und den Papierkorb leeren.
+
+Lehnt das Programm ab, steht der Grund dabei. „Keine Verbindung …“: Adresse aus Schritt 3 prüfen, und ob das Projekt schläft. Gibt es das Projekt `bingo` gar nicht mehr, nimmt das Programm die Sicherung nirgends an; dann braucht es ein neues Projekt und eine Änderung durch die KI.
 
 ## Ruhephase im Urlaub
 

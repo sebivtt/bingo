@@ -6,14 +6,14 @@ Die App ist eine Web-App, die man auf dem iPhone als Symbol auf den Home-Bildsch
 
 ## Stand
 
-Vorklärung abgeschlossen (03.12.2026). Technisches Grundgerüst steht (#1): leere Startseite, lokale Datenbank, automatische Prüfungen. Betrieb eingerichtet (#21): App unter https://bingo.scpisteundprosecco.de, Vorschau je Pull Request (`docs/betrieb.md`). Mailversand über Resend mit Absender `bingo@scpisteundprosecco.de` (#22). Anmeldung mit Code oder Link per Mail und Anzeigename (#3). Erscheinungsbild im Vereinsstil, Name „Pisten-Bingo“ (#38). „Meine Spiele“, Spiel anlegen, ändern und löschen (#32). Brett füllen: Aufgaben, Stichwort und Nachweis je Feld (#33). Einladen und Beitreten per Link oder Code (#36). Mitspieler verwalten (#37). Spiel starten und Felder ohne Nachweis abhaken (#6). Bingo, Gewinner, Rangliste und Spielende (#7). App ohne Netz öffnen, mit dem letzten Stand (#40). Haken, Fotos, Videos und Anfragen ohne Netz warten auf dem Handy und werden später gesendet (#41). Fotos und Videos sichern (#42) und 30 Tage nach dem Spielende löschen (#43), vorher zwei Erinnerungen per Mail (#115). Ziel: fertig bis **19.02.2027**, Meilenstein „Skiurlaub 2027“ auf GitHub.
+Vorklärung abgeschlossen (03.12.2026). Technisches Grundgerüst steht (#1): leere Startseite, lokale Datenbank, automatische Prüfungen. Betrieb eingerichtet (#21): App unter https://bingo.scpisteundprosecco.de, Vorschau je Pull Request (`docs/betrieb.md`). Mailversand über Resend mit Absender `bingo@scpisteundprosecco.de` (#22). Anmeldung mit Code oder Link per Mail und Anzeigename (#3). Erscheinungsbild im Vereinsstil, Name „Pisten-Bingo“ (#38). „Meine Spiele“, Spiel anlegen, ändern und löschen (#32). Brett füllen: Aufgaben, Stichwort und Nachweis je Feld (#33). Einladen und Beitreten per Link oder Code (#36). Mitspieler verwalten (#37). Spiel starten und Felder ohne Nachweis abhaken (#6). Bingo, Gewinner, Rangliste und Spielende (#7). App ohne Netz öffnen, mit dem letzten Stand (#40). Haken, Fotos, Videos und Anfragen ohne Netz warten auf dem Handy und werden später gesendet (#41). Fotos und Videos sichern (#42) und 30 Tage nach dem Spielende löschen (#43), vorher zwei Erinnerungen per Mail (#115). Spielstände sichern und zurückspielen, bisher nur lokal (#23). Ziel: fertig bis **19.02.2027**, Meilenstein „Skiurlaub 2027“ auf GitHub.
 
 ## Wo was steht
 
 - `docs/anforderungen.md`: was die App können muss
 - `docs/entscheidungen.md`: was warum entschieden ist
 - `docs/gestaltung.md`: Farben, Schriften, Formen, Lesbarkeit
-- `docs/betrieb.md`: Notfall im Urlaub, wo die App läuft, Schlüssel, Einrichten, Mailversand, Wecken, bezahlte Stufe, Generalprobe
+- `docs/betrieb.md`: Notfall im Urlaub, wo die App läuft, Schlüssel, Einrichten, Mailversand, Wecken, bezahlte Stufe, Sicherung zurückspielen, Generalprobe
 - `CLAUDE.md` und `CONTRIBUTING.md`: Arbeitsregeln
 - `.claude/skills/`: Handgriffe für Claude Code (`grill-me`, `issue-anlegen`, `vorschau`)
 
@@ -62,6 +62,6 @@ Voraussetzung: [Homebrew](https://brew.sh/) und [Docker Desktop](https://www.doc
 **Tests lokal ausführen** (für die Entwicklung; GitHub macht das bei jedem Pull Request ohnehin)
 
 - `npm run typecheck`, `npm run lint`: Typprüfung und Linter
-- `npm test`: Tests mit Vitest, darunter die Prüfung der Zugriffsregeln (braucht `npm run db:start`)
+- `npm test`: Tests mit Vitest, darunter die Prüfung der Zugriffsregeln (braucht `npm run db:start`; für den Probelauf der Sicherung startet kurz eine zweite, leere Datenbank daneben)
 - `npx playwright install webkit chromium`, dann `npm run test:e2e`: Rauchtests mit WebKit in iPhone-Größe, die mit `@chromium` markierten zusätzlich mit Chromium in Android-Größe (braucht ebenfalls `npm run db:start`)
 - `npm run icons`: erzeugt die PNG-Symbole neu aus `public/icon.svg`
