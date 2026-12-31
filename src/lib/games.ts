@@ -139,7 +139,9 @@ export async function createGame(id: string, settings: GameSettings): Promise<{ 
 export async function copyGame(source: Game, id: string): Promise<ActionResult> {
   const args = { game: source.id, copy: id, new_title: copyTitle(source.title) };
   const { error } = await runChange(() => supabase.rpc('copy_game', args));
-  return error && (await loadGame(id)).game ? null : error;
+  // Ohne Verbindung gleich die Meldung: Nachsehen dauerte im Funkloch rund 7 Sekunden (siehe `run`), der nächste Versuch klärt es.
+  if (!error || error === MESSAGES.offline) return error;
+  return (await loadGame(id)).game ? null : error;
 }
 
 /** Speichert nur die geänderten Einstellungen, damit zwei Geräte sich nicht gegenseitig überschreiben (G4). */
