@@ -11,7 +11,7 @@ Für Sebastian, unterwegs mit dem iPhone. Zuerst „Immer zuerst“, dann der Ab
 1. **[iPhone]** Nachsehen, ob ein Dienst gestört ist:
    - App und Adresse: https://www.cloudflarestatus.com
    - Anmelden, Spiele, Fotos: https://status.supabase.com
-   - Anmelde-Mails: https://resend-status.com
+   - Anmelde- und Erinnerungsmails: https://resend-status.com
    - Fehlerbehebungen einspielen: https://www.githubstatus.com
 
    Steht dort eine Störung, die passt: abwarten, nichts umstellen. Ist nur GitHub gestört, läuft die App normal weiter.
@@ -78,11 +78,13 @@ Ist etwas dringend, das hier nicht steht: Screenshot ohne Namen und Fotos andere
 | App, Vorschau je Pull Request | Cloudflare, Worker `bingo` | `https://pr-<nummer>-bingo.scpisteundprosecco.workers.dev` |
 | Datenbank, echt | Supabase, Projekt `bingo` in der Organisation `SCPP`, Region Frankfurt | – |
 | Datenbank, Test | Supabase, Projekt `bingo-test` in der Organisation `SCPP Test`, Region Frankfurt | – |
-| Mailversand (Anmelde-Mails beider Datenbanken) | Resend, Region Irland (EU) gewählt | Absender `Bingo <bingo@scpisteundprosecco.de>` |
+| Mailversand (Anmelde-Mails beider Datenbanken, Erinnerungsmails der echten) | Resend, Region Irland (EU) gewählt | Absender `Bingo <bingo@scpisteundprosecco.de>` |
 | Prüfungen | GitHub, `.github/workflows/pruefungen.yml` | bei jedem Pull Request und auf `main` |
 | Vorschau | GitHub, `.github/workflows/vorschau.yml` | bei jedem Pull Request |
 | Veröffentlichen | GitHub, `.github/workflows/veroeffentlichen.yml` | nach grünen Prüfungen auf `main` |
 | Fotos und Videos nach 30 Tagen löschen | GitHub, `.github/workflows/loeschen.yml` | jede Nacht gegen 2 bis 3 Uhr, manchmal später |
+| Erinnerungsmails verschicken | Supabase, Projekt `bingo`: Programm („Edge Function“) `send-reminders` in Frankfurt, gestartet von der Datenbank | jeden Tag um 12:07 Uhr, dazu eine Stunde davor (Winter) oder danach (Sommer) |
+| Nachsehen, ob die Erinnerungsmails liefen | GitHub, `.github/workflows/erinnerungen.yml` | jeden Tag gegen 13:30 Uhr (Winter) bzw. 14:30 Uhr (Sommer), manchmal später |
 
 Die Hauptadresse `scpisteundprosecco.de` bleibt frei für die Vereinsseite (#24).
 
@@ -107,9 +109,9 @@ GitHub hat zwei **Umgebungen** (Sammlungen von Geheimnissen): `preview` für Vor
 | `VITE_SUPABASE_URL` | je Umgebung | Supabase, Schritt B5 | Adresse der Datenbank für die App; öffentlich |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | je Umgebung | Supabase, Schritt B5 | öffentlicher Schlüssel für die App (früher „anon key“); die Rechte prüft die Datenbank selbst |
 
-Der geheime Supabase-Schlüssel (`secret` bzw. früher `service_role`) wird nirgends eingetragen.
+Der geheime Supabase-Schlüssel (`secret` bzw. früher `service_role`) wird nirgends eingetragen. Das Programm für die Erinnerungsmails bekommt ihn von Supabase selbst.
 
-Für den Mailversand gibt es zwei Resend-Schlüssel, `bingo` und `bingo-test`. Sie stehen nur in den Mail-Einstellungen des jeweiligen Supabase-Projekts, nicht bei GitHub, und dürfen nur Mails von `scpisteundprosecco.de` verschicken („Sending access“).
+Für den Mailversand gibt es drei Resend-Schlüssel. `bingo` und `bingo-test` stehen nur in den Mail-Einstellungen des jeweiligen Supabase-Projekts, `bingo-erinnerungen` nur bei den Geheimnissen der Programme im Projekt `bingo` (Schritt E). Keiner steht bei GitHub. Alle dürfen nur Mails von `scpisteundprosecco.de` verschicken („Sending access“).
 
 ## Einrichten (einmalig)
 
@@ -172,11 +174,45 @@ Danach den Ablauf „Vorschau“ eines offenen Pull Requests neu starten („Act
    3. „Authentication“ → „URL Configuration“: Im Projekt `bingo` ist „Site URL“ `https://bingo.scpisteundprosecco.de`, keine weiteren „Redirect URLs“. Im Projekt `bingo-test` ist „Site URL“ `http://localhost:5173` und unter „Redirect URLs“ steht `https://pr-*-bingo.scpisteundprosecco.workers.dev/**`. Der Link in der Mail führt so zur Vorschau zurück, von der aus der Code angefordert wurde; eine Adresse, die hier nicht steht, ersetzt Supabase durch die „Site URL“.
    4. Probe im Projekt `bingo-test` über die Vorschau eines Pull Requests: Code anfordern; die Mail „Dein Pisten-Bingo-Code: …“ kommt an, Code und Link führen in die App.
 
+**E. Erinnerungsmails** (mit #115), einmalig, sobald zweierlei erledigt ist: #115 ist übernommen und „Veröffentlichen“ grün, und der Text aus https://github.com/sebivtt/scpp-homepage/issues/138 steht in der Datenschutzerklärung. Ab Schritt 4 gehen echte Mails hinaus. Alles nur im Projekt `bingo`, **nie in `bingo-test`**: Dort passiert ohne diese Angaben nichts, und so soll es bleiben. Solange E nicht erledigt ist, geht keine Erinnerung hinaus, und GitHub meldet das jeden Tag in einem Issue; das ist bis dahin in Ordnung. Die Knöpfe bei Supabase hat die KI nur nachgelesen, nicht selbst gesehen; heißt einer anders, der KI ein Bildschirmfoto ohne Schlüssel schicken.
+
+1. **Schlüssel bei Resend:** https://resend.com/api-keys öffnen → „Create API Key“: Name `bingo-erinnerungen`, Permission „Sending access“, Domain `scpisteundprosecco.de` → „Add“. Zu sehen ist einmalig ein Schlüssel, der mit `re_` beginnt. Kopieren und für Schritt 4 bereithalten, nirgends sonst ablegen.
+2. **Programm einsetzen:** https://supabase.com/dashboard → Projekt `bingo` → „Edge Functions“ → „Deploy a new function“ → „Via Editor“.
+   1. Als Name genau `send-reminders` eintragen.
+   2. Den Beispieltext ganz löschen und den Inhalt dieser Datei einfügen: https://github.com/sebivtt/bingo/blob/main/supabase/functions/send-reminders/index.ts (oben rechts „Copy raw file“).
+   3. „Deploy function“. Danach steht `send-reminders` in der Liste.
+   4. `send-reminders` öffnen → „Details“ → „Verify JWT …“ **ausschalten** und speichern. Das Programm prüft selbst ein eigenes Geheimnis (Schritt 3); der Schalter würde die Datenbank aussperren.
+3. **Geheimnis erzeugen und in der Datenbank hinterlegen:** links „SQL Editor“, diese vier Zeilen einfügen. Darin `KENNUNG` durch die Kennung des Projekts ersetzen: den Teil der „Project URL“ (Schritt B5) zwischen `https://` und `.supabase.co`. Dann „Run“; fragt Supabase wegen `delete` nach, bestätigen (gelöscht wird nur ein früherer Versuch).
+
+   ```sql
+   delete from vault.secrets where name in ('reminders_url', 'reminders_secret');
+   select vault.create_secret('https://KENNUNG.supabase.co/functions/v1/send-reminders', 'reminders_url');
+   select vault.create_secret(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'reminders_secret');
+   select decrypted_secret from vault.decrypted_secrets where name = 'reminders_secret';
+   ```
+
+   Zu sehen ist eine lange Folge aus Buchstaben und Ziffern: das Geheimnis. Kopieren.
+4. **Dem Programm beides geben:** „Edge Functions“ → „Secrets“ → zwei Einträge anlegen und speichern: `REMINDER_SECRET` mit dem Geheimnis aus Schritt 3, `RESEND_API_KEY` mit dem Schlüssel aus Schritt 1.
+5. **Ausprobieren:** wieder „SQL Editor“, diese Zeile einfügen und „Run“. Ist gerade ein beendetes Spiel mit Fotos da, gehen dabei echte Mails an dessen Mitspieler.
+
+   ```sql
+   select public.start_reminders();
+   ```
+
+   Eine Minute warten, dann diese Zeile:
+
+   ```sql
+   select ran_at at time zone 'Europe/Berlin' as lauf, ok from public.last_run('reminders');
+   ```
+
+   Zu sehen ist eine Zeile mit der Uhrzeit von eben und `true`. Kommt keine Zeile oder eine alte Uhrzeit: Schritt 2 bis 4 prüfen (Name, `KENNUNG`, Schalter, dasselbe Geheimnis an beiden Stellen). Wer Schritt 3 wiederholt, bekommt ein neues Geheimnis und trägt es auch in Schritt 4 neu ein. Steht dort `false`: „Edge Functions“ → `send-reminders` → „Logs“, dort steht der Grund.
+6. **GitHub nachsehen lassen:** GitHub → „Actions“ → links „Erinnerungsmails prüfen“ → „Run workflow“ → „Run workflow“. Nach etwa einer Minute ist der Lauf grün.
+
 ## Mailversand: Grenzen und Einstellungen
 
-Supabase verschickt die Anmelde-Mails (#3) nicht selbst, sondern über Resend, weil der eingebaute Versand von Supabase nur wenige Mails je Stunde und nur an Mitglieder der Organisation erlaubt. Text der Mail: Schritt D8.
+Supabase verschickt die Anmelde-Mails (#3) nicht selbst, sondern über Resend, weil der eingebaute Versand von Supabase nur wenige Mails je Stunde und nur an Mitglieder der Organisation erlaubt. Text der Mail: Schritt D8. Die Erinnerungsmails (#115) schickt ein eigenes Programm bei Supabase direkt an Resend; für sie gelten nur die Grenzen von Resend.
 
-- **Resend, kostenlose Stufe:** 100 Mails am Tag und 3.000 im Monat für beide Projekte zusammen, bis zu drei eigene Adressen (genutzt: `scpisteundprosecco.de`). Die Liste der verschickten Mails (mit Empfänger-Adresse) hält Resend 30 Tage vor, und zwar in den USA. Als Versandregion ist Irland gewählt; ob jede Mail tatsächlich von dort abgeht, ist nicht nachgeprüft. Sebastian hat das am 04.12.2026 für NFA-03 hingenommen (#22).
+- **Resend, kostenlose Stufe:** 100 Mails am Tag und 3.000 im Monat für beide Projekte zusammen, bis zu drei eigene Adressen (genutzt: `scpisteundprosecco.de`). Die Liste der verschickten Mails (mit Empfänger-Adresse) hält Resend 30 Tage vor, und zwar in den USA. Als Versandregion ist Irland gewählt; ob jede Mail tatsächlich von dort abgeht, ist nicht nachgeprüft. Sebastian hat das am 04.12.2026 für NFA-03 hingenommen (#22). Erinnerungsmails gehen höchstens 60 am Tag hinaus, damit für Anmelde-Mails welche übrig bleiben; weitere kommen am nächsten Tag.
 - **Supabase:** je Projekt höchstens 30 Mails pro Stunde (einstellbar unter „Authentication“ → „Rate Limits“ → „Rate limit for sending emails“) und je Mail-Adresse höchstens eine Mail pro Minute. Eine Person braucht bis zu zwei Codes, einen für Safari und einen für die App auf dem Home-Bildschirm; für eine Gruppe, die sich gleichzeitig anmeldet, reichen 30 deshalb nicht. Was vor der Anreise zu tun ist: „Vor der Anreise“ unten.
 - **Supabase, gemeinsames WLAN:** Anmeldungen und Code-Prüfungen sind zusätzlich je Internet-Adresse („IP address“) begrenzt, voreingestellt auf je 30 in 5 Minuten. In einem WLAN haben alle dieselbe Adresse. Lokal nachgestellt (30.12.2026): 20 Personen auf einmal kommen alle hinein; fordern sie gleich darauf für das zweite Gerät noch einen Code an, müssen 10 von ihnen ein paar Minuten warten.
 - **Antworten** auf die Mails kommen nirgends an: Für `bingo@scpisteundprosecco.de` gibt es kein Postfach.
@@ -258,6 +294,17 @@ Jede Nacht löscht GitHub in der echten Datenbank die Fotos und Videos aller Spi
 - **Pause nach 60 Tagen:** In öffentlichen Repos schaltet GitHub nächtliche Abläufe ab, wenn 60 Tage lang nichts am Repo passiert, und dann scheitert auch nichts sichtbar. Endet das Spiel Mitte März, muss die letzte Änderung deshalb nach Mitte Februar liegen; mit der Generalprobe ist das der Fall. Abgeschaltet steht unter „Actions“ → „Fotos und Videos löschen“ der Knopf „Enable workflow“.
 - **Schläft die echte Datenbank absichtlich** (nach dem Urlaub), scheitert der Ablauf jede Nacht. Dann unter „Actions“ → „Fotos und Videos löschen“ → „…“ → „Disable workflow“. Vor dem nächsten Spiel wieder einschalten.
 
+## Erinnerungsmails
+
+Jeden Mittag schaut die echte Datenbank nach, wer eine Erinnerung bekommt (#115): nach dem Ende der Nachfrist und sieben Tage vor dem Löschen der Fotos und Videos, je Spiel und Person einmal. Ohne Fotos und Videos gibt es keine. In der Testdatenbank und in Vorschauen läuft das nicht.
+
+- **Einrichten:** Schritt E unter „Einrichten“.
+- **Wer was bekommt:** Adressen, Titel und Namen gehen nur von Supabase (Frankfurt) an Resend. GitHub fragt täglich nur ab, wann der letzte Lauf war und ob er gelang.
+- **Ändert sich das Programm** (`supabase/functions/send-reminders/index.ts`), übernimmt Supabase das nicht von selbst: Schritt E2 mit dem neuen Inhalt wiederholen (`send-reminders` öffnen → „Code“). Die KI sagt es im Pull Request.
+- **Ob der Schlüssel von Resend stimmt,** zeigt erst die erste echte Mail, spätestens in der Generalprobe.
+- **Pause nach 60 Tagen:** Sie betrifft hier nur das Nachsehen auf GitHub (Ablauf „Erinnerungsmails prüfen“, sonst wie bei „Fotos und Videos nach 30 Tagen löschen“), nicht den Versand.
+- **Schläft die echte Datenbank absichtlich** (nach dem Urlaub), geht auch keine Erinnerung hinaus, und das Nachsehen scheitert täglich: unter „Actions“ → „Erinnerungsmails prüfen“ → „…“ → „Disable workflow“. Vor dem nächsten Spiel wieder einschalten.
+
 ## Ruhephase im Urlaub
 
 Während des Urlaubs (ab 05.03.2027 bis zur Rückkehr) übernimmt Sebastian nur Pull Requests, die einen Fehler beheben. Jede Übernahme ändert die echte Datenbank und tauscht die App aus, während gespielt wird; neue Funktionen warten deshalb bis nach dem Urlaub. Geht etwas nicht: Abschnitt „Notfall im Urlaub“.
@@ -289,6 +336,7 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 - [ ] Im Verlauf ein fremdes Foto und ein fremdes Video öffnen und „Sichern“ tippen: Das Menü des iPhones öffnet sich, und nach „Bild sichern“ bzw. „Video sichern“ liegen beide in der Mediathek. Dann „Meine Fotos und Videos sichern“ → „Paket 1 sichern“ (#42).
 - [ ] Eine volle Reihe schaffen: Das Bingo erscheint bei allen, der Gewinner stimmt.
 - [ ] Am Tag nach dem Enddatum nach 12:00 Uhr: Das Spiel ist beendet, die Rangliste endgültig und bei allen gleich.
+- [ ] Am selben Tag bis etwa 12:15 Uhr: Alle bekommen die Mail „… ist vorbei“ mit dem richtigen Gewinner, nicht im Spam-Ordner. „Zum Spiel“ öffnet das Spiel, wenn nötig nach der Anmeldung (#115). Die Fotos und Videos der Probe erst danach entfernen.
 
 **Ohne Netz** (zwei Personen, während das Spiel läuft)
 
@@ -338,6 +386,12 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
 ## Wenn etwas schiefgeht
 
 - **Nächtliches Löschen gescheitert** (GitHub weist dir das Issue „Nächtliches Löschen der Fotos und Videos gescheitert“ zu): Einmalig ist das harmlos, die nächste Nacht holt es nach. Kommt am nächsten Morgen ein Kommentar dazu, zuerst nachsehen, ob das Projekt `bingo` schläft (oben). Sonst den Link im Issue öffnen → „Re-run jobs“; bleibt es rot, der KI den Link geben. Ist ein späterer Lauf grün, das Issue schließen. Unter „Storage“ nichts von Hand löschen.
+- **Erinnerungsmails nicht verschickt** (GitHub weist dir das Issue „Erinnerungsmails nicht verschickt“ zu): Der nächste Lauf holt nach, was fehlt, bis zum Tag vor dem Löschen. Den Link im Issue öffnen und die rote Zeile lesen:
+  - „Es gab noch keinen Lauf“ oder „danach ist einer ausgefallen“: Schritt E ist nicht oder nicht ganz erledigt; dort mit Nr. 5 ausprobieren.
+  - „nicht alle Mails“: Supabase → Projekt `bingo` → „Edge Functions“ → `send-reminders` → „Logs“. „RESEND_API_KEY fehlt“ oder „invalid_api_key“: Schritt E1 und E4 wiederholen. „429 …“: Die Menge bei Resend ist erreicht, am nächsten Tag geht es weiter.
+  - „Die Datenbank antwortet nicht“: meist schläft das Projekt (oben).
+
+  Sonst der KI den Link geben. Ist ein späterer Lauf grün, das Issue schließen.
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet. Cloudflare → „Workers und Pages“ → `bingo` → „Einstellungen“ → „Domains und Routen“ → „Vorschau-URLs“ einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert beim Datenbankschritt:** meist schläft das Projekt (oben). Steht in der Meldung etwas von unbekannten Migrationen, hat ein nicht übernommener Pull Request die Testdatenbank verändert. Dann schreibt die KI eine SQL-Anweisung, die diese Änderung zurücknimmt, und Sebastian führt sie in Supabase im Projekt `bingo-test` unter „SQL Editor“ aus (nie in `bingo`).
 - **Regel für Migrationen:** Eine Migration, die schon in einem Pull Request hochgeladen wurde, wird nicht mehr geändert, auch nicht im selben Pull Request; Korrekturen kommen als neue Migration dazu. Sonst hat die Testdatenbank den alten Stand, weil sie die Migration schon kennt, und die Vorschau zeigt etwas anderes als später die echte App.

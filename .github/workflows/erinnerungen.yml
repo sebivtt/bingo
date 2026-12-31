@@ -1,0 +1,63 @@
+# Sieht jeden Tag nach, ob die Erinnerungsmails verschickt wurden (Issue #115, docs/betrieb.md). Verschickt werden sie bei
+# Supabase, nicht hier: Dieser Ablauf erfährt nur, wann der letzte Lauf war und ob er gelang, nie Adressen oder Namen.
+name: Erinnerungsmails prüfen
+
+on:
+  schedule:
+    # Weltzeit; nach dem letzten der beiden Läufe bei Supabase (11:07 Uhr Weltzeit).
+    - cron: '37 12 * * *'
+  # Von Hand starten („Run workflow“), z. B. nach dem Einrichten.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erinnerungen
+  cancel-in-progress: false
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Von hier kommen nur Adresse und öffentlicher Schlüssel der echten Datenbank, dieselben wie in der App.
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Wurden die Erinnerungen verschickt?
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: node scripts/check-reminders.ts
+
+  # Warum ein Issue statt der üblichen Mail: .github/workflows/loeschen.yml.
+  melden:
+    needs: pruefen
+    # Auch wenn der Lauf zu lange dauerte; das zählt bei GitHub als abgebrochen.
+    if: always() && needs.pruefen.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Sebastian Bescheid geben
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Erinnerungsmails nicht verschickt"
+          text="Die Prüfung ist gescheitert: $RUN_URL. Der nächste Lauf holt nach, was fehlt. Was zu tun ist: docs/betrieb.md, „Wenn etwas schiefgeht“."
+          open="$(gh issue list --state open --author "app/github-actions" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$text"
+          else
+            gh issue create --title "$title" --assignee "$OWNER" --body "$text"
+          fi

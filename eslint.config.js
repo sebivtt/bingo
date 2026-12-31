@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 /** Linter-Regeln nach CONTRIBUTING.md, Abschnitt 2. */
 export default tseslint.config(
-  { ignores: ['dist', 'playwright-report', 'test-results', 'supabase'] },
+  { ignores: ['dist', 'playwright-report', 'test-results', 'supabase/.temp', 'supabase/.branches'] },
   {
     linterOptions: { reportUnusedDisableDirectives: 'error' },
   },

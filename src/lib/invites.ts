@@ -108,10 +108,12 @@ export function loadPendingInvite(): string | null {
 /**
  * Wurde die App über einen Einladungslink geöffnet (`/einladung/<Code>`), merkt sie sich den Code und zeigt danach die
  * normale Adresse; so führt ein späteres Neuladen nicht ein zweites Mal zur Einladung, wenn sie schon erledigt ist.
+ * `true`, wenn es so war.
  */
-export function takeInviteFromAddress() {
+export function takeInviteFromAddress(): boolean {
   const code = codeFromPath(window.location.pathname);
-  if (!code) return;
+  if (!code) return false;
   storePendingInvite(code);
   window.history.replaceState(null, '', '/');
+  return true;
 }

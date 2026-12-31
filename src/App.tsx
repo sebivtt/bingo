@@ -10,6 +10,7 @@ import {
   type PendingSignIn,
 } from './lib/auth';
 import { loadPendingInvite, storePendingInvite, takeInviteFromAddress } from './lib/invites';
+import { loadPendingGame, storePendingGame, takeGameFromAddress } from './lib/gameLink';
 import { connectionSlow, onReconnect, useConnectionWatch } from './lib/connection';
 import { clearQueue, startQueue } from './lib/queue';
 import { SAVED, forgetSaved, loadOrSaved, rememberFor, save, savedOwner } from './lib/saved';
@@ -153,7 +154,7 @@ type NameState = { status: 'loading' } | { status: 'error'; message: string } | 
 
 /**
  * Welche Seite nach der Anmeldung offen ist. Bewusst ohne eigene Adressen: Nach dem Neuladen steht man wieder auf
- * „Meine Spiele“, außer eine Einladung ist noch offen (Issue #36). Die Namensseite weiß, wohin es danach zurückgeht.
+ * „Meine Spiele“, außer eine Einladung (Issue #36) oder ein Link zu einem Spiel (Issue 115) ist noch offen. Die Namensseite weiß, wohin es danach zurückgeht.
  */
 type View =
   | { page: 'home' }
@@ -163,8 +164,13 @@ type View =
   | { page: 'join'; code: string }
   | { page: 'invite'; code: string; from: 'link' | 'join' };
 
-/** Erste Seite nach der Anmeldung: eine über einen Link geöffnete Einladung (E3), sonst „Meine Spiele“. */
+/**
+ * Erste Seite nach der Anmeldung: ein über den Link einer Erinnerungsmail geöffnetes Spiel (Issue 115), eine über einen Link
+ * geöffnete Einladung (E3), sonst „Meine Spiele“.
+ */
 function firstView(): View {
+  const gameId = loadPendingGame();
+  if (gameId) return { page: 'game', gameId };
   const code = loadPendingInvite();
   return code ? { page: 'invite', code, from: 'link' } : { page: 'home' };
 }
@@ -172,6 +178,8 @@ function firstView(): View {
 /** Hält die offene Seite; wer eine Einladung verlässt (nicht nur kurz zum Namen), braucht sie nicht mehr. */
 function useView() {
   const [view, setView] = useState<View>(firstView);
+  // Der Link zum Spiel gilt nur einmal; danach führt Neuladen wie immer zu „Meine Spiele“.
+  useEffect(() => storePendingGame(null), []);
   const go = (next: View) => {
     if (next.page !== 'invite' && next.page !== 'name') storePendingInvite(null);
     setView(next);
@@ -309,10 +317,16 @@ function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void
   }
 }
 
+/** Merkt sich eine Einladung oder ein Spiel aus der Adresse; der zuletzt geöffnete Link gilt, der andere ist vergessen. */
+function takeLinkFromAddress() {
+  if (takeInviteFromAddress()) storePendingGame(null);
+  else if (takeGameFromAddress()) storePendingInvite(null);
+}
+
 /** Die App: je nach Anmeldung die Startseite mit Mail-Feld oder die eigene Startseite (Issue #3), dazu Einladungen (#36). */
 export function App() {
-  // Vor allem anderen, damit die Einladung auch die Anmeldung übersteht (E3).
-  useState(takeInviteFromAddress);
+  // Vor allem anderen, damit Einladung (E3) und Link zum Spiel (Issue 115) auch die Anmeldung überstehen.
+  useState(takeLinkFromAddress);
   useConnectionWatch();
   const { session, linkError, dismissLinkError, signOut } = useSession();
   if (session === undefined) return <BrandScreen busy />;
