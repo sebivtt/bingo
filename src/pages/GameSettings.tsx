@@ -89,14 +89,15 @@ function messageAfter(
  * gespeicherten Stand zurück, damit nichts gespeichert aussieht, was es nicht ist. Ging nur die Antwort verloren, gilt die
  * Änderung als gespeichert (Issue 82).
  */
-export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
+function useSaveQueue(game: Game, onSaved: (game: Game) => void) {
   const [draft, setDraft] = useState<GameSettings>(game);
   const [message, setMessage] = useState<FieldMessage>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Der zuletzt gespeicherte Stand; `game` aus dem Zeichnen beim Antippen kann älter sein, wenn ein früheres
   // Speichern noch unterwegs war (unabhängige Prüfung V2).
   const saved = useRef(game);
-  const showMessage = useShowMessage();
+  // Was noch nicht fertig gespeichert ist; ein neuer Stand der Datenbank überschreibt es nicht (Prüfung zu #82, G1).
+  const waiting = useRef<Partial<GameSettings>[]>([]);
   // Wie viele Schalter schon zurückgesprungen sind; so fällt auf, wenn es erst beim Verlassen der Seite passiert.
   const rejected = useRef(0);
   // Neu geladen, etwa nach einem Funkloch (#40): übernehmen, was hier nicht gerade anders eingegeben ist.
@@ -107,9 +108,10 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
     setMessage((current) => (current?.unanswered && contains(game, current.unanswered) ? null : current));
   }, [game]);
 
-  /** Übernimmt einen neuen Stand der Datenbank, außer in Feldern, die hier gerade anders eingegeben sind, und in `except`. */
-  function adopt(stored: Game, except: Partial<GameSettings> = {}) {
+  /** Übernimmt einen neuen Stand der Datenbank, außer in Feldern, die hier gerade anders eingegeben sind oder noch speichern. */
+  function adopt(stored: Game) {
     const old = saved.current;
+    const except = Object.assign({}, ...waiting.current) as Partial<GameSettings>;
     saved.current = stored;
     setDraft((current) => ({ ...current, ...newValues(old, stored, current, except) }));
   }
@@ -123,9 +125,11 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
       return Promise.resolve(false);
     }
     const { valid } = checked;
+    waiting.current = [...waiting.current, valid];
     const result = queue.current.then(async () => {
       const { stored, error, answered } = await saveOrLookUp(game.id, valid);
-      if (stored) adopt(stored, valid);
+      if (stored) adopt(stored);
+      waiting.current = waiting.current.filter((other) => other !== valid);
       // Nach dem Nachsehen lädt die Spielseite selbst neu; sie merkt dann auch, wenn das Spiel inzwischen gestartet ist.
       if (stored && answered) onSaved(stored);
       if (error !== null && field === 'settings') rejected.current += 1;
@@ -141,13 +145,32 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
     return result;
   }
 
+  return {
+    draft,
+    setDraft,
+    message,
+    setMessage,
+    save,
+    /** Der zuletzt gespeicherte Stand. */
+    stored: () => saved.current,
+    /** Fertig, sobald nichts mehr unterwegs ist. */
+    settled: () => queue.current,
+    rejections: () => rejected.current,
+  };
+}
+
+/** Die Einstellungen eines Spiels, die sich selbst speichern: was in den Feldern steht, die Meldung dazu und das Speichern. */
+export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
+  const { draft, setDraft, message, setMessage, save, stored, settled, rejections } = useSaveQueue(game, onSaved);
+  const showMessage = useShowMessage();
+
   function change(next: Partial<GameSettings>) {
     setDraft((current) => ({ ...current, ...next }));
     void save(next);
   }
 
   function titleDone() {
-    if (draft.title.trim() !== saved.current.title) void save({ title: draft.title });
+    if (draft.title.trim() !== stored().title) void save({ title: draft.title });
   }
 
   /**
@@ -158,13 +181,16 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
    * Dann gilt wieder der gespeicherte Stand, auch statt eines leeren Titels, den die App gar nicht erst abschickt (Issue 79).
    */
   async function saveTyped(): Promise<Outcome> {
-    const before = rejected.current;
-    await queue.current;
-    const saveAll = () => Promise.all(unsaved(draft, saved.current).map((change) => save(change)));
-    if (rejected.current === before && (await saveAll()).every(Boolean)) return 'saved';
+    const before = rejections();
+    // Vor dem Warten: Danach kann ein auf einem anderen Gerät geänderter Titel wie hier eingetippt aussehen (Prüfung zu #82, M2).
+    const typed = Object.assign({}, ...unsaved(draft, stored())) as Partial<GameSettings>;
+    await settled();
+    const left = unsaved(draft, stored()).filter((change) => Object.keys(change).every((key) => key in typed));
+    const saveAll = () => Promise.all(left.map((change) => save(change)));
+    if (rejections() === before && (await saveAll()).every(Boolean)) return 'saved';
     showMessage();
     if (!(await hasEnded(game.id))) return 'failed';
-    setDraft((current) => ({ ...current, ...pick(saved.current, { title: '', endsOn: null }) }));
+    setDraft((current) => ({ ...current, ...pick(stored(), { title: '', endsOn: null }) }));
     setMessage((current) => current && { field: current.field, text: INVITE_MESSAGES.ended });
     return 'over';
   }

@@ -144,6 +144,8 @@ export async function lookUpGame(id: string): Promise<Game | null> {
   const query = () => supabase.from('games').select(COLUMNS).eq('id', id).retry(false).maybeSingle();
   const result = await answerWithin(run(query), PATIENCE_MS);
   if (!result || result.error) return null;
+  // Die Änderung kann angekommen sein; wer vorher gelesen hat, liest noch einmal (Prüfung M1). Zuerst, damit das Neuladen gleich danach schon zählt.
+  for (const listener of listeners) listener();
   connectionProven();
   return result.data ? fromRow(result.data as GameRow) : null;
 }
