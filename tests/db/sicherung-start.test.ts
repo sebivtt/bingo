@@ -72,11 +72,9 @@ describe('Nachsehen am Morgen auf GitHub', () => {
     return { exitCode: result.status, output: result.stdout };
   }
 
-  it('S1 grün, wenn die letzte Sicherung gelang und höchstens 26 Stunden alt ist', async () => {
-    for (const age of [0, 4 * 60, 26 * 60 - 2]) {
-      await lastBackup(age);
-      expect(check()).toEqual({ exitCode: 0, output: expect.stringContaining('In Ordnung') as string });
-    }
+  it('S1 grün, wenn die letzte Sicherung frisch ist und gelang (genaue Zeiten: tests/unit/sicherung-nachsehen.test.ts)', async () => {
+    await lastBackup(0);
+    expect(check()).toEqual({ exitCode: 0, output: expect.stringContaining('In Ordnung') as string });
   });
 
   it('G1 rot, wenn die Sicherung älter ist, gescheitert ist oder es noch keine gab', async () => {

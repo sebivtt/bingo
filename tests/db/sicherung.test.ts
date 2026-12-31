@@ -188,6 +188,11 @@ describe('wo die Sicherung liegt', () => {
     }
   });
 
+  it('ein mitkopierter Zeilenumbruch in den Angaben stört nicht', async () => {
+    const env = { R2_ACCOUNT_ID: `${R2.account}\n`, R2_ACCESS_KEY_ID: `${R2.keyId}\n`, R2_SECRET_ACCESS_KEY: ` ${R2.secret}\n` };
+    expect((await createBackup({ env })).status).toBe(200);
+  });
+
   it('eine falsche Angabe zum Konto oder Speicher führt nie zu einer anderen Adresse', async () => {
     const wrong: Record<string, string>[] = [{ R2_ACCOUNT_ID: 'example.org/' }, { R2_ACCOUNT_ID: `${R2.account}.us` }, { R2_BUCKET: '../anderer' }, { R2_BUCKET: 'a/b' }];
     for (const env of wrong) {
