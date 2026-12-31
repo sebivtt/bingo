@@ -36,6 +36,7 @@ async function openTomsGame(page: Page, tasks: TaskRow[], started = false): Prom
   return gameId;
 }
 
+const PARKED: TaskRow = { row_index: null, column_index: null, text: 'Glühwein getrunken' };
 const FULL = fullBoard(3, { keyword: false });
 /** Wie `FULL`, aber Feld 2 und 3 sind leer. */
 const GAPS = FULL.filter((_, index) => index !== 1 && index !== 2);
@@ -187,19 +188,78 @@ test.describe('die Antwort für Feld 2 kommt, während ein anderes Feld offen is
   });
 });
 
-test('V81 inzwischen getauscht: Die späte Antwort legt die Aufgabe nicht auf ihr altes Feld zurück', async ({ page }) => {
-  await openTomsGame(page, FULL);
+test.describe('solange Feld 2 gespeichert wird, warten Tauschen, Zurückholen und Starten auf die Antwort (Prüfung, M1, M2)', () => {
+  test('V81 Tauschen: danach ist die gespeicherte Aufgabe getauscht, und nichts Älteres überholt sie', async ({ page }) => {
+    const gameId = await openTomsGame(page, FULL);
+    const answer = await holdAnswer(page);
+    await fill(page, 2, 'Als Erster am Lift');
+    await answer.sent;
+    await button(page, 'Abbrechen').click();
+    await cell(page, 1).click();
+    await expect(button(page, 'Tauschen')).toBeDisabled();
+    await expect(button(page, 'Speichern')).toBeEnabled();
+    await answer.release();
+    await button(page, 'Tauschen').click();
+    await cell(page, 2).click();
+    await expect(cell(page, 1)).toContainText('Als Erster am Lift');
+    await expect(cell(page, 2)).toContainText('Aufgabe 1');
+    expect(await stored(gameId, 0, 0)).toEqual(['Als Erster am Lift']);
+  });
+
+  test('Starten: Scheitert das Speichern, steht die Meldung da, bevor das Spiel läuft', async ({ page }) => {
+    await openTomsGame(page, FULL);
+    const answer = await holdAnswer(page, { lost: true });
+    await fill(page, 2, 'Als Erster am Lift');
+    await answer.sent;
+    await button(page, 'Abbrechen').click();
+    await expect(button(page, 'Spiel starten')).toBeDisabled();
+    await answer.release();
+    await expect(boardAlert(page)).toHaveText(`Feld 2: ${OFFLINE}`);
+    await button(page, 'Spiel starten').click();
+    await button(page, 'Starten').click();
+    await expect(page.getByRole('tab', { name: 'Brett' })).toBeVisible();
+  });
+
+  test('Zurückholen: geht nicht auf das Feld, das gerade gefüllt wird; danach nimmt es eine sichtbare Meldung weg (G1)', async ({ page }) => {
+    await openTomsGame(page, [...GAPS, PARKED]);
+    const answer = await holdAnswer(page, { lost: true });
+    await fill(page, 2, 'Als Erster am Lift');
+    await answer.sent;
+    await button(page, 'Abbrechen').click();
+    await expect(button(page, 'Zurückholen')).toBeDisabled();
+    await answer.release();
+    await expect(boardAlert(page)).toHaveText(`Feld 2: ${OFFLINE}`);
+    await button(page, 'Zurückholen').click();
+    await expect(cell(page, 2)).toContainText('Glühwein getrunken');
+    await expect(boardAlert(page)).toHaveCount(0);
+  });
+});
+
+test('eine späte Antwort „war schon leer“ löscht eine neuere Meldung zum Tauschen nicht (Prüfung, G3)', async ({ page }) => {
+  const gameId = await openTomsGame(page, FULL);
+  // Getauscht wird schon, bevor Feld 2 geleert wird; die Ablehnung kommt vor der Antwort aufs Leeren an.
+  let refuse = () => {};
+  const held = new Promise<void>((resolve) => (refuse = resolve));
+  await page.route(/\/rest\/v1\/rpc\/swap_cells/, async (route) => {
+    await held;
+    await route.fulfill({ status: 400, json: { code: 'P0001', message: 'erfunden' } });
+  });
+  await cell(page, 4).click();
+  await button(page, 'Tauschen').click();
+  await cell(page, 5).click();
+  await adminClient().from('tasks').delete().eq('game_id', gameId).eq('text', 'Aufgabe 2');
   const answer = await holdAnswer(page);
-  await fill(page, 2, 'Als Erster am Lift');
+  await cell(page, 2).click();
+  await button(page, 'Feld leeren').click();
   await answer.sent;
   await button(page, 'Abbrechen').click();
-  await cell(page, 1).click();
-  await button(page, 'Tauschen').click();
-  await cell(page, 2).click();
-  await expect(cell(page, 2)).toContainText('Aufgabe 1');
+  refuse();
+  await expect(boardAlert(page)).toContainText('Das hat nicht geklappt');
+  const reloaded = page.waitForResponse((response) => response.request().method() === 'GET' && /tasks\?select=id%2C/.test(response.url()));
   await answer.release();
-  await expect(cell(page, 1)).toContainText('Als Erster am Lift');
-  await expect(cell(page, 2)).toContainText('Aufgabe 1');
+  await reloaded;
+  await expect(cell(page, 2)).toHaveAccessibleName(/leer/);
+  await expect(boardAlert(page)).toContainText('Das hat nicht geklappt');
 });
 
 test.describe('G127 das Speichern von Feld 2 scheitert erst nach „Abbrechen“', () => {
@@ -287,6 +347,11 @@ test.describe('G127 das Speichern von Feld 2 scheitert erst nach „Abbrechen“
     await expect(page.getByRole('dialog')).toBeVisible();
     await button(page, 'Schließen').click();
     await expect(boardAlert(page)).toHaveText(`Feld 2: ${OFFLINE}`);
+    // Auch Abhaken ist eine Änderung am Brett (Prüfung, G2).
+    await cell(page, 5).click();
+    await button(page, 'Erledigt').click();
+    await expect(page.getByText('1 von 9 erledigt')).toBeVisible();
+    await expect(boardAlert(page)).toHaveCount(0);
   });
 
   test('weil das Spiel auf dem iPad gestartet ist: Feld 3 bleibt lesbar, danach das laufende Spiel (Issue 80)', async ({ page }) => {
