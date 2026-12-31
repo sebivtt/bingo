@@ -180,7 +180,7 @@ test.describe('abhaken', () => {
     await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
     await cellWith(page, GLÜHWEIN).click();
     await expect(card(page)).toContainText(GLÜHWEIN);
-    await expect(card(page)).toContainText('Nachweis: keiner');
+    await expect(card(page)).not.toContainText('Nachweis');
     await card(page).getByRole('button', { name: 'Erledigt' }).click();
     await expect(card(page)).toBeHidden();
     await expect(page.getByText('1 von 25 erledigt')).toBeVisible();

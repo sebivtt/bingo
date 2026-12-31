@@ -298,8 +298,10 @@ test.describe('Bitte bestätigen', () => {
     await page.reload();
     const entries = toConfirm(page).getByRole('listitem');
     await expect(entries).toHaveCount(2);
-    await expect(entries.nth(0)).toContainText(`Anna: ${LIFT} · Skiurlaub 2027 · Du warst dabei`);
-    await expect(entries.nth(1)).toContainText(`Carla: ${LIFT} · Skiurlaub 2027`);
+    await expect(entries.nth(0)).toContainText(`Anna sagt: ‚${LIFT}‘ geschafft. Stimmt das?`);
+    await expect(entries.nth(0).getByText('Skiurlaub 2027 · Du warst dabei', { exact: true })).toBeVisible();
+    await expect(entries.nth(1)).toContainText(`Carla sagt: ‚${LIFT}‘ geschafft. Stimmt das?`);
+    await expect(entries.nth(1).getByText('Skiurlaub 2027', { exact: true })).toBeVisible();
     await expect(entries.nth(1)).not.toContainText('Du warst dabei');
     // Über „Meine Spiele“.
     const [section, games] = [await toConfirm(page).boundingBox(), await page.getByText('Meine Spiele').boundingBox()];
@@ -378,7 +380,7 @@ test.describe('Bitte bestätigen', () => {
     await askAs(people.Anna, gameId);
     await openGame(page);
     await unfoldRequests(page);
-    await expect(toConfirm(page).getByRole('listitem')).toContainText(`Anna: ${LIFT}`);
+    await expect(toConfirm(page).getByRole('listitem')).toContainText(`Anna sagt: ‚${LIFT}‘ geschafft. Stimmt das?`);
     await expect(toConfirm(page)).not.toContainText('Skiurlaub 2027');
     // Eine neue Anfrage erscheint beim Zurückkehren in die App.
     await askAs(people.Carla, gameId);

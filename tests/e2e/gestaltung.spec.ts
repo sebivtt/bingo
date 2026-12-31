@@ -439,17 +439,17 @@ async function visitRanking(page: Page, userId: string, check: (where: string) =
     .eq('game_id', gameId)
     .eq('row_index', 1);
   if (error) throw error;
-  const open = async () => {
+  const open = async (result: RegExp) => {
     await page.reload();
     await page.getByRole('listitem').filter({ hasText: 'Rangliste' }).getByRole('button').click();
-    await expect(page.getByText(/hat gewonnen!$/)).toBeVisible();
+    await expect(page.getByText(result)).toBeVisible();
   };
-  await open();
+  await open(/hat das erste Bingo! Das Spiel läuft weiter\.$/);
   await check('Brett mit Ergebnis');
   await openTab(page, 'Rangliste');
   await check('Rangliste');
   await endGame(gameId, 2);
-  await open();
+  await open(/hat gewonnen!$/);
   await check('Endstand');
   await openTab(page, 'Verlauf');
   await check('Verlauf nach dem Ende');

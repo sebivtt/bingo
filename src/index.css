@@ -711,6 +711,19 @@ button.danger {
   overflow-wrap: anywhere;
 }
 
+/* Der Satz im laufenden Spiel ist länger; so bleibt er auch mit einem Namen wie „Johannes“ in einer Zeile (Issue 136, M1). */
+.card.result .first-bingo {
+  font-size: 1.375rem;
+}
+
+/* „Das Spiel läuft weiter.“ in eigener, flacher Zeile, damit das Brett darunter ganz ins Bild passt (G104, Issue 136). */
+.result-note {
+  display: block;
+  font-family: var(--font-text);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
 /* Bis wann Fotos und Videos noch da sind (#43). */
 .card.deadline p,
 .card.copied p {
@@ -794,8 +807,17 @@ button.danger {
   overflow-wrap: anywhere;
 }
 
-.card.request > p:first-child {
+.card.request > p:not(.message) {
   margin-bottom: var(--space-m);
+}
+
+/* Titel und „Du warst dabei“ gehören zum Satz darüber (Issue 136). */
+.card.request > p:has(+ .request-details) {
+  margin-bottom: var(--space-xs);
+}
+
+.card.request > .request-details {
+  font-size: 1rem;
 }
 
 /* Zwei Knöpfe nebeneinander; bei großer Schrift untereinander. */
@@ -1258,6 +1280,8 @@ button.danger {
   max-height: calc(100dvh - 2 * var(--gutter));
   padding: var(--space-xl) var(--gutter);
   border: none;
+  /* Beim Öffnen hat die Karte selbst den Fokus (Issue 136); ein Rahmen darum sagte nichts. */
+  outline: none;
   border-radius: var(--radius-card);
   color: var(--color-text);
   background: var(--color-card);
@@ -1280,6 +1304,17 @@ button.danger {
   margin: 0 0 var(--space-l);
   font-size: 1.125rem;
   line-height: 1.5;
+}
+
+/* Kopf der Karte (Issue 136): die Aufgabe groß, die Feldnummer klein darunter. Eine lange Aufgabe wächst bei großer Schrift
+   nur bis zu einem Anteil der Bildschirmbreite mit, wird aber nie kleiner als der übrige Text. */
+.cell-dialog .card-task {
+  margin-bottom: var(--space-xs);
+  font-size: max(1.125rem, min(1.75rem, 12vw));
+}
+
+.cell-dialog p.card-number {
+  font-size: 1rem;
 }
 
 .cell-dialog p.card-done {

@@ -44,10 +44,21 @@ export function standingDetails({ bingos, done }: Standing): string {
   return `${count(bingos, 'Bingo', 'Bingos')} · ${count(done, 'Feld', 'Felder')}`;
 }
 
-/** „Anna hat gewonnen!“, sobald es ein Bingo gibt; vorher `null`. */
+const winnerOf = (standings: Standing[]) => standings.find((standing) => standing.won);
+
+/** „Anna hat gewonnen!“ nach dem Ende; ohne Bingo `null`. Solange das Spiel läuft, gilt `firstBingoLine`. */
 export function winnerLine(standings: Standing[]): string | null {
-  const winner = standings.find((standing) => standing.won);
+  const winner = winnerOf(standings);
   return winner ? `${winner.name} hat gewonnen!` : null;
+}
+
+/**
+ * „Tom hat das erste Bingo!“ im laufenden Spiel, weil „hat gewonnen“ nach dem Ende klingt (Issue 136); ohne Bingo `null`.
+ * Gemeint ist das früheste, das noch besteht (SPL-03): Fällt Toms weg, steht hier der Nächste.
+ */
+export function firstBingoLine(standings: Standing[]): string | null {
+  const winner = winnerOf(standings);
+  return winner ? `${winner.name} hat das erste Bingo!` : null;
 }
 
 /** „Anna, Ben und Tom“. */

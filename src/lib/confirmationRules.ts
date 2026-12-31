@@ -71,12 +71,15 @@ export function alreadyAnswered(status: 'confirmed' | 'rejected', name: string |
   return `${name ?? 'Jemand'} hat schon ${status === 'confirmed' ? 'bestätigt' : 'abgelehnt'}.`;
 }
 
-/** Zeile in „Bitte bestätigen“, z. B. „Anna: Als Erster am Lift · Skiurlaub 2027 · Du warst dabei“; im Spiel ohne Titel. */
-export function requestLine(request: OpenRequest, showGame: boolean): string {
-  const parts = [`${request.playerName}: ${request.taskText}`];
-  if (showGame) parts.push(request.gameTitle);
-  if (request.iAmWitness) parts.push('Du warst dabei');
-  return parts.join(' · ');
+/** Satz in „Bitte bestätigen“: „Anna sagt: ‚Als Erster am Lift‘ geschafft. Stimmt das?“ (Issue 136). */
+export function requestLine(request: OpenRequest): string {
+  return `${request.playerName} sagt: ‚${request.taskText}‘ geschafft. Stimmt das?`;
+}
+
+/** Was darunter steht, z. B. „Skiurlaub 2027 · Du warst dabei“; im Spiel ohne Titel, ohne beides `null`. */
+export function requestDetails(request: OpenRequest, showGame: boolean): string | null {
+  const parts = [...(showGame ? [request.gameTitle] : []), ...(request.iAmWitness ? ['Du warst dabei'] : [])];
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 /** Zeile in „Neu seit deinem letzten Besuch“, z. B. „Ben hat ein Bingo · Skiurlaub 2027“ (S28). */

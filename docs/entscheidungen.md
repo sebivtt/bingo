@@ -785,3 +785,21 @@ Für OFF-02, NAW-04 und NFA-01; die Anforderungen selbst ändern sich nicht. Kl�
 5. **Der Hinweis ist kleiner geschrieben als die Anfragen und hat keine Karte.** So passt er in eine Zeile, und die Anfragen fallen mehr auf.
 6. **Karte des Gewinners und Abstände im Spiel sind etwas flacher,** sonst passte das Brett nicht ganz ins Bild.
 7. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Wer über eine Mitteilung kam und bei einer anderen Anfrage zu spät war, sah die Meldung nicht, weil die Seite zur angetippten zurücksprang. Behoben; die Meldung kommt jetzt immer ins Bild. G1 (gering): In `docs/gestaltung.md` fehlte, dass das Brett nur mit einzeiligem Titel und Gewinner ganz zu sehen ist; ergänzt. G2 (gering): Zwei Kommentarzeilen im Code waren zu lang; umbrochen.
+
+## 2026-12-31 Feldkarte, Anfragen und Gewinner in klaren Sätzen (#136)
+
+Für SPL-02, SPL-03 und NAW-04; die Anforderungen selbst ändern sich nicht, nur das Glossar nennt den neuen Wortlaut. Klärung und Szenarien im Issue #136. **Ersetzt den Wortlaut aus „Bingo, Gewinner, Rangliste und Spielende (#7)“,** dass schon im laufenden Spiel „Anna hat gewonnen!“ steht, **und aus „Bestätigung durch einen Mitspieler (#8)“,** dass eine Anfrage „Anna: Als Erster am Lift · Skiurlaub 2027 · Du warst dabei“ lautet. Wer gewinnt und wer was sieht, bleibt wie dort.
+
+### Von Sebastian entschieden
+
+1. **Auf der Karte eines Felds ist die Aufgabe die Überschrift, Anfragen sind ganze Sätze mit Frage, und im laufenden Spiel heißt es „Tom hat das erste Bingo! Das Spiel läuft weiter.“** (31.12.2026, im Text des Issues zitiert).
+
+### Von der KI entschieden
+
+1. **Fällt das früheste Bingo weg, steht derselbe Satz mit dem nächsten Namen da.** Gemeint ist das erste, das noch besteht (SPL-03).
+2. **Mitteilungen aufs Handy bleiben, wie sie sind,** auch „Anna hat gewonnen!“ (#118).
+3. **Beim Freifeld ist „Freifeld“ die Überschrift,** weil es dort keine Aufgabe gibt.
+4. **Die neue Karte gilt auch für Mitspieler, die vor dem Start ein Feld ansehen,** sonst sähe dasselbe Feld vor und nach dem Start verschieden aus. Das Fenster zum Füllen und Korrigieren bleibt, wie es ist.
+5. **„Das Spiel läuft weiter.“ steht klein in einer eigenen Zeile,** und der Satz darüber ist etwas kleiner als „Tom hat gewonnen!“. So passt das Brett darunter weiter ganz ins Bild (#135), außer bei sehr langen Namen.
+6. **Die Karte beginnt beim Öffnen immer oben,** auch bei langer Aufgabe und großer Schrift. Dafür bekommt die Karte selbst den Fokus und nicht der erste Knopf; sonst rollte der Browser dorthin, und der Anfang der Aufgabe wäre nicht zu sehen.
+7. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Schon mit einem Namen wie „Johannes“ brach der neue Satz um, und das Brett passte nicht mehr ganz ins Bild; der Satz ist jetzt kleiner. G1 (gering): In `docs/gestaltung.md` fehlte, dass fremde Bretter den verlangten Nachweis nicht nennen; ergänzt. G2 (gering): Die Beschreibung des Pull Requests war noch nicht vollständig; ergänzt.

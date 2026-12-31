@@ -272,7 +272,7 @@ test('S99 Ben tippt bei offenem Verlauf auf die Mitteilung zu Annas Anfrage: „
     (open) => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { open } })),
     `/spiel/${gameId}/anfrage/${request as string}`,
   );
-  await expect(page.getByRole('region', { name: 'Bitte bestätigen' }).getByText('Anna: Aufgabe 2')).toBeInViewport();
+  await expect(page.getByRole('region', { name: 'Bitte bestätigen' }).getByText('Anna sagt: ‚Aufgabe 2‘ geschafft. Stimmt das?')).toBeInViewport();
   await expectTab(page, 'Brett');
 });
 

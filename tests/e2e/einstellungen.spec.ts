@@ -332,7 +332,7 @@ test.describe('Tipp auf eine Mitteilung, während die Einstellungen offen sind',
     const { gameId, emails } = await game(page, 'Ben');
     await openSettings(page);
     await tapNotification(page, await annaAsks(gameId, emails.Anna));
-    await expect(page.getByRole('region', { name: 'Bitte bestätigen' }).getByText('Anna: Aufgabe 2')).toBeInViewport();
+    await expect(page.getByRole('region', { name: 'Bitte bestätigen' }).getByText('Anna sagt: ‚Aufgabe 2‘ geschafft. Stimmt das?')).toBeInViewport();
     await expect(title(page, 'Einstellungen')).toHaveCount(0);
   });
 
@@ -342,7 +342,7 @@ test.describe('Tipp auf eine Mitteilung, während die Einstellungen offen sind',
     await openSettings(page);
     await page.getByLabel('Titel').fill('Skiurlaub 20');
     await tapNotification(page, path);
-    await expect(page.getByRole('region', { name: 'Bitte bestätigen' }).getByText('Anna: Aufgabe 2')).toBeInViewport();
+    await expect(page.getByRole('region', { name: 'Bitte bestätigen' }).getByText('Anna sagt: ‚Aufgabe 2‘ geschafft. Stimmt das?')).toBeInViewport();
     await expect(title(page, 'Skiurlaub 20')).toBeVisible();
   });
 
@@ -357,7 +357,7 @@ test.describe('Tipp auf eine Mitteilung, während die Einstellungen offen sind',
     await expect(title(page, 'Einstellungen')).toBeVisible();
     await page.getByLabel('Titel').fill('Skiurlaub 2028');
     await button(page, 'Zurück').click();
-    await expect(page.getByRole('region', { name: 'Bitte bestätigen' }).getByText('Anna: Aufgabe 2')).toBeInViewport();
+    await expect(page.getByRole('region', { name: 'Bitte bestätigen' }).getByText('Anna sagt: ‚Aufgabe 2‘ geschafft. Stimmt das?')).toBeInViewport();
     await expect(title(page, 'Skiurlaub 2028')).toBeVisible();
   });
 });

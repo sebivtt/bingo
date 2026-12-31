@@ -5,6 +5,7 @@ import {
   canEnd,
   endQuestion,
   finalLine,
+  firstBingoLine,
   fullLines,
   graceNotice,
   isProvisional,
@@ -78,7 +79,12 @@ describe('Wortlaut', () => {
     expect(standingDetails(standing('Tom', 3, 0, 0))).toBe('0 Bingos · 0 Felder');
   });
 
-  it('S10 Gewinnerin oben im Spiel, vor dem ersten Bingo nichts', () => {
+  it('S10, S118 im laufenden Spiel „hat das erste Bingo!“, vor dem ersten Bingo nichts', () => {
+    expect(firstBingoLine([standing('Ben', 1, 2, 12), standing('Anna', 2, 1, 5, true)])).toBe('Anna hat das erste Bingo!');
+    expect(firstBingoLine([standing('Ben', 1, 0, 3), standing('Anna', 2, 0, 2)])).toBeNull();
+  });
+
+  it('S119 nach dem Ende „hat gewonnen!“, ohne Bingo nichts', () => {
     expect(winnerLine([standing('Ben', 1, 2, 12), standing('Anna', 2, 1, 5, true)])).toBe('Anna hat gewonnen!');
     expect(winnerLine([standing('Ben', 1, 0, 3), standing('Anna', 2, 0, 2)])).toBeNull();
   });

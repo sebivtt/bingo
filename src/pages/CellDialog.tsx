@@ -10,7 +10,9 @@ import {
   type Task,
 } from '../lib/boardRules';
 import { PROOF_TYPE_LABELS, toggleProofType, type ProofType } from '../lib/gameRules';
+import { canCheckHere } from '../lib/playRules';
 import { correctTask, deleteTask, saveTask } from '../lib/tasks';
+import { CardTitle, cardTitleIds, openCard } from './CardTitle';
 
 /**
  * Was das Fenster erlaubt: vor dem Start alles (`fill`), nach dem Start nur Text und Stichwort (`correct`, BRT-05),
@@ -37,33 +39,40 @@ type Props = Board & {
  */
 export function CellDialog(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const reading = props.mode === 'read';
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
+    if (!dialog || dialog.open) return;
+    if (reading) openCard(dialog);
+    else dialog.showModal();
+  }, [reading]);
+  const number = cellNumber(props.cell, props.size);
 
   return (
     <dialog
       ref={ref}
       className="cell-dialog"
-      aria-labelledby="cell-dialog-title"
+      aria-labelledby={reading ? cardTitleIds('cell-dialog-title') : 'cell-dialog-title'}
       onCancel={(event) => {
         event.preventDefault();
         props.onClose();
       }}
     >
-      <h2 id="cell-dialog-title">Feld {cellNumber(props.cell, props.size)}</h2>
-      {props.mode === 'read' ? <ReadOnly task={props.task} onClose={props.onClose} /> : <TaskForm {...props} />}
+      {reading ? (
+        <CardTitle id="cell-dialog-title" title={props.task?.text ?? ''} number={number} />
+      ) : (
+        <h2 id="cell-dialog-title">Feld {number}</h2>
+      )}
+      {reading ? <ReadOnly task={props.task} onClose={props.onClose} /> : <TaskForm {...props} />}
     </dialog>
   );
 }
 
-/** Für Mitspieler: Aufgabe und Nachweis zum Lesen, z. B. „Nachweis: Foto oder Bestätigung“ (M6). */
+/** Für Mitspieler unter der Aufgabe: „Nachweis: Foto oder Bestätigung“ (M6); ohne Nachweis nichts (Issue 136, G112). */
 function ReadOnly({ task, onClose }: { task: Task | undefined; onClose: () => void }) {
   return (
     <>
-      <p className="cell-dialog-task">{task?.text}</p>
-      <p>{proofLabel(task?.proofTypes ?? ['none'])}</p>
+      {task && !canCheckHere(task.proofTypes) && <p>{proofLabel(task.proofTypes)}</p>}
       <button type="button" onClick={onClose}>
         Schließen
       </button>
