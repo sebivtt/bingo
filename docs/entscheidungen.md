@@ -821,3 +821,18 @@ Für NFA-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 4. **„Name ändern“ ist bei einem doppelten Namen in der Einladung ein Hauptknopf, im Profil neutral,** wie es die Tabelle über das bisherige Aussehen festlegt.
 5. **Ein kurzer Tipp klingt eine Viertelsekunde nach,** sonst sähe man ihn kaum.
 6. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Ein Tipp ganz am Rand konnte ins Leere gehen, weil der Knopf beim Antippen etwas schrumpft; seine Fläche zum Antippen bleibt jetzt gleich groß. G1 (gering): Der Test besuchte die Ansicht nach einer Videoaufnahme nicht; ergänzt. G2 (gering): Mit „Bewegung reduzieren“ klang die Hervorhebung nicht aus; jetzt schon, nur ohne Bewegung.
+
+## 2026-12-31 Mitteilung zum ersten Bingo (#139)
+
+Für OFF-03; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #139. **Ersetzt den Wortlaut „Anna hat gewonnen!“,** den Sebastian am 04.12.2026 für die Mitteilung bestätigt hatte (#14), **und aus „Feldkarte, Anfragen und Gewinner in klaren Sätzen (#136)“ KI Nr. 2,** dass die Mitteilungen bleiben, wie sie sind.
+
+### Von Sebastian entschieden
+
+1. **Die Mitteilung lautet „Anna hat das erste Bingo!“,** und das Programm bei Supabase wird dafür noch einmal eingesetzt (31.12.2026, Protokoll im Issue).
+
+### Von der KI entschieden
+
+1. **Derselbe Satz gilt, wenn der Gewinner wechselt, und auch in der Nachfrist.** Gemeint ist das erste noch bestehende Bingo (SPL-03); wer gewonnen hat, steht erst nach der Nachfrist fest.
+2. **Die Erinnerungsmail sagt weiter „hat gewonnen!“,** weil sie erst nach dem Ende kommt.
+3. **Nur das Programm ändert sich, nicht die Datenbank.** So ist egal, ob Sebastian es vor oder nach dem Übernehmen einsetzt: Bis dahin kommt der alte Satz, und nichts geht verloren.
+4. **Befunde der unabhängigen Prüfung,** nur drei „gering“, alle behoben: G1: Die Fehlerhilfe schickte beim Einsetzen eines neuen Programms noch zur Anleitung fürs Neuanlegen. G2: Der Kommentar im Programm ebenso. G3: „Zuletzt geändert mit #139“ stand doppelt.

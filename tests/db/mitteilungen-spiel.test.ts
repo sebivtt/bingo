@@ -1,6 +1,7 @@
 // Mitteilungen bei Bestätigungsanfragen und Bingos (Issue #118, Szenarien S75–S80, S83, S84, V57, V58, V60, V61, V67, V68, G58,
-// G59, G61, G68–G73, G75, G76). Läuft gegen die lokale Supabase mit dem echten Programm; Apple und die iPhones sind nachgestellt
-// (tests/support/push.ts). Tom (Ersteller), Anna, Ben, Carla, Dana (nicht im Spiel) und alle Adressen sind erfunden.
+// G59, G61, G68–G73, G75, G76) und ihr Satz zum ersten Bingo (Issue #139, S144–S146, V89, G141, G142). Läuft gegen die lokale
+// Supabase mit dem echten Programm; Apple und die iPhones sind nachgestellt (tests/support/push.ts). Tom (Ersteller), Anna, Ben,
+// Carla, Dana (nicht im Spiel) und alle Adressen sind erfunden.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,7 +74,7 @@ async function arrived(): Promise<Partial<Record<Name, string[]>>> {
 const setSwitch = (name: Name, change: Record<string, boolean>) =>
   people[name].client.from('notification_settings').upsert({ game_id: gameId, user_id: people[name].id, ...change });
 
-const wins = (name: Name) => `${name} hat gewonnen!`;
+const wins = (name: Name) => `${name} hat das erste Bingo!`;
 const bingo = (name: Name) => `${name} hat ein Bingo!`;
 const asks = (name: Name) => `${name} bittet um Bestätigung: ${LIFT}`;
 
@@ -145,7 +146,7 @@ describe('was nach dem Tipp auf eine Anfrage dasteht', () => {
 });
 
 describe('Bingos', () => {
-  it('S78, S77 das allererste Bingo heißt nur „hat gewonnen“; Bens erstes danach „hat ein Bingo“, sein zweites nichts', async () => {
+  it('S78, S77, S144, S145, V89 das allererste Bingo heißt nur „hat das erste Bingo“; Bens erstes danach „hat ein Bingo“, sein zweites nichts; Dana erfährt nie etwas', async () => {
     await check('Anna', 1, 2, 3);
     expect(await arrived()).toEqual({ Tom: [wins('Anna')], Ben: [wins('Anna')], Carla: [wins('Anna')] });
     await check('Ben', 4, 5, 6);
@@ -155,7 +156,7 @@ describe('Bingos', () => {
     expect(await arrived()).toEqual({});
   });
 
-  it('S79 Anna nimmt einen Haken zurück, dadurch gewinnt Ben: alle außer Ben erfahren es, vom weggefallenen Bingo niemand', async () => {
+  it('S79, S146 Anna nimmt einen Haken zurück, dadurch gewinnt Ben: alle außer Ben erfahren es, vom weggefallenen Bingo niemand', async () => {
     await check('Anna', 1, 2, 3);
     await check('Ben', 1, 2, 3);
     await arrived();
@@ -281,6 +282,24 @@ describe('Grenzen', () => {
     // Danach ändert nur noch ein gelöschtes Konto die Rangliste.
     await db.query('delete from public.players where game_id = $1 and user_id = $2', [gameId, people.Anna.id]);
     expect(await arrived()).toEqual({});
+  });
+
+  it('G141 in der Nachfrist kommt ein früherer Haken an, durch den Ben vorn liegt: derselbe Satz', async () => {
+    const early = new Date().toISOString();
+    await check('Anna', 1, 2, 3);
+    await arrived();
+    expect((await people.Tom.client.rpc('end_game', { game: gameId })).error).toBeNull();
+    for (const cell of [1, 2, 3]) expect((await people.Ben.client.rpc('check_cell', { task: tasks[cell - 1], phone_time: early })).error).toBeNull();
+    expect(await arrived()).toEqual({ Tom: [wins('Ben')], Anna: [wins('Ben')], Carla: [wins('Ben')] });
+  });
+
+  it('G142 das Programm aus #118 bekommt von der Datenbank weiter alles, was es für seinen Satz braucht', async () => {
+    await check('Anna', 1, 2, 3);
+    // So ruft das alte Programm die Datenbank auf; auch ihre Arten heißen weiter so.
+    const { data, error } = await adminClient().rpc('take_notifications', { kinds: ['start', 'request', 'bingo', 'win'] });
+    expect(error).toBeNull();
+    const row = { kind: 'win', actor: 'Anna', title };
+    expect(data).toEqual([expect.objectContaining(row), expect.objectContaining(row), expect.objectContaining(row)]);
   });
 
   it('G71 Bingos aus der Zeit vor dieser Fassung gelten als gemeldet', async () => {

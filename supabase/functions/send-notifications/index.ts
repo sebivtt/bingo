@@ -3,7 +3,7 @@
 // Verschlüsselt wird hier, für jedes Gerät einzeln (Web Push, RFC 8291 und 8292): Apple stellt zu, kann aber nichts lesen.
 //
 // Eine einzelne Datei ohne Importe, weil Sebastian sie im Dashboard von Supabase einsetzt (docs/betrieb.md, Schritt G).
-// Nach jeder Änderung hier muss er das wiederholen. Protokoll und Antwort nennen nur Anzahlen und Arten von Fehlern,
+// Nach jeder Änderung hier muss er den Inhalt dort neu einfügen (docs/betrieb.md, „Ändert sich das Programm“). Protokoll und Antwort nennen nur Anzahlen und Arten von Fehlern,
 // nie Namen, Titel, Zustelladressen oder Kennungen.
 
 /** Was die Umgebung bei Supabase bereitstellt; nur das, was hier gebraucht wird. */
@@ -69,7 +69,8 @@ const SENTENCES = {
   start: (name: string, { title }: Row) => `${name} hat ‚${title}‘ gestartet. Los geht’s!`,
   request: (name: string, { task, i_am_witness }: Row) => `${name} bittet um Bestätigung: ${task}${i_am_witness ? ' · Du warst dabei' : ''}`,
   bingo: (name: string) => `${name} hat ein Bingo!`,
-  win: (name: string) => `${name} hat gewonnen!`,
+  // Nicht „hat gewonnen“: Das Spiel läuft weiter, und bis zum Ende der Nachfrist kann der Gewinner noch wechseln (Issue #139).
+  win: (name: string) => `${name} hat das erste Bingo!`,
 };
 
 /** Was auf dem Handy steht und wohin ein Tipp führt; gelesen von public/sw.js und src/lib/gameLink.ts. */
