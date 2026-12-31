@@ -21,6 +21,7 @@ import { cameraPhoto } from '../support/photo';
 import { fakeShareMenu, refuseSharing } from '../support/waiting';
 import { openTab } from '../support/tabs';
 import { closeSettings, openSettings } from '../support/settings';
+import { openProfile } from '../support/profile';
 
 // Farben aus dem Issue, wie der Browser sie meldet. Absichtlich ausgeschrieben: geprüft wird gegen das Issue.
 const VIOLET = 'rgb(97, 107, 249)';
@@ -254,7 +255,7 @@ test.describe('verboten', () => {
         expect(await contrastProblems(page)).toEqual([]);
       });
 
-      test('Namensseite mit Meldung, Startseite nach der Anmeldung, Name ändern', async ({ page }) => {
+      test('Namensseite mit Meldung, Startseite nach der Anmeldung, Profil, Name ändern', async ({ page }) => {
         await signIn(page);
         await page.getByLabel(NAME_QUESTION).fill('A');
         await page.getByRole('button', { name: 'Weiter' }).click();
@@ -263,6 +264,8 @@ test.describe('verboten', () => {
         await page.getByLabel(NAME_QUESTION).fill('Anna');
         await page.getByRole('button', { name: 'Weiter' }).click();
         await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+        expect(await contrastProblems(page)).toEqual([]);
+        await openProfile(page);
         expect(await contrastProblems(page)).toEqual([]);
         await page.getByRole('button', { name: 'Name ändern' }).click();
         await expect(page.getByRole('button', { name: 'Abbrechen' })).toBeVisible();

@@ -4,6 +4,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import pg from 'pg';
 import { anonymousClient, createAccount, latestMail, localSupabase, mailsTo, uniqueEmail } from '../support/local-supabase';
 import { withoutSavedState } from '../support/saved-state';
+import { closeProfile, openProfile } from '../support/profile';
 
 const WRONG_CODE = 'Der Code stimmt nicht, ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an.';
 
@@ -69,6 +70,7 @@ test.describe('erlaubt', () => {
     await expect(hello(page, 'Anna ⛷️')).toBeVisible();
     // Seit #32 steht hier „Meine Spiele“; ohne Spiele der Hinweis dazu.
     await expect(page.getByText('Noch keine Spiele. Leg eins an oder lass dich einladen.')).toBeVisible();
+    await openProfile(page);
     await expect(page.getByRole('button', { name: 'Name ändern' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abmelden' })).toBeVisible();
     await expectNoSideScroll(page);
@@ -119,10 +121,12 @@ test.describe('erlaubt', () => {
     const email = uniqueEmail('anna');
     await createAccount(email, 'Anna');
     await signIn(page, email);
+    await openProfile(page);
     await page.getByRole('button', { name: 'Name ändern' }).click();
     await expect(page.getByLabel(NAME_QUESTION)).toHaveValue('Anna');
     await page.getByLabel(NAME_QUESTION).fill('Anna die Schnelle');
     await page.getByRole('button', { name: 'Speichern' }).click();
+    await closeProfile(page);
     await expect(hello(page, 'Anna die Schnelle')).toBeVisible();
     await page.reload();
     await expect(hello(page, 'Anna die Schnelle')).toBeVisible();
@@ -139,6 +143,7 @@ test.describe('erlaubt', () => {
     await waitForNextMailAllowed();
     await signIn(page, email, 1);
     await expect(hello(page, 'Anna')).toBeVisible();
+    await openProfile(page);
     await page.getByRole('button', { name: 'Abmelden' }).click();
     await expect(page.getByLabel('Deine Mail-Adresse')).toBeVisible();
     await page.reload();

@@ -21,6 +21,7 @@ import {
 import { cameraPhoto } from '../support/photo';
 import { openTab } from '../support/tabs';
 import { closeSettings, openSettings } from '../support/settings';
+import { openProfile } from '../support/profile';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const NOTHING_LOADED = 'Ohne Netz · Noch nichts geladen. Öffne die App einmal mit Netz.';
@@ -618,6 +619,7 @@ test.describe('V45 nach dem Abmelden liegt nichts mehr auf dem Handy', () => {
   test('mit Netz abgemeldet, ohne Netz geöffnet: nur die Anmeldung', async ({ page: first, context }) => {
     const { gameId } = await gameWith(first, 'Carla');
     await loadWithNet(first, gameId);
+    await openProfile(first);
     await button(first, 'Abmelden').click();
     await expect(first.getByLabel('Deine Mail-Adresse')).toBeVisible();
     expect(await savedKeys(first)).toEqual([]);
@@ -632,6 +634,7 @@ test.describe('V45 nach dem Abmelden liegt nichts mehr auf dem Handy', () => {
     await loadWithNet(first, gameId);
     await expireSession(first);
     const page = await reopenOffline(first, context);
+    await openProfile(page);
     await button(page, 'Abmelden').click();
     await expect(page.getByLabel('Deine Mail-Adresse')).toBeVisible({ timeout: 2000 });
     expect(await savedKeys(page)).toEqual([]);
@@ -647,6 +650,7 @@ test.describe('V45 nach dem Abmelden liegt nichts mehr auf dem Handy', () => {
   test('ein anderes Konto auf demselben Handy sieht nichts vom vorigen', async ({ page: first, context }) => {
     const { gameId } = await gameWith(first, 'Carla');
     await loadWithNet(first, gameId);
+    await openProfile(first);
     await button(first, 'Abmelden').click();
     await expect(first.getByLabel('Deine Mail-Adresse')).toBeVisible();
     const email = uniqueEmail('anna');

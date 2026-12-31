@@ -30,6 +30,7 @@ import {
   waitingOnPhone,
 } from '../support/waiting';
 import { openTab } from '../support/tabs';
+import { openProfile } from '../support/profile';
 
 const RUECKWAERTS = 'Rückwärts fahren';
 const KOPFSTAND = 'Kopfstand mit Skiern';
@@ -561,6 +562,7 @@ test.describe('Abmelden', () => {
     for (const number of [4, 5]) await check(page, number);
     await addPhoto(page);
     await button(page, 'Zurück').click();
+    await openProfile(page);
     await button(page, 'Abmelden').click();
     await expect(card(page)).toContainText('Abmelden? 3 Einträge warten noch auf Netz und gehen dann verloren.');
     await button(page, 'Abbrechen').click();
@@ -613,6 +615,7 @@ test.describe('Abmelden', () => {
     await choosePhoto(page);
     await button(page, 'Schließen').click();
     await button(page, 'Zurück').click();
+    await openProfile(page);
     await button(page, 'Abmelden').click();
     await expect(page.getByLabel('Deine Mail-Adresse')).toBeVisible();
     await expect.poll(() => page.evaluate(() => (window as unknown as { stored: number }).stored), { timeout: 15_000 }).toBeGreaterThan(0);
@@ -623,6 +626,7 @@ test.describe('Abmelden', () => {
   test('ohne wartende Einträge ohne Rückfrage', async ({ page }) => {
     await carlaInGame(page);
     await button(page, 'Zurück').click();
+    await openProfile(page);
     await button(page, 'Abmelden').click();
     await expect(page.getByLabel('Deine Mail-Adresse')).toBeVisible();
   });
