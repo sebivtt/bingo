@@ -344,6 +344,100 @@ describe('anfragen und antworten', () => {
   });
 });
 
+describe('Konto löschen, wenn Anfragen einen Zeugen haben (#126)', () => {
+  const deleteAccount = async (person: Person) => expect((await adminClient().auth.admin.deleteUser(person.id)).error).toBeNull();
+
+  /** Was von einem Spiel und seinem Ersteller noch in der Datenbank steht. */
+  async function leftOf(gameId: string, creator: Person) {
+    const { rows } = await db.query(
+      `select (select count(*)::int from auth.users where id = $2) as accounts,
+        (select count(*)::int from public.games where id = $1) as games,
+        (select count(*)::int from public.players where game_id = $1) as players,
+        (select count(*)::int from public.confirmation_requests where game_id = $1) as requests`,
+      [gameId, creator.id],
+    );
+    return rows[0] as Record<'accounts' | 'games' | 'players' | 'requests', number>;
+  }
+  const nothing = { accounts: 0, games: 0, players: 0, requests: 0 };
+
+  /** Zeuge und Antwortende, wie gespeichert. */
+  async function stored(request: string) {
+    const { data, error } = await adminClient().from('confirmation_requests').select('status, witness_id, answered_by').eq('id', request).single();
+    if (error) throw error;
+    return data;
+  }
+
+  it('S85 Ben ist Zeuge, Carla bestätigt: Toms Konto lässt sich löschen, Spiel und Anfrage sind weg', async () => {
+    const own = await newPeople();
+    const gameId = await runningGame(own);
+    expect((await confirm(own.Carla, await ask(own.Anna, gameId, 1, { witness: own.Ben.id }))).error).toBeNull();
+    expect(await leftOf(gameId, own.Tom)).toEqual({ accounts: 1, games: 1, players: 4, requests: 1 });
+    await deleteAccount(own.Tom);
+    expect(await leftOf(gameId, own.Tom)).toEqual(nothing);
+  });
+
+  it('S86 dazu eine offene, eine vom Zeugen bestätigte und eine von jemand anderem abgelehnte Anfrage: alles ist weg', async () => {
+    const own = await newPeople();
+    const gameId = await runningGame(own);
+    await ask(own.Anna, gameId, 1, { witness: own.Ben.id });
+    expect((await confirm(own.Ben, await ask(own.Anna, gameId, 2, { witness: own.Ben.id }))).error).toBeNull();
+    expect((await reject(own.Carla, await ask(own.Anna, gameId, 3, { witness: own.Ben.id }), 'zweiter am Lift')).error).toBeNull();
+    expect((await confirm(own.Ben, await ask(own.Carla, gameId, 1, { witness: own.Anna.id }))).error).toBeNull();
+    expect((await leftOf(gameId, own.Tom)).requests).toBe(4);
+    await deleteAccount(own.Tom);
+    expect(await leftOf(gameId, own.Tom)).toEqual(nothing);
+  });
+
+  it('S86 auch wenn Tom selbst Zeuge war, geantwortet oder gefragt hat', async () => {
+    const own = await newPeople();
+    const gameId = await runningGame(own);
+    expect((await confirm(own.Tom, await ask(own.Anna, gameId, 1, { witness: own.Tom.id }))).error).toBeNull();
+    expect((await confirm(own.Carla, await ask(own.Anna, gameId, 2, { witness: own.Tom.id }))).error).toBeNull();
+    expect((await reject(own.Tom, await ask(own.Anna, gameId, 3, { witness: own.Ben.id }))).error).toBeNull();
+    expect((await confirm(own.Carla, await ask(own.Tom, gameId, 1, { witness: own.Ben.id }))).error).toBeNull();
+    await deleteAccount(own.Tom);
+    expect(await leftOf(gameId, own.Tom)).toEqual(nothing);
+  });
+
+  it('G77 tritt erst Carla aus, dann Ben, verschwindet jeweils nur der eigene Name; Annas Feld bleibt erledigt', async () => {
+    const gameId = await runningGame();
+    const request = await ask(people.Anna, gameId, 1, { witness: people.Ben.id });
+    await confirm(people.Carla, request);
+    expect(await stored(request)).toEqual({ status: 'confirmed', witness_id: people.Ben.id, answered_by: people.Carla.id });
+    expect((await people.Carla.client.rpc('leave_game', { game: gameId })).error).toBeNull();
+    expect(await stored(request)).toEqual({ status: 'confirmed', witness_id: people.Ben.id, answered_by: null });
+    expect((await people.Ben.client.rpc('leave_game', { game: gameId })).error).toBeNull();
+    expect(await stored(request)).toEqual({ status: 'confirmed', witness_id: null, answered_by: null });
+    expect(await isDone(gameId, people.Anna)).toBe(true);
+  });
+
+  it('G78 wird Carlas Konto gelöscht, bleibt das Spiel, ihr Name verschwindet und Annas Feld bleibt erledigt', async () => {
+    const own = await newPeople();
+    const gameId = await runningGame(own);
+    const request = await ask(own.Anna, gameId, 1, { witness: own.Ben.id });
+    await confirm(own.Carla, request);
+    await deleteAccount(own.Carla);
+    expect(await leftOf(gameId, own.Tom)).toEqual({ accounts: 1, games: 1, players: 3, requests: 1 });
+    expect(await stored(request)).toEqual({ status: 'confirmed', witness_id: own.Ben.id, answered_by: null });
+    expect(await isDone(gameId, own.Anna)).toBe(true);
+  });
+
+  it('G79 Tom hat auch in Bens Spiel geantwortet: Bens Spiel bleibt, dort verschwindet nur Toms Name, das Feld bleibt erledigt', async () => {
+    const own = await newPeople();
+    const toms = await runningGame(own);
+    await confirm(own.Carla, await ask(own.Anna, toms, 1, { witness: own.Ben.id }));
+    const bens = await runningGame({ ...own, Tom: own.Ben, Ben: own.Tom }, 'Bens Spiel');
+    const request = await ask(own.Anna, bens, 1, { witness: own.Carla.id });
+    await confirm(own.Tom, request);
+    expect(await stored(request)).toEqual({ status: 'confirmed', witness_id: own.Carla.id, answered_by: own.Tom.id });
+    await deleteAccount(own.Tom);
+    expect(await leftOf(toms, own.Tom)).toEqual(nothing);
+    expect(await leftOf(bens, own.Ben)).toEqual({ accounts: 1, games: 1, players: 3, requests: 1 });
+    expect(await stored(request)).toEqual({ status: 'confirmed', witness_id: own.Carla.id, answered_by: null });
+    expect(await isDone(bens, own.Anna)).toBe(true);
+  });
+});
+
 describe('verboten', () => {
   it('V26 Anna beantwortet ihre eigene Anfrage nicht und nennt sich nicht selbst als Zeugin', async () => {
     const gameId = await runningGame();
