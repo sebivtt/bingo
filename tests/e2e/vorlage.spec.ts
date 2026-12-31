@@ -180,22 +180,25 @@ test.describe('Grenzfälle', () => {
     expect(await gamesOf(tomId)).toHaveLength(2);
   });
 
-  test('G54 die Antwort geht im Funkloch verloren: noch einmal tippen öffnet dieselbe Kopie', async ({ page, context }) => {
+  test('G54 die Antwort geht im Funkloch verloren: gleich die Meldung, noch einmal tippen öffnet dieselbe Kopie', async ({ page }) => {
     const { tomId } = await toms5x5(page, 'Tom');
     await openGame(page);
-    let calls = 0;
-    await page.route('**/rest/v1/rpc/copy_game', async (route) => {
-      calls += 1;
-      if (calls > 1) return route.continue();
-      // Beim Server angekommen, die Antwort nicht mehr beim Handy.
+    // Funkloch, obwohl das Handy „online“ meldet: Die erste Anfrage kommt an, danach kommt nichts mehr durch.
+    let gone = false;
+    let lost = false;
+    await page.route(/:54321\//, async (route) => {
+      if (gone) return route.abort('connectionreset');
+      const copying = route.request().method() === 'POST' && route.request().url().endsWith('/rpc/copy_game');
+      if (!copying || lost) return route.fallback();
+      lost = true;
       expect((await route.fetch()).ok()).toBe(true);
-      await context.setOffline(true);
-      await route.abort();
+      gone = true;
+      return route.abort('connectionreset');
     });
     await copyButton(page).click();
     await dialog(page).getByRole('button', { name: 'Kopieren' }).click();
     await expect(dialog(page).getByRole('alert')).toHaveText(OFFLINE);
-    await context.setOffline(false);
+    gone = false;
     await dialog(page).getByRole('button', { name: 'Abbrechen' }).click();
     await copyButton(page).click();
     await expect(dialog(page).getByRole('alert')).toHaveCount(0);
