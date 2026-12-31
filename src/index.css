@@ -469,8 +469,9 @@ button.back {
   margin: 0;
 }
 
-/* Das Zeichen sitzt am rechten Rand des Inhalts; antippen lässt sich auch die Fläche links davon. */
-.settings-button {
+/* Zahnrad im Spiel und Person auf der Startseite (Issue 134): Das Zeichen sitzt am rechten Rand des Inhalts; antippen
+   lässt sich auch die Fläche links davon. */
+.icon-button {
   display: flex;
   flex: none;
   align-items: center;
@@ -483,7 +484,7 @@ button.back {
   background: transparent;
 }
 
-.settings-button svg {
+.icon-button svg {
   width: min(1.75rem, 14vw);
   height: min(1.75rem, 14vw);
   fill: none;
@@ -506,12 +507,31 @@ button.back {
   margin-top: var(--space-s);
 }
 
-/* „Neues Spiel“ und „Spiel beitreten“ nebeneinander (#36); bei großer Schrift untereinander. */
+/* Oben auf der Startseite: links „Hallo …“, rechts das Profil (Issue 134). Ein langer Name bricht um, das Zeichen bleibt. */
+.home-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-s);
+  margin-bottom: var(--space-xl);
+}
+
+.home-head h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.card .profile-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* „Neues Spiel“ und „Spiel beitreten“ nebeneinander unter den Spielen (#36, Issue 134); bei großer Schrift untereinander. */
 .home-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-s);
-  margin-bottom: var(--space-l);
 }
 
 .home-actions button {
