@@ -13,6 +13,7 @@ import {
   uniqueEmail,
   type TaskRow,
 } from '../support/local-supabase';
+import { closeSettings, openSettings } from '../support/settings';
 
 const STARTED = 'Das Spiel ist schon gestartet.';
 const OVER = 'Dieses Spiel ist schon vorbei.';
@@ -147,6 +148,77 @@ test.describe('auf dem iPad gestartet: die Meldung bleibt stehen, und die Seite 
     await expectRunningGame(page);
   });
 
+  test('G126 Tom wechselt bei offener Meldung kurz die App: Fenster und Text bleiben, danach das laufende Spiel (Prüfung, M1)', async ({
+    page,
+  }) => {
+    const gameId = await openTomsGame(page);
+    await cell(page, 3).click();
+    await card(page).getByLabel('Aufgabe', { exact: true }).fill('Kopfstand mit Skiern');
+    await card(page).getByLabel('Foto', { exact: true }).check();
+    await startGame(gameId);
+    await button(page, 'Speichern').click();
+    await expect(card(page).getByRole('alert')).toHaveText(STARTED);
+    const checked = page.waitForResponse((response) => response.url().includes('/rest/v1/games'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await checked;
+    await page.waitForTimeout(1000);
+    await expect(card(page).getByRole('alert')).toHaveText(STARTED);
+    await expect(card(page).getByLabel('Aufgabe', { exact: true })).toHaveValue('Kopfstand mit Skiern');
+    await button(page, 'Abbrechen').click();
+    await expectRunningGame(page);
+  });
+
+  test('die Ablehnung kommt erst an, wenn die Seite schon beim laufenden Spiel ist: Meldung trotzdem (Prüfung, M1)', async ({ page }) => {
+    const gameId = await openTomsGame(page);
+    await startGame(gameId);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(/\/rest\/v1\/rpc\/swap_cells/, async (route) => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    await swap(page);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByRole('tab', { name: 'Brett' })).toBeVisible();
+    answer();
+    await expect(page.getByText(STARTED, { exact: true })).toBeVisible();
+    await expectRunningGame(page);
+  });
+
+  test('S127 die Aufgabe wurde auf dem iPad vor dem Start ersetzt: dieselbe Meldung beim Füllen (Prüfung, M2)', async ({ page }) => {
+    const gameId = await openTomsGame(page);
+    await cell(page, 3).click();
+    await card(page).getByLabel('Aufgabe', { exact: true }).fill('Kopfstand mit Skiern');
+    await adminClient().from('tasks').delete().eq('game_id', gameId).eq('text', 'Aufgabe 3');
+    await addTasks(gameId, [{ row_index: 0, column_index: 2, text: 'Neu vom iPad' }]);
+    await startGame(gameId);
+    await button(page, 'Speichern').click();
+    await expect(card(page).getByRole('alert')).toHaveText(STARTED);
+    await button(page, 'Abbrechen').click();
+    await expectRunningGame(page);
+    await expect(cell(page, 3)).toContainText('Neu vom iPad');
+  });
+
+  test('S126 das Brett wurde auf dem iPad vor dem Start auf beiden Feldern geleert: dieselbe Meldung beim Tauschen (Prüfung, M2)', async ({
+    page,
+  }) => {
+    const gameId = await openTomsGame(page);
+    await adminClient().from('tasks').delete().eq('game_id', gameId).in('text', ['Aufgabe 1', 'Aufgabe 2']);
+    await startGame(gameId);
+    await swap(page);
+    await expect(page.getByRole('tab', { name: 'Brett' })).toBeVisible();
+    await expect(page.getByText(STARTED, { exact: true })).toBeInViewport();
+  });
+
+  test('derselbe Satz in den Einstellungen, wenn Tom dort die Größe ändert (Prüfung, G1)', async ({ page }) => {
+    const gameId = await openTomsGame(page);
+    await openSettings(page);
+    await startGame(gameId);
+    await page.getByLabel('Größe').selectOption('4');
+    await expect(alert(page)).toHaveText(STARTED);
+  });
+
   test('auf dem iPad gestartet und schon vorbei: „Dieses Spiel ist schon vorbei.“ und das beendete Spiel', async ({ page }) => {
     const gameId = await openTomsGame(page);
     await endGame(gameId, 2);
@@ -200,5 +272,45 @@ test.describe('aus einem anderen Grund gescheitert: die Meldung bleibt bis zur n
     await page.waitForTimeout(1000);
     await expect(alert(page)).toContainText(FAILED);
     await expect(button(page, 'Zurückholen')).toBeVisible();
+  });
+
+  test('auch eine gelungene Einstellung löscht die alte Meldung (Prüfung, G1)', async ({ page }) => {
+    await openTomsGame(page);
+    await page.route(/\/rest\/v1\/rpc\/swap_cells/, (route) => route.fulfill({ status: 400, json: { code: 'P0001', message: 'erfunden' } }));
+    await swap(page);
+    await expect(alert(page)).toContainText(FAILED);
+    await openSettings(page);
+    const saved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().includes('/rest/v1/games'));
+    await page.getByLabel('Titel').fill('Skiurlaub 2028');
+    await page.getByLabel('Titel').blur();
+    await saved;
+    await closeSettings(page);
+    await expect(cell(page, 1)).toBeVisible();
+    await expect(alert(page)).toHaveCount(0);
+  });
+
+  test('G124 ein wartender Haken aus einem anderen Spiel geht hinaus: Die Meldung bleibt (Prüfung, M3)', async ({ page, context }) => {
+    const gameId = await openTomsGame(page);
+    const { data } = await adminClient().from('games').select('creator_id').eq('id', gameId).single();
+    const other = await createGameFor((data as { creator_id: string }).creator_id, { title: 'Läuft schon', size: 3, shuffle_per_player: false });
+    await addTasks(other, fullBoard(3, { keyword: false }));
+    await startGame(other);
+    await button(page, 'Zurück').click();
+    await page.getByRole('button', { name: /^Läuft schon/ }).click();
+    await expect(page.getByText('0 von 9 erledigt')).toBeVisible();
+    await expect.poll(() => page.evaluate((id) => localStorage.getItem(`bingo.saved.game.${id}`) !== null, gameId)).toBe(true);
+    await context.setOffline(true);
+    await cell(page, 5).click();
+    await button(page, 'Erledigt').click();
+    await expect(page.getByText('1 von 9 erledigt')).toBeVisible();
+    await button(page, 'Zurück').click();
+    await page.getByRole('button', { name: /^Skiurlaub 2027/ }).click();
+    await swap(page);
+    await expect(alert(page)).toHaveText(OFFLINE);
+    const sent = page.waitForResponse((response) => response.url().includes('/rpc/check_cell'));
+    await context.setOffline(false);
+    await sent;
+    await page.waitForTimeout(1000);
+    await expect(alert(page)).toHaveText(OFFLINE);
   });
 });
