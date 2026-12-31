@@ -326,3 +326,20 @@ test.describe('beide Zeilen', () => {
     await check('Profil', 'main .card');
   });
 });
+
+test('Prüfung, Befund M1: War jemand schneller, steht die Meldung im Bild, auch wenn eine Mitteilung zu einer Anfrage weit unten führte', async ({ page }) => {
+  await page.setViewportSize(SE);
+  const game = await runningGame(page, 'Carla');
+  const first = await ask(game, 'Anna', 1);
+  for (const number of [2, 3, 4]) await ask(game, 'Anna', number);
+  const last = await ask(game, 'Ben', 5);
+  await page.goto(`/spiel/${game.gameId}/anfrage/${last}`);
+  await expect(requestFrom(page, 'Ben')).toBeInViewport({ ratio: 1 });
+  await confirmAs(game, 'Ben', first);
+  await requests(page).filter({ hasText: /Aufgabe 1(?!\d)/ }).getByRole('button', { name: 'Bestätigen' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Ben hat schon bestätigt.');
+  await expect(requests(page)).toHaveCount(4);
+  // Kurz warten, damit ein Sprung zurück zur angetippten Anfrage schon geschehen wäre.
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
+});
