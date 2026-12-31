@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
-import { NOTIFICATION_MESSAGES, type NotificationStep } from '../lib/notificationRules';
-import { enableNotifications, loadNotificationStep, saveOnStart, type NotificationSettings } from '../lib/notifications';
+import { ALL_NOTIFICATIONS, NOTIFICATION_LABELS, NOTIFICATION_MESSAGES, type NotificationStep, type NotificationSwitches } from '../lib/notificationRules';
+import { enableNotifications, loadNotificationStep, saveSwitch, type NotificationSettings } from '../lib/notifications';
 import { Switch } from './GameSettingsFields';
 import { Eyebrow } from './Layout';
 
@@ -25,18 +25,23 @@ function useNotificationStep(userId: string, publicKey: string | null) {
   return { step, check };
 }
 
-type Props = { gameId: string; userId: string; settings: NotificationSettings };
+type Props = {
+  gameId: string;
+  userId: string;
+  /** Ein Stand auf dem Handy aus einer älteren Fassung kennt noch nicht jeden Schalter. */
+  settings: Pick<NotificationSettings, 'publicKey'> & Partial<NotificationSwitches>;
+};
 
 /**
- * „Meine Mitteilungen“ (Issue 117), für jeden Mitspieler: dieses Gerät einschalten und wählen, was man aus diesem Spiel
+ * „Meine Mitteilungen“ (Issues 117 und 118), für jeden Mitspieler: dieses Gerät einschalten und wählen, was man aus diesem Spiel
  * bekommt. Fehlt, solange der Versand nicht eingerichtet ist (G66).
  */
 export function NotificationsSection({ gameId, userId, settings }: Props) {
   const titleId = useId();
-  const [onStart, setOnStart] = useState(settings.onStart);
+  const { publicKey, ...stored } = settings;
+  const [switches, setSwitches] = useState<NotificationSwitches>({ ...ALL_NOTIFICATIONS, ...stored });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const { publicKey } = settings;
   const { step, check } = useNotificationStep(userId, publicKey);
   if (!publicKey) return null;
 
@@ -47,12 +52,12 @@ export function NotificationsSection({ gameId, userId, settings }: Props) {
     check();
   }
 
-  async function change(next: boolean) {
+  async function change(name: keyof NotificationSwitches, on: boolean) {
     setBusy(true);
-    setOnStart(next);
-    const error = await saveOnStart(gameId, userId, next);
+    setSwitches((current) => ({ ...current, [name]: on }));
+    const error = await saveSwitch(gameId, userId, name, on);
     // Nichts soll gespeichert aussehen, was es nicht ist.
-    if (error) setOnStart(!next);
+    if (error) setSwitches((current) => ({ ...current, [name]: !on }));
     setMessage(error);
     setBusy(false);
   }
@@ -62,7 +67,7 @@ export function NotificationsSection({ gameId, userId, settings }: Props) {
       <Eyebrow>
         <span id={titleId}>Meine Mitteilungen</span>
       </Eyebrow>
-      <div className="card">
+      <div className="card my-notifications">
         <p>Gilt nur für dich.</p>
         {step === 'off' && (
           <button type="button" disabled={busy} onClick={() => void turnOn(publicKey)}>
@@ -70,7 +75,9 @@ export function NotificationsSection({ gameId, userId, settings }: Props) {
           </button>
         )}
         {step && step !== 'off' && <p role="status">{NOTIFICATION_MESSAGES[step]}</p>}
-        <Switch label="Spielstart" checked={onStart} disabled={busy} onChange={(next) => void change(next)} />
+        {NOTIFICATION_LABELS.map(([name, label]) => (
+          <Switch key={name} label={label} checked={switches[name]} disabled={busy} onChange={(on) => void change(name, on)} />
+        ))}
         {message && (
           <p className="message" role="alert">
             {message}

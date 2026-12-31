@@ -9,7 +9,7 @@ import { loadFeed, type FeedPage } from './feed';
 import type { Game } from './gameRules';
 import { listGames, loadGame, run } from './games';
 import { loadInviteCode } from './invites';
-import { loadNotificationSettings, type NotificationSettings } from './notifications';
+import { keyForQuestion, loadNotificationSettings, type NotificationSettings } from './notifications';
 import { loadPlayers, type ListedPlayer } from './players';
 import type { BoardCell } from './playRules';
 import { SAVED, beginLoad, save, savedData, savedGameKeys, savedOwner } from './saved';
@@ -33,6 +33,8 @@ export type HomeState = {
   removedFrom: GameTitle[];
   /** Bis wann Fotos und Videos beendeter Spiele da sind (#43); fehlt in einem Stand, den eine ältere Fassung gespeichert hat. */
   deadlines?: Deadlines;
+  /** Schlüssel zum Einschalten, wenn die Frage nach Mitteilungen dran ist (Issue 118); fehlt ebenso in einem älteren Stand. */
+  questionKey?: string | null;
 };
 
 /**
@@ -77,7 +79,7 @@ async function removedSince(current: Game[]): Promise<Result<GameTitle[]>> {
 }
 
 /** Lädt die Startseite; was es nicht mehr gibt, löscht erst die Seite vom Handy, wenn sie die Meldung dazu zeigt (G35). */
-export async function loadHome(since: string | null): Promise<Result<HomeState>> {
+export async function loadHome(since: string | null, userId: string): Promise<Result<HomeState>> {
   const [games, winners, requests, bingos, expiry] = await Promise.all([
     listGames(),
     loadWinners(),
@@ -97,6 +99,7 @@ export async function loadHome(since: string | null): Promise<Result<HomeState>>
       visit: bingos.visit,
       removedFrom: removed.data ?? [],
       deadlines: expiry.deadlines,
+      questionKey: await keyForQuestion(userId, games.games),
     },
     error: null,
   };

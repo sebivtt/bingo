@@ -1,4 +1,4 @@
-// Verschickt die Mitteilungen aufs Handy (Issue #117, OFF-03). Läuft bei Supabase (Edge Function) in Frankfurt; die Datenbank
+// Verschickt die Mitteilungen aufs Handy (Issues #117 und #118, OFF-03). Läuft bei Supabase (Edge Function) in Frankfurt; die Datenbank
 // startet es, sobald es etwas zu melden gibt (`start_notifications`), und entscheidet, wer es bekommt (`take_notifications`).
 // Verschlüsselt wird hier, für jedes Gerät einzeln (Web Push, RFC 8291 und 8292): Apple stellt zu, kann aber nichts lesen.
 //
@@ -53,17 +53,30 @@ type Row = {
   endpoint: string;
   p256dh: string;
   auth_secret: string;
-  kind: 'start';
+  kind: keyof typeof SENTENCES;
   game_id: string;
   title: string;
-  /** Wer es ausgelöst hat; `null` für jemanden ohne Anzeigenamen, das geht nur an der App vorbei. */
+  /** Wer gestartet oder gefragt hat oder um wessen Bingo es geht; `null` für jemanden ohne Anzeigenamen, das geht nur an der App vorbei. */
   actor: string | null;
+  /** Nur bei einer Bestätigungsanfrage: ihre Kennung, die Aufgabe und ob der Empfänger als Zeuge genannt ist. */
+  request_id: string | null;
+  task: string | null;
+  i_am_witness: boolean;
 };
 
-/** Was auf dem Handy steht und wohin ein Tipp führt; gelesen von public/sw.js. */
-function message({ actor, title, game_id }: Row): string {
-  const body = `${actor ?? 'Jemand'} hat ‚${title}‘ gestartet. Los geht’s!`;
-  return JSON.stringify({ title, body, path: `/spiel/${game_id}` });
+/** Der Satz je Art. Was hier fehlt, holt das Programm nicht ab; so verschickt eine ältere Fassung nie etwas Falsches. */
+const SENTENCES = {
+  start: (name: string, { title }: Row) => `${name} hat ‚${title}‘ gestartet. Los geht’s!`,
+  request: (name: string, { task, i_am_witness }: Row) => `${name} bittet um Bestätigung: ${task}${i_am_witness ? ' · Du warst dabei' : ''}`,
+  bingo: (name: string) => `${name} hat ein Bingo!`,
+  win: (name: string) => `${name} hat gewonnen!`,
+};
+
+/** Was auf dem Handy steht und wohin ein Tipp führt; gelesen von public/sw.js und src/lib/gameLink.ts. */
+function message(row: Row): string {
+  const body = SENTENCES[row.kind](row.actor ?? 'Jemand', row);
+  const path = `/spiel/${row.game_id}${row.request_id ? `/anfrage/${row.request_id}` : ''}`;
+  return JSON.stringify({ title: row.title, body, path });
 }
 
 // --- Verschlüsselung für ein Gerät (RFC 8291, „aes128gcm“ nach RFC 8188).
@@ -194,7 +207,7 @@ async function send(row: Row, pass: Pass): Promise<string | null> {
 async function sendAll(): Promise<number> {
   // Vor dem Herausnehmen: Fehlt der Schlüssel, bleibt alles für den nächsten Lauf liegen.
   const pass = await createPass(setting('VAPID_KEY'));
-  const rows = (await (await callDatabase('take_notifications')).json()) as Row[];
+  const rows = (await (await callDatabase('take_notifications', { kinds: Object.keys(SENTENCES) })).json()) as Row[];
   const problems: string[] = [];
   for (let first = 0; first < rows.length; first += AT_ONCE) {
     const results = await Promise.allSettled(rows.slice(first, first + AT_ONCE).map((row) => send(row, pass)));

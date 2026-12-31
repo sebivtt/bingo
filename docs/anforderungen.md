@@ -63,7 +63,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 |---|---|---|
 | OFF-01 | Ohne Netz öffnet sich die App mit dem letzten Stand. Fotos, Videos, Haken ohne Nachweis und Bestätigungsanfragen werden auf dem Handy zwischengespeichert und automatisch gesendet, sobald die App offen ist und wieder Netz hat; bis dahin lassen sie sich ersetzen oder verwerfen. Fotos und Videos, die nicht mehr angenommen werden, kann man in der Mediathek sichern. | Muss |
 | OFF-02 | Beim Öffnen zeigt die App offene Bestätigungsanfragen und neue Bingos. | Muss |
-| OFF-03 | Benachrichtigungen aufs Handy bei einer Bestätigungsanfrage und bei einem Bingo (nur wenn die App auf dem Home-Bildschirm liegt). | Soll |
+| OFF-03 | Benachrichtigungen aufs Handy (nur wenn die App auf dem Home-Bildschirm liegt) bei einer Bestätigungsanfrage (an den Zeugen, ohne Zeugen an alle anderen), beim ersten Bingo einer Person, bei einem neuen Gewinner und beim Spielstart. Jeder stellt je Spiel selbst ein, welche er bekommt. | Soll |
 
 ## Allgemein (NFA)
 
@@ -108,6 +108,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Erinnerung | Mail an alle Mitspieler nach dem Spielende und 7 Tage vor dem Löschen der Fotos und Videos (NAW-06). | `reminder`, `due_reminders`, Tabelle `reminder_mails` |
 | Mitteilung | Kurze Nachricht auf dem Handy, auch wenn die App zu ist (OFF-03). | `notification`, Tabelle `notifications` |
 | Meine Mitteilungen | Welche Mitteilungen jemand aus einem Spiel bekommt; gilt nur für die Person selbst. | `notification_settings` |
+| Gemeldetes Bingo | Bingo, zu dem die Mitteilung schon hinausging; so meldet sich das erste Bingo einer Person nur einmal. | `announced_bingos` |
 | Zustelladresse | Adresse bei Apple, unter der genau ein Gerät Mitteilungen bekommt; hängt an der Anmeldung. | `endpoint` (Tabelle `push_devices`) |
 | Bestätigung | Ein anderer Mitspieler bestätigt, dass ein Feld erledigt ist. | `confirmation` |
 | Anfrage | Bitte an die Mitspieler, ein Feld zu bestätigen; bis zur Antwort wartet das Feld, nach der Nachfrist verfällt sie. | `confirmation_requests`, `request_confirmation` |

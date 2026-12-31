@@ -272,7 +272,7 @@ Ab Schritt 10 entstehen echte Sicherungen mit allen Mail-Adressen. Alles nur im 
 12. **Nicht öffentlich?** Bei Cloudflare die Datei anklicken. Zeigt die Seite eine Adresse, die mit `https://` beginnt, sie kopieren und in einem privaten Fenster öffnen: Es erscheint eine Fehlermeldung, keine Datei.
 13. **GitHub nachsehen lassen:** GitHub → „Actions“ → links „Sicherung prüfen“ → „Run workflow“ → „Run workflow“. Nach etwa einer Minute ist der Lauf grün.
 
-**G. Mitteilungen aufs Handy** (mit #117). Zuerst im Projekt `bingo-test`, um es mit der Vorschau auf dem eigenen iPhone auszuprobieren; das geht, sobald der Lauf „Vorschau“ des Pull Requests grün ist. Danach dasselbe im Projekt `bingo`, aber erst, wenn der Pull Request übernommen, „Veröffentlichen“ grün ist **und** der Text aus https://github.com/sebivtt/scpp-homepage/issues/137 in der Datenschutzerklärung steht. Solange G fehlt, zeigt die App den Abschnitt „Meine Mitteilungen“ nicht, und niemand kann etwas einschalten. Es kostet nichts, und ein Konto bei Apple ist nicht nötig. Die Knöpfe bei Supabase hat die KI nur nachgelesen, nicht selbst gesehen; heißt einer anders, der KI ein Bildschirmfoto ohne Schlüssel schicken.
+**G. Mitteilungen aufs Handy** (mit #117 und #118). **Schon mit dem Stand aus #117 erledigt?** Dann nur Schritt 3.2 und 3.3 mit dem neuen Inhalt wiederholen (`send-notifications` öffnen → „Code“), in beiden Projekten; bis dahin kommt nur die Mitteilung zum Spielstart. **Noch nicht?** Dann alles hier, und in Schritt 3 gleich die Datei aus #118 nehmen, dem letzten der Pull Requests; sie kann beides. Zuerst im Projekt `bingo-test`, um es mit der Vorschau auf dem eigenen iPhone auszuprobieren; das geht, sobald der Lauf „Vorschau“ des Pull Requests grün ist. Danach dasselbe im Projekt `bingo`, aber erst, wenn der Pull Request übernommen, „Veröffentlichen“ grün ist **und** der Text aus https://github.com/sebivtt/scpp-homepage/issues/137 in der Datenschutzerklärung steht. Solange G fehlt, zeigt die App den Abschnitt „Meine Mitteilungen“ nicht, und niemand kann etwas einschalten. Es kostet nichts, und ein Konto bei Apple ist nicht nötig. Die Knöpfe bei Supabase hat die KI nur nachgelesen, nicht selbst gesehen; heißt einer anders, der KI ein Bildschirmfoto ohne Schlüssel schicken.
 
 Jedes Projekt bekommt **eigene** Schlüssel; für das zweite alle Schritte neu machen.
 
@@ -420,10 +420,10 @@ Jeden Mittag schaut die echte Datenbank nach, wer eine Erinnerung bekommt (#115)
 
 ## Mitteilungen aufs Handy
 
-Startet ein Spiel, bekommen alle Mitspieler außer dem Ersteller eine Mitteilung, wenn sie das auf ihrem iPhone eingeschaltet haben (#117).
+Wer Mitteilungen auf seinem iPhone eingeschaltet hat, bekommt sie beim Spielstart (#117), wenn ihn jemand um Bestätigung bittet, beim ersten Bingo einer anderen Person und wenn jemand anderes neu gewinnt (#118). Welche, stellt jeder je Spiel unter „Meine Mitteilungen“ ein. Nach dem Ende der Nachfrist kommt aus einem Spiel nichts mehr.
 
 - **Einrichten:** Schritt G unter „Einrichten“.
-- **Wer was bekommt:** Supabase (Frankfurt) verschlüsselt jede Mitteilung für das einzelne Gerät und gibt sie an Apple. Apple sieht die Zustelladresse des Geräts, dass Bingo der Absender ist, und den Zeitpunkt, aber nicht den Inhalt. GitHub, Cloudflare und Resend bekommen davon nichts. Nur die Schalter („Spielstart“ an oder aus) stehen in der nächtlichen Sicherung und liegen damit auch bei Cloudflare.
+- **Wer was bekommt:** Supabase (Frankfurt) verschlüsselt jede Mitteilung für das einzelne Gerät und gibt sie an Apple. Apple sieht die Zustelladresse des Geräts, dass Bingo der Absender ist, und den Zeitpunkt, aber nicht den Inhalt. GitHub, Cloudflare und Resend bekommen davon nichts. Nur die Schalter („Bestätigungsanfragen“, „Bingos“, „Spielstart“) und wessen Bingo schon gemeldet ist stehen in der nächtlichen Sicherung und liegen damit auch bei Cloudflare.
 - **Wie lange:** Die Zustelladresse verschwindet mit dem Abmelden, mit dem Konto oder wenn Apple beim nächsten Versuch meldet, dass es das Gerät so nicht mehr gibt. Wer Mitteilungen nur in den iPhone-Einstellungen ausschaltet und angemeldet bleibt, dessen Adresse bleibt also bis zum nächsten Versuch stehen. Wartende Mitteilungen sind nach dem Verschicken gelöscht.
 - **Nur iPhone und iPad:** Android würde über Google zugestellt; das ist nicht vereinbart (#117).
 - **Ändert sich das Programm** (`supabase/functions/send-notifications/index.ts`), übernimmt Supabase das nicht von selbst: Schritt G3 mit dem neuen Inhalt wiederholen (`send-notifications` öffnen → „Code“), in beiden Projekten. Die KI sagt es im Pull Request.
@@ -557,7 +557,10 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 **Mitteilungen** (zwei Personen mit iPhone, vor dem Start des Spiels; #117)
 
 - [ ] In der App vom Home-Bildschirm unten im Spiel „Mitteilungen einschalten“ → „Erlauben“. App schließen, Bildschirm sperren. Sebastian startet das Spiel: Beide bekommen die Mitteilung, Sebastian nicht. Ein Tipp öffnet das Spiel, einmal bei geschlossener und einmal bei offener App.
-- [ ] Eine Person meldet sich ab; Sebastian startet ein zweites Spiel mit beiden: Nur die andere bekommt die Mitteilung.
+- [ ] Eine Person meldet sich ab; Sebastian startet ein zweites Spiel mit beiden: Nur die andere bekommt die Mitteilung. Danach meldet sie sich wieder an und schaltet unten im Spiel neu ein.
+- [ ] Eine Person bittet um Bestätigung und nennt die andere als Zeugen: Nur die bekommt „… bittet um Bestätigung: … · Du warst dabei“. Ein Tipp öffnet „Bitte bestätigen“ (#118).
+- [ ] Noch eine Anfrage, und sie zurückziehen, bevor die andere Person auf die Mitteilung tippt: Beim Tipp steht dort „Die Anfrage wurde zurückgezogen.“ (#118).
+- [ ] Eine Person schafft das erste Bingo: Alle anderen bekommen „… hat gewonnen!“. Die nächste schafft ihres: „… hat ein Bingo!“ (#118).
 
 **Ohne Netz** (zwei Personen, während das Spiel läuft)
 
@@ -625,7 +628,8 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
 
   Danach mit Schritt F11 gleich eine neue Sicherung anlegen, nicht erst in der nächsten Nacht. Hilft das nicht, der KI den Link geben, nie eine Sicherung. Ist ein späterer Lauf grün, das Issue schließen.
 - **Mitteilungen kommen nicht an** (#117): Das Spiel selbst ist davon nie betroffen.
-  - Nur bei einer Person: In der App vom Home-Bildschirm unten im Spiel nachsehen, was unter „Meine Mitteilungen“ steht, und ob der Schalter „Spielstart“ an ist. Auf dem iPhone außerdem „Einstellungen“ → „Mitteilungen“ → „Pisten-Bingo“ und den Fokus („Nicht stören“) prüfen. Der Ersteller bekommt zu seinem eigenen Start nie eine.
+  - Nur bei einer Person: In der App vom Home-Bildschirm unten im Spiel nachsehen, was unter „Meine Mitteilungen“ steht, und ob der passende Schalter an ist („Bestätigungsanfragen“, „Bingos“, „Spielstart“). Auf dem iPhone außerdem „Einstellungen“ → „Mitteilungen“ → „Pisten-Bingo“ und den Fokus („Nicht stören“) prüfen. Der Ersteller bekommt zu seinem eigenen Start nie eine, niemand eine zu seinem eigenen Bingo, und eine Anfrage mit Zeugen geht nur an ihn.
+  - Nur der Spielstart kommt an, Anfragen und Bingos bei niemandem: Bei Supabase läuft noch das Programm aus #117; Schritt G3 mit dem neuen Inhalt wiederholen (#118).
   - Bei allen: Supabase → Projekt → „Edge Functions“ → `send-notifications` → „Logs“. Steht dort nichts: Schritt G3 bis G5 prüfen (Name, `KENNUNG`, Schalter, dasselbe Geheimnis an beiden Stellen; „401“ unter „Invocations“ heißt, dass es nicht dasselbe ist). „VAPID_KEY fehlt“ oder „unbrauchbar“: Schritt G5. „403 …“ oder „400 VapidPkHashMismatch“: Öffentlicher und geheimer Schlüssel gehören nicht zusammen; Schritt G2, G4 und G5 neu machen, danach schaltet jeder neu ein. „keine Antwort“ oder eine Zahl ab 500: Störung bei Apple. Sonst den Text der KI geben.
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet. Cloudflare → „Workers und Pages“ → `bingo` → „Einstellungen“ → „Domains und Routen“ → „Vorschau-URLs“ einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert beim Datenbankschritt:** meist schläft das Projekt (oben). Steht in der Meldung etwas von unbekannten Migrationen, hat ein nicht übernommener Pull Request die Testdatenbank verändert. Dann schreibt die KI eine SQL-Anweisung, die diese Änderung zurücknimmt, und Sebastian führt sie in Supabase im Projekt `bingo-test` unter „SQL Editor“ aus (nie in `bingo`).

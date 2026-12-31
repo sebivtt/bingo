@@ -117,6 +117,13 @@ export function rejectRequest(requestId: string, reason: string | null): Promise
   return callOrRefuse('answer_request', { request: requestId, confirm: false, rejection_reason: reason }, REFUSALS);
 }
 
+/** Nach dem Tipp auf eine Mitteilung: warum sich die Anfrage nicht mehr beantworten lässt, sonst `null` (Issue 118, G58, G69). */
+export async function whyRequestIsGone(requestId: string): Promise<string | null> {
+  const { error, refused } = await callOrRefuse('check_request', { request: requestId }, REFUSALS);
+  // Ohne Netz oder bei einer Störung weiß es niemand; dass der Stand alt ist, zeigt die Seite selbst.
+  return refused ? error : null;
+}
+
 /** Neue Bingos seit einem Besuch: `since` ist der verwendete Zeitpunkt, `until` der, den `markVisit` vermerkt. */
 export type Visit = { since: string | null; until: string | null; bingos: NewBingo[] };
 

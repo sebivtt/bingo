@@ -124,7 +124,8 @@ describe('was nach dem Tipp auf eine Anfrage dasteht', () => {
   const state = (name: Name, request: string) => people[name].client.rpc('check_request', { request });
 
   it('G58, G69 wartet sie noch, nichts; sonst, was aus ihr wurde; hat man selbst geantwortet, ebenfalls nichts', async () => {
-    const request = await ask('Anna', 'Ben');
+    // Ohne Zeugen: Mit ihm ließe sich das Spiel danach nicht mehr löschen (#126), und der Test zum Zurückspielen räumt alles weg.
+    const request = await ask('Anna');
     expect((await state('Ben', request)).error).toBeNull();
     await answer('Carla', request);
     expect((await state('Ben', request)).error).toMatchObject({ message: 'already_confirmed', details: 'Carla' });

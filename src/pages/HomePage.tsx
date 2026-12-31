@@ -18,6 +18,7 @@ import { ConfirmationRequests } from './ConfirmationRequests';
 import { ConfirmDialog } from './ConfirmDialog';
 import { InstallCard } from './InstallHints';
 import { Eyebrow, WorkScreen } from './Layout';
+import { NotificationQuestion } from './NotificationQuestion';
 
 /**
  * Seit wann „Neu seit deinem letzten Besuch“ zählt, solange die App offen ist (S28): `since` ist der Besuch davor oder
@@ -61,7 +62,7 @@ function useMyGames(userId: string, visit: VisitMemory) {
     const load = (background: boolean) => {
       begun += 1;
       const current = begun;
-      void loadOrSaved(SAVED.home, () => loadHome(visit.since()), ({ data: home, error, old }) => {
+      void loadOrSaved(SAVED.home, () => loadHome(visit.since(), userId), ({ data: home, error, old }) => {
         if (!active || current < shown || (background && (error || old))) return;
         shown = current;
         if (!home) return setState({ status: 'error', message: error ?? '' });
@@ -208,7 +209,8 @@ function SignOut({ onSignOut }: { onSignOut: () => void }) {
 /**
  * Startseite nach der Anmeldung (Issue #3, Bildschirm 4) mit „Meine Spiele“ (Issue #32), als Arbeitsbildschirm (#38);
  * „Spiel beitreten“ neben „Neues Spiel“ (Issue #36). Ganz oben der Hinweis zum Home-Bildschirm, sobald man in einem Spiel
- * ist (#73), darunter offene Anfragen und neue Bingos, falls es welche gibt (#8).
+ * ist (#73), oder dort die Frage nach Mitteilungen (Issue 118), darunter offene Anfragen und neue Bingos, falls es welche
+ * gibt (#8).
  */
 export function HomePage(props: Props) {
   const { name, userId, visit, onNewGame, onJoinGame, onOpenGame, onChangeName, onSignOut } = props;
@@ -220,6 +222,7 @@ export function HomePage(props: Props) {
       {state.status === 'loaded' && (
         <>
           {state.home.games.length > 0 && <InstallCard />}
+          {state.home.questionKey && <NotificationQuestion userId={userId} publicKey={state.home.questionKey} />}
           <ConfirmationRequests requests={state.home.requests} showGame />
           <NewBingos bingos={state.home.visit.bingos} />
         </>
