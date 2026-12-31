@@ -11,16 +11,22 @@ import {
 } from '../lib/gameRules';
 import { GameSettingsFields, type FieldMessage } from './GameSettingsFields';
 import { WorkScreen } from './Layout';
+import { useStartAtTop } from './useStartAtTop';
 
 type Props = { onCreated: (game: Game) => void; onBack: () => void };
+
+/** Die Meldung zu einem Enddatum, das nicht in der Zukunft liegt; sonst `null`. */
+function endDateMessage(endsOn: string | null, now: Date): FieldMessage {
+  const invalid = endsOn !== null && !isEndDateValid(endsOn, now);
+  return invalid ? { field: 'endsOn', text: GAME_MESSAGES.endDateNotFuture } : null;
+}
 
 /** Prüft die Eingaben vor dem Anlegen; liefert die Meldung zum ersten Fehler oder die bereinigten Einstellungen. */
 function validate(settings: GameSettings, now: Date): { message: FieldMessage } | { valid: GameSettings } {
   const title = checkTitle(settings.title);
   if (!title.ok) return { message: { field: 'title', text: title.message } };
-  if (settings.endsOn !== null && !isEndDateValid(settings.endsOn, now)) {
-    return { message: { field: 'endsOn', text: GAME_MESSAGES.endDateNotFuture } };
-  }
+  const message = endDateMessage(settings.endsOn, now);
+  if (message) return { message };
   return { valid: { ...settings, title: title.title } };
 }
 
@@ -35,6 +41,7 @@ export function NewGamePage({ onCreated, onBack }: Props) {
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [id] = useState(() => crypto.randomUUID());
+  useStartAtTop();
 
   // Ein Doppeltipp kommt an, bevor die Seite „busy“ zeigt; die Sperre greift sofort.
   const inFlight = useRef(false);
@@ -42,8 +49,7 @@ export function NewGamePage({ onCreated, onBack }: Props) {
   function change(next: Partial<GameSettings>) {
     setSettings((current) => ({ ...current, ...next }));
     if (next.endsOn !== undefined) {
-      const invalid = next.endsOn !== null && !isEndDateValid(next.endsOn, new Date());
-      setMessage(invalid ? { field: 'endsOn', text: GAME_MESSAGES.endDateNotFuture } : null);
+      setMessage(endDateMessage(next.endsOn, new Date()));
     }
   }
 

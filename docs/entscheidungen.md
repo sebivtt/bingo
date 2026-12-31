@@ -765,3 +765,5 @@ Für ANM-02 und OFF-02; die Anforderungen selbst ändern sich nicht. Klärung un
 2. **Der Profilknopf steht nur auf der Startseite.** Im Spiel steht an der Stelle das Zahnrad (#133); zwei ähnliche Zeichen nebeneinander verwirren.
 3. **Das Profil zeigt keine Mail-Adresse,** weil das Issue sie nicht verlangt.
 4. **„Name ändern“ und „Abmelden“ sind umrandete Knöpfe** statt bloßer Schrift, damit man sie als Knöpfe erkennt. „Abmelden“ ist nicht rot: Man kann sich jederzeit wieder anmelden, und geht dabei etwas verloren, fragt die App nach (#41).
+5. **„Neues Spiel“ und „Spiel beitreten“ beginnen immer oben,** auch wenn man auf der Startseite weit nach unten gerollt ist.
+6. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): „Neues Spiel“ öffnete mitten im Formular, wenn man auf der Startseite erst zum Knopf rollen musste; bei großer Schrift galt das auch für „Spiel beitreten“. Behoben.
