@@ -2,7 +2,7 @@
 // auf GitHub (.github/workflows/loeschen.yml). Was fällig ist, entscheidet die Datenbank (`expire_evidence`); sie sperrt
 // die Dateien auch sofort für alle. Gelöscht werden sie hier über den Speicher, weil die Datenbank das nicht kann.
 // Endet mit einem Fehler, wenn danach noch etwas da ist; dann meldet es der Ablauf Sebastian, und die nächste Nacht holt es nach
-// (G49). Das Protokoll kann jeder lesen: nur Anzahlen, keine Kennungen und keine Zugangsdaten.
+// (G49). Das Protokoll kann jeder lesen: nur Anzahlen und Fehlermeldungen, keine Kennungen und keine Zugangsdaten.
 import { spawnSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
@@ -19,17 +19,20 @@ function setting(name: string): string {
 
 /**
  * Sperrt, was fällig ist, und liefert alle Dateien, die davon noch im Speicher liegen. Über dasselbe Werkzeug wie die
- * Datenbankänderungen; dessen Fehlermeldung steht im Protokoll, die Verbindungsadresse nicht.
+ * Datenbankänderungen; was es meldet, steht nur bei einem Fehler im Protokoll, denn es nennt auch den Datenbankserver.
  */
 function expiredFiles(databaseUrl: string): StoredFile[] {
   const query = 'select bucket, name from public.expire_evidence()';
   const options = ['--yes', '--agent', 'no', '--output', 'json', `--remote=${databaseUrl}`];
   const result = spawnSync('npx', ['supabase', 'db', 'query', ...options, query], {
     encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'inherit'],
+    stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 64 * 1024 * 1024,
   });
-  if (result.status !== 0) throw new Error('Die Datenbank ließ sich nicht abfragen.');
+  if (result.status !== 0) {
+    console.log(result.stderr);
+    throw new Error('Die Datenbank ließ sich nicht abfragen.');
+  }
   return JSON.parse(result.stdout) as StoredFile[];
 }
 
