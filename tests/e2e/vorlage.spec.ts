@@ -180,33 +180,38 @@ test.describe('Grenzfälle', () => {
     expect(await gamesOf(tomId)).toHaveLength(2);
   });
 
-  test('G54 die Antwort geht im Funkloch verloren: gleich die Meldung, noch einmal tippen öffnet dieselbe Kopie', async ({ page }) => {
-    const { tomId } = await toms5x5(page, 'Tom');
-    await openGame(page);
-    // Funkloch, obwohl das Handy „online“ meldet: Die erste Anfrage kommt an, danach kommt nichts mehr durch.
-    let gone = false;
-    let lost = false;
-    await page.route(/:54321\//, async (route) => {
-      if (gone) return route.abort('connectionreset');
-      const copying = route.request().method() === 'POST' && route.request().url().endsWith('/rpc/copy_game');
-      if (!copying || lost) return route.fallback();
-      lost = true;
-      expect((await route.fetch()).ok()).toBe(true);
-      gone = true;
-      return route.abort('connectionreset');
+  test.describe(() => {
+    // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
+    test.use({ serviceWorkers: 'block' });
+
+    test('G54 die Antwort geht im Funkloch verloren: gleich die Meldung, noch einmal tippen öffnet dieselbe Kopie', async ({ page }) => {
+      const { tomId } = await toms5x5(page, 'Tom');
+      await openGame(page);
+      // Funkloch, obwohl das Handy „online“ meldet: Die erste Anfrage kommt an, danach kommt nichts mehr durch.
+      let gone = false;
+      let lost = false;
+      await page.route(/:54321\//, async (route) => {
+        if (gone) return route.abort('connectionreset');
+        const copying = route.request().method() === 'POST' && route.request().url().endsWith('/rpc/copy_game');
+        if (!copying || lost) return route.fallback();
+        lost = true;
+        expect((await route.fetch()).ok()).toBe(true);
+        gone = true;
+        return route.abort('connectionreset');
+      });
+      await copyButton(page).click();
+      await dialog(page).getByRole('button', { name: 'Kopieren' }).click();
+      await expect(dialog(page).getByRole('alert')).toHaveText(OFFLINE);
+      gone = false;
+      await dialog(page).getByRole('button', { name: 'Abbrechen' }).click();
+      await copyButton(page).click();
+      await expect(dialog(page).getByRole('alert')).toHaveCount(0);
+      await dialog(page).getByRole('button', { name: 'Kopieren' }).click();
+      await expect(page.getByText(COPIED)).toBeVisible();
+      const copies = (await gamesOf(tomId)).filter((game) => game.title === 'Skiurlaub 2027 (Kopie)');
+      expect(copies).toHaveLength(1);
+      expect(await taskCount(copies[0]!.id)).toBe(25);
     });
-    await copyButton(page).click();
-    await dialog(page).getByRole('button', { name: 'Kopieren' }).click();
-    await expect(dialog(page).getByRole('alert')).toHaveText(OFFLINE);
-    gone = false;
-    await dialog(page).getByRole('button', { name: 'Abbrechen' }).click();
-    await copyButton(page).click();
-    await expect(dialog(page).getByRole('alert')).toHaveCount(0);
-    await dialog(page).getByRole('button', { name: 'Kopieren' }).click();
-    await expect(page.getByText(COPIED)).toBeVisible();
-    const copies = (await gamesOf(tomId)).filter((game) => game.title === 'Skiurlaub 2027 (Kopie)');
-    expect(copies).toHaveLength(1);
-    expect(await taskCount(copies[0]!.id)).toBe(25);
   });
 
   test('G55 ohne Netz: Meldung, keine Kopie', async ({ page, context }) => {
