@@ -49,7 +49,7 @@ export function ResultCard({ game, standings }: { game: Game; standings: Standin
     <section className="card result">
       {final && <h2>Endstand</h2>}
       {line && (
-        <p className="result-line">
+        <p className={ended ? 'result-line' : 'result-line first-bingo'}>
           {line}
           {!ended && <span className="result-note"> Das Spiel läuft weiter.</span>}
         </p>

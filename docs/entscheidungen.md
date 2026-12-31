@@ -800,5 +800,6 @@ Für SPL-02, SPL-03 und NAW-04; die Anforderungen selbst ändern sich nicht, nur
 2. **Mitteilungen aufs Handy bleiben, wie sie sind,** auch „Anna hat gewonnen!“ (#118).
 3. **Beim Freifeld ist „Freifeld“ die Überschrift,** weil es dort keine Aufgabe gibt.
 4. **Die neue Karte gilt auch für Mitspieler, die vor dem Start ein Feld ansehen,** sonst sähe dasselbe Feld vor und nach dem Start verschieden aus. Das Fenster zum Füllen und Korrigieren bleibt, wie es ist.
-5. **„Das Spiel läuft weiter.“ steht klein in einer eigenen Zeile,** damit das Brett darunter weiter ganz ins Bild passt (#135).
+5. **„Das Spiel läuft weiter.“ steht klein in einer eigenen Zeile,** und der Satz darüber ist etwas kleiner als „Tom hat gewonnen!“. So passt das Brett darunter weiter ganz ins Bild (#135), außer bei sehr langen Namen.
 6. **Die Karte beginnt beim Öffnen immer oben,** auch bei langer Aufgabe und großer Schrift. Sonst spränge sie zum ersten Knopf, und der Anfang der Aufgabe wäre nicht zu sehen.
+7. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Schon mit einem Namen wie „Johannes“ brach der neue Satz um, und das Brett passte nicht mehr ganz ins Bild; der Satz ist jetzt kleiner. G1 (gering): In `docs/gestaltung.md` fehlte, dass fremde Bretter den verlangten Nachweis nicht nennen; ergänzt. G2 (gering): Die Beschreibung des Pull Requests war noch nicht vollständig; ergänzt.

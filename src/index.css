@@ -711,6 +711,11 @@ button.danger {
   overflow-wrap: anywhere;
 }
 
+/* Der Satz im laufenden Spiel ist länger; so bleibt er auch mit einem Namen wie „Johannes“ in einer Zeile (Issue 136, M1). */
+.card.result .first-bingo {
+  font-size: 1.375rem;
+}
+
 /* „Das Spiel läuft weiter.“ in eigener, flacher Zeile, damit das Brett darunter ganz ins Bild passt (G104, Issue 136). */
 .result-note {
   display: block;
