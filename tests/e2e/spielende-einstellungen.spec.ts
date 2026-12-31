@@ -105,6 +105,19 @@ test.describe('das Spiel ist vorbei: „Zurück“ führt beim ersten Tippen wei
     expect((await stored(gameId)).title).toBe('Skiurlaub 2027');
   });
 
+  test('S123 nach Mitternacht steht der Titel schon als Text da: „Zurück“ führt trotzdem weiter (Prüfung, G2)', async ({ page }) => {
+    const { gameId } = await openToms(page);
+    await page.getByLabel('Titel').fill('Skiurlaub 2028');
+    await endGame(gameId);
+    await page.clock.setFixedTime(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    // Tom kehrt in die App zurück; sie sieht nach und sperrt das Feld.
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByText('Titel: Skiurlaub 2027')).toBeVisible();
+    await back(page).click();
+    await expectLeft(page);
+    expect((await stored(gameId)).title).toBe('Skiurlaub 2027');
+  });
+
   test('der Satz ist auch zu sehen, wenn Tom vorher weiter unten im Spiel war', async ({ page }) => {
     const { gameId } = await openToms(page);
     await back(page).click();
@@ -148,6 +161,17 @@ test.describe('das Spiel ist vorbei: „Zurück“ führt beim ersten Tippen wei
     await copy.click();
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Kopieren' })).toBeVisible();
   });
+
+  test('nach „Als Vorlage kopieren“ führt „Zurück“ zum beendeten Spiel mit dem Satz (Prüfung, G1)', async ({ page }) => {
+    const { gameId } = await openToms(page);
+    await page.getByLabel('Titel').fill('Skiurlaub 2028');
+    await endOnIpad(gameId);
+    await page.getByRole('button', { name: 'Als Vorlage kopieren' }).click();
+    await expect(page.locator('#title-message')).toHaveText(OVER);
+    await back(page).click();
+    await expectLeft(page);
+    await expect(page.getByText(/^Spiel beendet/)).toBeVisible();
+  });
 });
 
 test.describe('ohne Antwort der Datenbank wird nichts verworfen', () => {
@@ -180,5 +204,22 @@ test.describe('ohne Antwort der Datenbank wird nichts verworfen', () => {
     await expect(title(page, 'Skiurlaub 2028')).toBeVisible();
     await expect(notice(page)).toHaveCount(0);
     await expect.poll(async () => (await stored(gameId)).title).toBe('Skiurlaub 2028');
+  });
+});
+
+test.describe('ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('bleibt die Antwort aus, ob das Spiel vorbei ist, lässt sich der leere Titel bald wieder ausfüllen (Prüfung, M1)', async ({ page }) => {
+    const { gameId } = await openToms(page);
+    await page.route(/\/rest\/v1\/games\?select=game_has_ended/, () => {});
+    await page.getByLabel('Titel').fill('');
+    await back(page).click();
+    await expect(page.locator('#title-message')).toHaveText(NO_TITLE);
+    await expect(page.locator('.settings')).not.toHaveAttribute('inert', { timeout: 8000 });
+    await page.getByLabel('Titel').fill('Skiurlaub 2028');
+    await back(page).click();
+    await expect(title(page, 'Skiurlaub 2028')).toBeVisible();
+    expect((await stored(gameId)).title).toBe('Skiurlaub 2028');
   });
 });
