@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useOffline } from '../lib/connection';
 import { OFFLINE_EVIDENCE, PHOTO_MESSAGES } from '../lib/photoRules';
 import { forgetLink, photoLinks } from '../lib/photos';
+import { SaveButton } from './Saving';
 
 /** Stand der Links zu Fotos: `undefined` heißt, die App holt ihn noch; `null`, er ließ sich nicht holen. */
 export type LinkOf = (photo: string) => string | null | undefined;
@@ -86,14 +87,15 @@ export function FullScreen({ title, className = '', onClose, children }: FullScr
   );
 }
 
-type ViewerProps = { link: string; label: string; title: string; onClose: () => void };
+type ViewerProps = { photo: string; link: string; label: string; title: string; onClose: () => void };
 
-/** Ein Foto bildschirmfüllend (S36); `title` ist die Zeile aus dem Verlauf. */
-export function PhotoViewer({ link, label, title, onClose }: ViewerProps) {
+/** Ein Foto bildschirmfüllend (S36) mit „Sichern“ (#42); `title` ist die Zeile aus dem Verlauf. */
+export function PhotoViewer({ photo, link, label, title, onClose }: ViewerProps) {
   return (
     <FullScreen title={title} onClose={onClose}>
       <Photo link={link} label={label} className="photo-full" />
-      <button type="button" onClick={onClose}>
+      <SaveButton path={photo} />
+      <button type="button" className="secondary" onClick={onClose}>
         Schließen
       </button>
     </FullScreen>

@@ -26,6 +26,7 @@ import { InviteCard } from './InviteCard';
 import { Eyebrow, WorkScreen } from './Layout';
 import { OtherBoardScreen, type BoardOwner } from './PlaySection';
 import { PlayersSection } from './PlayersSection';
+import { SaveOwn } from './Saving';
 import { RankingSection, ResultCard, useStandings } from './Ranking';
 
 type Props = { gameId: string; userId: string; onBack: () => void; onDeleted: () => void };
@@ -197,6 +198,8 @@ function GameSections({
 }: SectionsProps) {
   const { standings, open, feed, players, refreshResults, refreshAll, error } = useSections(game, loaded, otherChanges);
   const started = game.startedAt !== null;
+  // Das eigene Brett, wie es gerade zu sehen ist; daraus ergibt sich, was es zu sichern gibt (#42).
+  const [ownCells, setOwnCells] = useState(loaded.cells);
   return (
     <>
       {started && <ResultCard game={game} standings={standings} />}
@@ -217,10 +220,15 @@ function GameSections({
         freeCell={draft.freeCell}
         onStarted={onStatusChanged}
         ranking={{ refresh: refreshAll, error }}
+        onCells={setOwnCells}
         witnesses={players.filter((player) => !player.removed && player.userId !== userId)}
       />
       {started && <RankingSection standings={standings} userId={userId} onShowBoard={onShowBoard} />}
-      {started && <FeedSection page={feed.page} onMore={feed.more} />}
+      {started && (
+        <FeedSection page={feed.page} onMore={feed.more}>
+          <SaveOwn gameId={game.id} userId={userId} cells={ownCells} />
+        </FeedSection>
+      )}
       <PlayersSection
         gameId={game.id}
         initialPlayers={players}

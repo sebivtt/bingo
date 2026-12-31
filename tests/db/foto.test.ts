@@ -336,6 +336,21 @@ describe('wer das nicht darf', () => {
     expect((await fetch(data!.signedUrl)).ok).toBe(false);
   });
 
+  it('V49 sichern (#42): Dana und der entfernte Ben kommen an kein Foto, Anna auch nach dem Ende', async () => {
+    const { Tom, Anna, Ben, Dana } = people;
+    const gameId = await runningGame();
+    const [own, others] = [await addPhoto(Ben, gameId), await addPhoto(Anna, gameId)];
+    for (const path of [own, others]) expect(await canOpen(Ben.client, path)).toBe(true);
+    expect((await Tom.client.rpc('remove_player', { game: gameId, player: Ben.id })).error).toBeNull();
+    for (const person of [Ben, Dana]) {
+      for (const path of [own, others]) expect(await canOpen(person.client, path)).toBe(false);
+      expect(await evidenceFor(person.client, gameId)).toEqual([]);
+    }
+    await endGame(gameId, 3);
+    expect(await canOpen(Anna.client, others)).toBe(true);
+    for (const person of [Ben, Dana]) expect(await canOpen(person.client, others)).toBe(false);
+  });
+
   it('V34 Ben kann Annas Foto weder ersetzen noch löschen, auch nicht direkt im Speicher', async () => {
     const { Anna, Ben } = people;
     const gameId = await runningGame();

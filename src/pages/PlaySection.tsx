@@ -452,14 +452,26 @@ function ReloadFailed({ message, onRetry }: { message: string; onRetry: () => vo
  */
 export type RankingSync = { refresh: () => void; error: string | null };
 
-type OwnProps = { game: Game; userId: string; initial: PlayState; ranking: RankingSync; witnesses: Witness[] };
+type OwnProps = {
+  game: Game;
+  userId: string;
+  initial: PlayState;
+  ranking: RankingSync;
+  witnesses: Witness[];
+  /** Meldet die Felder, sooft sie sich ändern (#42). */
+  onCells: (cells: BoardCell[]) => void;
+};
 
 /**
  * Das eigene Brett nach dem Start (Issue #6), auf der Spielseite an der Stelle des Bretts aus #33. Zeigt auch, wenn die
  * Rangliste oder die Anfragen nicht neu laden, damit ohne Netz nur eine Meldung dasteht; „Nochmal versuchen“ lädt alles.
  */
-export function OwnBoard({ game, userId, initial, ranking, witnesses }: OwnProps) {
+export function OwnBoard({ game, userId, initial, ranking, witnesses, onCells }: OwnProps) {
   const { state, setState, error, retry } = usePlay(game.id, userId, initial, ranking.refresh);
+  const cells = state?.cells;
+  useEffect(() => {
+    if (cells) onCells(cells);
+  }, [cells, onCells]);
   const message = error ?? ranking.error;
   return (
     <section aria-labelledby="board-title">
