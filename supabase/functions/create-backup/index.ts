@@ -17,8 +17,9 @@ const HOME_REGION = 'eu-central-1';
 /** So lange darf eine Anfrage dauern; Supabase beendet das Programm nach 150 Sekunden. */
 const TIMEOUT_MS = 40_000;
 
+/** Eine Angabe aus der Umgebung, ohne Leerzeichen und Zeilenumbrüche, die beim Kopieren mitkamen. */
 function setting(name: string): string {
-  const value = Deno.env.get(name);
+  const value = Deno.env.get(name)?.trim();
   if (!value) throw new Error(`Die Angabe ${name} fehlt.`);
   return value;
 }

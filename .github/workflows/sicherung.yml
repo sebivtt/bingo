@@ -4,8 +4,7 @@ name: Sicherung prüfen
 
 on:
   schedule:
-    # Weltzeit; mehr als zwei Stunden nach der Sicherung (1:47 Uhr Weltzeit), damit eine ausgefallene Nacht älter als 26
-    # Stunden ist. In Deutschland 6:23 Uhr (Winter) bzw. 7:23 Uhr (Sommer).
+    # Weltzeit; gut drei Stunden nach der Sicherung (1:47 Uhr Weltzeit). In Deutschland 6:23 Uhr (Winter) bzw. 7:23 Uhr (Sommer).
     - cron: '23 5 * * *'
   # Von Hand starten („Run workflow“), z. B. nach dem Einrichten.
   workflow_dispatch:

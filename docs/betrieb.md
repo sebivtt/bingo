@@ -218,7 +218,7 @@ Danach den Ablauf „Vorschau“ eines offenen Pull Requests neu starten („Act
 - Die drei Fragen an Sebastian in #116 sind beantwortet: Halbsatz in der Datenschutzerklärung und Sperre für `lokal/sicherungen` (https://github.com/sebivtt/bingo/issues/116#issuecomment-8241646407), eigenes Cloudflare-Konto (https://github.com/sebivtt/bingo/issues/116#issuecomment-8242242131). Was daraus folgt, ist umgesetzt.
 - Sebastian ist einverstanden, eine Zahlungsart zu hinterlegen: Cloudflare verlangt sie für den Speicher, auch im kostenlosen Umfang (10 GB, 1 Million Schreibvorgänge im Monat). Darüber hinaus kostet es Geld, eine Obergrenze gibt es nicht; eine Sicherung hat höchstens ein paar MB, 30 davon bleiben weit darunter. Die Zahlungsart trägt nur Sebastian selbst ein.
 
-Ab Schritt 9 entstehen echte Sicherungen mit allen Mail-Adressen. Alles nur im Projekt `bingo`, **nie in `bingo-test`**. Solange F nicht erledigt ist, entsteht keine Sicherung, und GitHub meldet das jeden Morgen in einem Issue; das ist bis dahin in Ordnung. Die Knöpfe hat die KI nur nachgelesen, nicht selbst gesehen; heißt einer anders, der KI ein Bildschirmfoto ohne Schlüssel schicken.
+Ab Schritt 10 entstehen echte Sicherungen mit allen Mail-Adressen. Alles nur im Projekt `bingo`, **nie in `bingo-test`**. Solange F nicht erledigt ist, entsteht keine Sicherung, und GitHub meldet das jeden Morgen in einem Issue; das ist bis dahin in Ordnung. Die Knöpfe hat die KI nur nachgelesen, nicht selbst gesehen; heißt einer anders, der KI ein Bildschirmfoto ohne Schlüssel schicken.
 
 1. **Cloudflare-Konto:** https://dash.cloudflare.com öffnen. Hat Sebastian sich für ein eigenes Konto entschieden: „Accounts“ → „Create Account“, Name `Bingo Sicherung`, und dieses Konto öffnen. Sonst das vorhandene öffnen.
 2. **Speicher freischalten:** links „R2 Object Storage“ (bzw. „R2-Objektspeicher“) → „Overview“. Cloudflare fragt nach der Zahlungsart. Danach zeigt die Seite einen Knopf „Create bucket“.
@@ -242,7 +242,8 @@ Ab Schritt 9 entstehen echte Sicherungen mit allen Mail-Adressen. Alles nur im P
    | `R2_ACCESS_KEY_ID` | „Access Key ID“ aus Schritt 6 |
    | `R2_SECRET_ACCESS_KEY` | „Secret Access Key“ aus Schritt 6 |
 
-9. **Geheimnis erzeugen und in der Datenbank hinterlegen:** links „SQL Editor“, diese vier Zeilen einfügen. Darin `KENNUNG` wie in Schritt E3 durch die Kennung des Projekts ersetzen. Dann „Run“; fragt Supabase wegen `delete` nach, bestätigen (gelöscht wird nur ein früherer Versuch).
+9. **Dem Schlüssel zum Veröffentlichen das Recht auf Speicher nehmen:** Cloudflare → oben rechts Profil → „API-Token“ → `bingo-veroeffentlichen` → „…“ → „Bearbeiten“. Steht dort eine Zeile „Workers R2-Speicher“ („Workers R2 Storage“), sie entfernen und speichern. Der Token selbst bleibt gleich, bei GitHub ändert sich nichts.
+10. **Geheimnis erzeugen und in der Datenbank hinterlegen:** links „SQL Editor“, diese vier Zeilen einfügen. Darin `KENNUNG` wie in Schritt E3 durch die Kennung des Projekts ersetzen. Dann „Run“; fragt Supabase wegen `delete` nach, bestätigen (gelöscht wird nur ein früherer Versuch).
 
    ```sql
    delete from vault.secrets where name in ('backup_url', 'backup_secret');
@@ -252,7 +253,7 @@ Ab Schritt 9 entstehen echte Sicherungen mit allen Mail-Adressen. Alles nur im P
    ```
 
    Zu sehen ist eine lange Folge aus Buchstaben und Ziffern: das Geheimnis. Kopieren und unter „Edge Functions“ → „Secrets“ als fünften Eintrag `BACKUP_SECRET` speichern.
-10. **Ausprobieren:** wieder „SQL Editor“, diese Zeile einfügen und „Run“. Dabei entsteht die erste echte Sicherung.
+11. **Ausprobieren:** wieder „SQL Editor“, diese Zeile einfügen und „Run“. Dabei entsteht die erste echte Sicherung.
 
     ```sql
     select public.start_backup();
@@ -264,10 +265,9 @@ Ab Schritt 9 entstehen echte Sicherungen mit allen Mail-Adressen. Alles nur im P
     select ran_at at time zone 'Europe/Berlin' as lauf, ok from public.last_run('backup');
     ```
 
-    Zu sehen ist eine Zeile mit der Uhrzeit von eben und `true`; bei Cloudflare liegt im Speicher eine Datei `bingo-….json.gz`. Kommt keine Zeile oder eine alte Uhrzeit: Schritt 7 und 9 prüfen (Name, `KENNUNG`, Schalter, dasselbe Geheimnis an beiden Stellen). Steht dort `false`: Abschnitt „Wenn etwas schiefgeht“, „Nächtliche Sicherung ausgefallen“.
-11. **Nicht öffentlich?** Bei Cloudflare die Datei anklicken. Zeigt die Seite eine Adresse, die mit `https://` beginnt, sie kopieren und in einem privaten Fenster öffnen: Es erscheint eine Fehlermeldung, keine Datei.
-12. **GitHub nachsehen lassen:** GitHub → „Actions“ → links „Sicherung prüfen“ → „Run workflow“ → „Run workflow“. Nach etwa einer Minute ist der Lauf grün.
-13. **Dem Schlüssel zum Veröffentlichen das Recht auf Speicher nehmen:** Cloudflare → oben rechts Profil → „API-Token“ → `bingo-veroeffentlichen` → „…“ → „Bearbeiten“. Steht dort eine Zeile „Workers R2-Speicher“ („Workers R2 Storage“), sie entfernen und speichern. Der Token selbst bleibt gleich, bei GitHub ändert sich nichts. Liegt der Speicher im vorhandenen Konto, das schon vor Schritt 10 tun.
+    Zu sehen ist eine Zeile mit der Uhrzeit von eben und `true`; bei Cloudflare liegt im Speicher eine Datei `bingo-….json.gz`. Kommt keine Zeile oder eine alte Uhrzeit: Schritt 7, 8 und 10 prüfen (Name, `KENNUNG`, Schalter, dasselbe Geheimnis an beiden Stellen). Steht dort `false`: Abschnitt „Wenn etwas schiefgeht“, „Nächtliche Sicherung ausgefallen“.
+12. **Nicht öffentlich?** Bei Cloudflare die Datei anklicken. Zeigt die Seite eine Adresse, die mit `https://` beginnt, sie kopieren und in einem privaten Fenster öffnen: Es erscheint eine Fehlermeldung, keine Datei.
+13. **GitHub nachsehen lassen:** GitHub → „Actions“ → links „Sicherung prüfen“ → „Run workflow“ → „Run workflow“. Nach etwa einer Minute ist der Lauf grün.
 
 ## Mailversand: Grenzen und Einstellungen
 
@@ -371,8 +371,8 @@ Jeden Mittag schaut die echte Datenbank nach, wer eine Erinnerung bekommt (#115)
 Jede Nacht startet die echte Datenbank das Programm `create-backup` bei Supabase (#116). Es sichert alle Konten (Kennung und Mail-Adresse) und Spielstände, ohne Fotos und Videos, legt die Datei bei Cloudflare in der EU ab, liest sie wieder und vergleicht. In der Testdatenbank und in Vorschauen läuft das nicht.
 
 - **Einrichten:** Schritt F unter „Einrichten“.
-- **Wer was bekommt:** Mail-Adressen, Namen und Spielstände gehen nur von Supabase (Frankfurt) an Cloudflare (EU). GitHub fragt jeden Morgen nur ab, wann die letzte Sicherung war und ob sie gelang. Ist sie älter als 26 Stunden, gescheitert oder nicht abfragbar, legt GitHub ein Issue an und weist es Sebastian zu; dazu kommt eine Mail.
-- **Löschen:** Cloudflare löscht jede Sicherung nach 29 Tagen, spätestens am Tag danach. Ob das wirklich geschieht, prüft niemand automatisch; ein Punkt der Generalprobe sieht nach.
+- **Wer was bekommt:** Die Sicherung geht nur von Supabase (Frankfurt) an Cloudflare (EU). Darin stehen auch, wer wem etwas bestätigt oder mit welchem Grund abgelehnt hat und wer aus einem Spiel entfernt wurde. GitHub fragt jeden Morgen nur ab, wann die letzte Sicherung war und ob sie gelang. Fehlt die der letzten Nacht, ist sie gescheitert oder nicht abfragbar, legt GitHub ein Issue an und weist es Sebastian zu; dazu kommt eine Mail.
+- **Löschen:** Cloudflare löscht jede Sicherung nach 29 Tagen, meist innerhalb eines Tages danach. Ob das wirklich geschieht, prüft niemand automatisch; ein Punkt der Generalprobe sieht nach.
 - **Ändert sich das Programm** (`supabase/functions/create-backup/index.ts`), übernimmt Supabase das nicht von selbst: Schritt F7 mit dem neuen Inhalt wiederholen (`create-backup` öffnen → „Code“). Die KI sagt es im Pull Request.
 - **Grenze:** Das Programm darf 256 MB Speicher nutzen. Bei zwanzig vollen 7×7-Spielen mit je 30 Personen reichte das lokal nicht mehr sicher (`docs/entscheidungen.md`, „Sicherung der Spielstände (#23)“, KI Nr. 10); dann fällt die Sicherung aus, und GitHub meldet es.
 - **Pause nach 60 Tagen:** Sie betrifft nur das Nachsehen auf GitHub (Ablauf „Sicherung prüfen“, sonst wie bei „Fotos und Videos nach 30 Tagen löschen“), nicht die Sicherung.
@@ -407,52 +407,56 @@ Gebraucht wird der Mac, einmalig vorbereitet nach `README.md`, „App lokal auf 
    ```sql
    select public.start_backup();
    ```
-   Eine Minute warten und nachsehen. Zu sehen ist die Uhrzeit von eben und `true`. Antwortet die Datenbank gar nicht mehr, weiter mit Schritt 2:
+   Eine Minute warten und nachsehen. Zu sehen ist die Uhrzeit von eben und `true`. Steht dort `false` oder eine alte Uhrzeit, **nicht weitermachen**: Ohne diese Sicherung wäre der jetzige Stand nach Schritt 11 endgültig weg. Zuerst „Nächtliche Sicherung ausgefallen“ unter „Wenn etwas schiefgeht“, sonst die KI fragen. Nur wenn die Datenbank gar nicht mehr antwortet, gleich weiter mit Schritt 2:
    ```sql
    select ran_at at time zone 'Europe/Berlin' as lauf, ok from public.last_run('backup');
    ```
-2. Den Ordner für die Datei anlegen; er kommt nie ins Repo. Zu sehen ist nichts:
+2. Das Terminal öffnen und in den Ordner des Projekts wechseln. Danach steht `Bingo` in der Zeile vor dem Cursor:
+   ```bash
+   cd ~/Entwicklung/Bingo
+   ```
+3. Den Ordner für die Datei anlegen; er kommt nie ins Repo. Zu sehen ist nichts:
    ```bash
    mkdir -p lokal/sicherungen
    ```
-3. Den Ordner von Time Machine ausnehmen (der Datensicherung des Macs), sonst bliebe dort eine Kopie mit allen Mail-Adressen. Zu sehen ist nichts:
+4. Den Ordner von Time Machine ausnehmen (der Datensicherung des Macs), sonst bliebe dort eine Kopie mit allen Mail-Adressen. Zu sehen ist nichts:
    ```bash
    tmutil addexclusion lokal/sicherungen
    ```
-4. Die gewünschte Sicherung laden: https://dash.cloudflare.com → Konto aus Schritt F1 → „R2 Object Storage“ → `bingo-sicherungen`. Der Name nennt Tag und Uhrzeit in Weltzeit: `bingo-2027-03-06T01-47-…Z` ist die Nacht auf den 06.03.2027, 2:47 Uhr deutscher Zeit. Die mit der Uhrzeit von eben ist der jetzige Stand aus Schritt 1, nicht die gesuchte. Datei anklicken → „Download“. Im Finder aus „Downloads“ in den Ordner `lokal/sicherungen` des Projekts **verschieben**, sodass in „Downloads“ keine Kopie bleibt.
-5. Endet die Datei dort auf `.json` statt `.json.gz`, hat Safari sie beim Laden ausgepackt. Dann mit dem richtigen Namen wieder einpacken; zu sehen ist nichts:
+5. Die gewünschte Sicherung laden: https://dash.cloudflare.com → Konto aus Schritt F1 → „R2 Object Storage“ → `bingo-sicherungen`. Der Name nennt Tag und Uhrzeit in Weltzeit: `bingo-2027-03-06T01-47-…Z` ist die Nacht auf den 06.03.2027, 2:47 Uhr deutscher Zeit. Die mit der Uhrzeit von eben ist der jetzige Stand aus Schritt 1, nicht die gesuchte. Datei anklicken → „Download“. Im Finder aus „Downloads“ in den Ordner `lokal/sicherungen` des Projekts **verschieben**, sodass in „Downloads“ keine Kopie bleibt.
+6. Endet die Datei dort auf `.json` statt `.json.gz`, hat Safari sie beim Laden ausgepackt. Dann mit dem richtigen Namen wieder einpacken; zu sehen ist nichts:
    ```bash
    gzip lokal/sicherungen/bingo-….json
    ```
-6. Den neuesten Stand des Projekts holen. Am Ende steht „Already up to date.“ oder eine Liste geänderter Dateien:
+7. Den neuesten Stand des Projekts holen. Am Ende steht „Already up to date.“ oder eine Liste geänderter Dateien:
    ```bash
    git pull origin main
    ```
-7. Die Pakete dazu laden. Am Ende steht „found 0 vulnerabilities“:
+8. Die Pakete dazu laden. Am Ende steht „found 0 vulnerabilities“:
    ```bash
    npm install
    ```
-8. Dem Terminal die Adresse der echten Datenbank geben. Nach dem Befehl passiert scheinbar nichts: Jetzt die Adresse aus Schritt B4 (Projekt `bingo`, mit Passwort) einfügen und die Eingabetaste drücken. Sie bleibt unsichtbar:
+9. Dem Terminal die Adresse der echten Datenbank geben. Nach dem Befehl passiert scheinbar nichts: Jetzt die Adresse aus Schritt B4 (Projekt `bingo`, mit Passwort) einfügen und die Eingabetaste drücken. Sie bleibt unsichtbar:
    ```bash
    read -rs SUPABASE_DB_URL && export SUPABASE_DB_URL
    ```
-9. Erst nur nachsehen, mit dem richtigen Dateinamen. Zu sehen ist „Nicht zurückgespielt …“ und dahinter, wie viele Konten und Spiele jetzt in der Datenbank stehen und wie viele in der Sicherung, mit deren Zeitpunkt. Passt das nicht, ist es die falsche Datei. (Ist die Datenbank ganz leer, wird schon hier zurückgespielt; dann weiter mit Schritt 11.) Eine echte Sicherung nimmt das Programm nur für das Projekt an, aus dem sie stammt, also nie für `bingo-test`:
+10. Erst nur nachsehen, mit dem richtigen Dateinamen. Zu sehen ist „Nicht zurückgespielt …“ und dahinter, wie viele Konten und Spiele jetzt in der Datenbank stehen und wie viele in der Sicherung, mit deren Zeitpunkt. Passt das nicht, ist es die falsche Datei. (Ist die Datenbank ganz leer, wird schon hier zurückgespielt; dann weiter mit Schritt 12.) Eine echte Sicherung nimmt das Programm nur für das Projekt an, aus dem sie stammt, also nie für `bingo-test`:
    ```bash
    npm run db:restore -- lokal/sicherungen/bingo-….json.gz
    ```
-10. Zurückspielen. `--ersetzen` löscht dabei alles, was jetzt an Konten und Spielständen in der Datenbank steht. Zu sehen ist „Zurückgespielt: Stand vom …“:
+11. Zurückspielen. `--ersetzen` löscht dabei alles, was jetzt an Konten und Spielständen in der Datenbank steht. Zu sehen ist „Zurückgespielt: Stand vom …“:
    ```bash
    npm run db:restore -- lokal/sicherungen/bingo-….json.gz --ersetzen
    ```
-11. Die Adresse wieder vergessen lassen; zu sehen ist nichts:
+12. Die Adresse wieder vergessen lassen; zu sehen ist nichts:
    ```bash
    unset SUPABASE_DB_URL
    ```
-12. In der App neu anmelden und nachsehen, ob die Spiele stimmen. Dann der Gruppe Bescheid geben: neu anmelden, und wer seit der Sicherung jemanden aus einem Spiel entfernt hat oder ausgetreten ist, tut das noch einmal. Bis dahin sind diese Personen wieder dabei und sehen das Spiel.
-13. **Konten, die seit der Sicherung gelöscht wurden, sind wieder da.** Jedes davon noch einmal löschen: „Konto auf Wunsch löschen“ unten. Dasselbe gilt für gelöschte Spiele. Fotos und Videos kommen nicht zurück: Was seit der Sicherung gelöscht wurde, fehlt, und der Verlauf zeigt dort nur, dass es nicht verfügbar ist. Erinnerungsmails, die seit der Sicherung hinausgingen, können noch einmal kommen.
-14. Die Datei vom Mac löschen und den Papierkorb leeren.
+13. In der App neu anmelden und nachsehen, ob die Spiele stimmen. Dann der Gruppe Bescheid geben: neu anmelden, und wer seit der Sicherung jemanden aus einem Spiel entfernt hat oder ausgetreten ist, tut das noch einmal. Bis dahin sind diese Personen wieder dabei und sehen das Spiel.
+14. **Konten, die seit der Sicherung gelöscht wurden, sind wieder da.** Jedes davon noch einmal löschen: „Konto auf Wunsch löschen“ unten. Dasselbe gilt für gelöschte Spiele. Fotos und Videos kommen nicht zurück: Was seit der Sicherung gelöscht wurde, fehlt, und der Verlauf zeigt dort nur, dass es nicht verfügbar ist. Erinnerungsmails, die seit der Sicherung hinausgingen, können noch einmal kommen.
+15. Die Datei vom Mac löschen und den Papierkorb leeren.
 
-Lehnt das Programm ab, steht der Grund dabei. Bei Adresse oder Passwort: Schritt 8 mit der Adresse aus Schritt B4 wiederholen. „Keine Verbindung …“: außerdem nachsehen, ob das Projekt schläft. Gibt es das Projekt `bingo` gar nicht mehr, nimmt das Programm die Sicherung nirgends an; dann braucht es ein neues Projekt und eine Änderung durch die KI.
+Lehnt das Programm ab, steht der Grund dabei. Bei Adresse oder Passwort: Schritt 9 mit der Adresse aus Schritt B4 wiederholen. „Keine Verbindung …“: außerdem nachsehen, ob das Projekt schläft. Gibt es das Projekt `bingo` gar nicht mehr, nimmt das Programm die Sicherung nirgends an; dann braucht es ein neues Projekt und eine Änderung durch die KI.
 
 ## Ruhephase im Urlaub
 
@@ -546,12 +550,12 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
 
   Sonst der KI den Link geben. Ist ein späterer Lauf grün, das Issue schließen.
 - **Nächtliche Sicherung ausgefallen** (GitHub weist dir das Issue „Nächtliche Sicherung ausgefallen“ zu): Frühere Sicherungen sind noch da. Den Link im Issue öffnen und die rote Zeile lesen:
-  - „Es gab noch keinen Lauf“: Schritt F ist nicht oder nicht ganz erledigt; dort mit Nr. 10 ausprobieren.
-  - „danach ist eine ausgefallen“: Die Datenbank hat das Programm nicht erreicht, oder es wurde abgebrochen. Schritt F10 wiederholen.
-  - „gescheitert“: Supabase → Projekt `bingo` → „Edge Functions“ → `create-backup` → „Logs“. „Ablage … (403)“: Schlüssel falsch oder abgelaufen, Schritt F6 und F8 wiederholen. „Ablage … (404)“: Name des Speichers oder Konto falsch, oder er ist nicht auf die EU festgelegt (Schritt F4). „Ablage … (keine Antwort)“ oder eine Zahl ab 500: Störung bei Cloudflare, https://www.cloudflarestatus.com.
+  - „Es gab noch keinen Lauf“: Schritt F ist nicht oder nicht ganz erledigt; dort mit Nr. 11 ausprobieren.
+  - „danach ist eine ausgefallen“: Die Datenbank hat das Programm nicht erreicht, oder es wurde abgebrochen. Schritt F11 wiederholen.
+  - „gescheitert“: Supabase → Projekt `bingo` → „Edge Functions“ → `create-backup` → „Logs“. „Die Angabe … fehlt“ oder „ist kein…“: Schritt F8 prüfen. „Ablage … (403)“: Schlüssel falsch oder abgelaufen, Schritt F6 und F8 wiederholen. „Ablage … (404)“: Name des Speichers oder Konto falsch, oder er ist nicht auf die EU festgelegt (Schritt F4). „Ablage … (keine Antwort)“ oder eine Zahl ab 500: Störung bei Cloudflare, https://www.cloudflarestatus.com. Steht dort etwas anderes: den Text der KI geben.
   - „Die Datenbank antwortet nicht“: meist schläft das Projekt (oben).
 
-  Danach mit Schritt F10 gleich eine neue Sicherung anlegen, nicht erst in der nächsten Nacht. Hilft das nicht, der KI den Link geben, nie eine Sicherung. Ist ein späterer Lauf grün, das Issue schließen.
+  Danach mit Schritt F11 gleich eine neue Sicherung anlegen, nicht erst in der nächsten Nacht. Hilft das nicht, der KI den Link geben, nie eine Sicherung. Ist ein späterer Lauf grün, das Issue schließen.
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet. Cloudflare → „Workers und Pages“ → `bingo` → „Einstellungen“ → „Domains und Routen“ → „Vorschau-URLs“ einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert beim Datenbankschritt:** meist schläft das Projekt (oben). Steht in der Meldung etwas von unbekannten Migrationen, hat ein nicht übernommener Pull Request die Testdatenbank verändert. Dann schreibt die KI eine SQL-Anweisung, die diese Änderung zurücknimmt, und Sebastian führt sie in Supabase im Projekt `bingo-test` unter „SQL Editor“ aus (nie in `bingo`).
 - **Regel für Migrationen:** Eine Migration, die schon in einem Pull Request hochgeladen wurde, wird nicht mehr geändert, auch nicht im selben Pull Request; Korrekturen kommen als neue Migration dazu. Sonst hat die Testdatenbank den alten Stand, weil sie die Migration schon kennt, und die Vorschau zeigt etwas anderes als später die echte App.
