@@ -48,6 +48,12 @@ async function openApp(page: Page, { email }: Person, name: string) {
   await signIn(page, email, name);
 }
 
+/** Meldet über den Link aus der Mail an, auch wenn es gerade erst einen Code gab. */
+async function openWithLink(page: Page, { email }: Person) {
+  const { data } = await adminClient().auth.admin.generateLink({ type: 'magiclink', email });
+  await page.goto(`/?token_hash=${data.properties!.hashed_token}`);
+}
+
 test.describe('Frage auf der Startseite', () => {
   test('S81 „Einschalten“ fragt das iPhone, trägt das Gerät ein, und die Frage kommt nicht wieder', async ({ page }) => {
     const phone = await useIphone(page);
@@ -111,7 +117,11 @@ test.describe('Frage auf der Startseite', () => {
     await button(page, 'Später').click();
     await page.getByRole('button', { name: 'Abmelden' }).click();
     await signIn(page, ben.email, 'Ben');
-    await expect(question(page)).toBeVisible();
+    await button(page, 'Später').click();
+    // Prüfung, Befund G2: Carla hat schon geantwortet und wird nicht noch einmal gefragt.
+    await openWithLink(page, carla);
+    await expect(page.getByRole('button', { name: /^Skiurlaub 2027/ })).toBeVisible();
+    await expect(question(page)).toHaveCount(0);
   });
 
   test('G74 ohne Spiel kommt sie nicht', async ({ page }) => {
@@ -152,6 +162,33 @@ test.describe('ohne Service Worker, damit der Test Antworten austauschen kann', 
     await page.route('**/rpc/my_notifications', (route) => route.fulfill({ status: 500, json: { code: 'XX000', message: 'gestört' } }));
     await page.reload();
     await expect(page.getByRole('button', { name: /^Skiurlaub 2027/ })).toBeVisible();
+    await expect(question(page)).toHaveCount(0);
+  });
+
+  test('bleibt nur die Abfrage dazu hängen, stehen die Spiele trotzdem gleich da (Prüfung, Befund M2)', async ({ page }) => {
+    await useIphone(page);
+    const { carla } = await runningGame();
+    await page.route('**/rpc/my_notifications', () => undefined);
+    await openApp(page, carla, 'Carla');
+    await expect(page.getByRole('button', { name: /^Skiurlaub 2027/ })).toBeVisible({ timeout: 3000 });
+    await expect(question(page)).toHaveCount(0);
+  });
+
+  test('wer im Spiel eingeschaltet hat, wird auf der Startseite nicht mehr gefragt, und sie fragt auch nicht mehr nach (Prüfung, Befund M2)', async ({ page }) => {
+    await useIphone(page);
+    await page.addInitScript(() => {
+      const registration = Object.create(ServiceWorkerRegistration.prototype) as ServiceWorkerRegistration;
+      Object.defineProperty(navigator.serviceWorker, 'getRegistration', { value: async () => registration });
+      Object.defineProperty(navigator.serviceWorker, 'ready', { value: Promise.resolve(registration) });
+    });
+    const { carla } = await runningGame();
+    await openApp(page, carla, 'Carla');
+    await openGame(page);
+    await section(page).getByRole('button', { name: 'Mitteilungen einschalten' }).click();
+    await expect(section(page).getByText(ON)).toBeVisible();
+    await page.getByRole('button', { name: 'Zurück' }).click();
+    await expect(page.getByRole('button', { name: /^Skiurlaub 2027/ })).toBeVisible();
+    await expect.poll(() => page.evaluate((id) => Object.entries(localStorage).some((entry) => entry.join().includes('question') && entry.join().includes(id)), carla.id)).toBe(true);
     await expect(question(page)).toHaveCount(0);
   });
 });
@@ -245,10 +282,35 @@ test.describe('Tipp auf eine Bestätigungsanfrage', () => {
     await expect(toConfirm(page)).toHaveCount(0);
   });
 
-  /** Wie `signIn`, aber danach steht das Spiel da statt der Startseite. */
-  async function openAppAt(page: Page, { email }: Person) {
-    const { data } = await adminClient().auth.admin.generateLink({ type: 'magiclink', email });
-    await page.goto(`/?token_hash=${data.properties!.hashed_token}`);
+  test('ohne Netz getippt: Was aus der Anfrage wurde, steht da, sobald das Netz zurück ist (Prüfung, Befund M1)', async ({ page, context }) => {
+    const { anna, request, path } = await benAsked(page);
+    await openGame(page);
+    await expect(toConfirm(page).getByText('Anna: Als Erster am Lift')).toBeVisible();
+    await context.setOffline(true);
+    await tapWhileOpen(page, path);
+    await expect(toConfirm(page).getByText('Anna: Als Erster am Lift')).toBeVisible();
+    expect((await (await anna.client()).rpc('withdraw_request', { request })).error).toBeNull();
+    await context.setOffline(false);
+    await expect(toConfirm(page).getByRole('alert')).toHaveText('Die Anfrage wurde zurückgezogen.', { timeout: 20_000 });
+  });
+
+  test('ohne Netz getippt, und der gespeicherte Stand kennt die Anfrage noch nicht: Danach steht sie im Bild (Prüfung, Befund M1)', async ({ page, context }) => {
+    const { gameId, anna, ben } = await runningGame();
+    await openApp(page, ben, 'Ben');
+    await openGame(page);
+    await expect(page.getByTestId('brett')).toBeVisible();
+    const { path } = await ask(gameId, anna);
+    await context.setOffline(true);
+    await tapWhileOpen(page, path);
+    await expect(page.getByTestId('brett')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await context.setOffline(false);
+    await expect(toConfirm(page).getByText('Anna: Als Erster am Lift')).toBeInViewport({ timeout: 20_000 });
+  });
+
+  /** Wie `openApp`, aber danach steht das Spiel da statt der Startseite. */
+  async function openAppAt(page: Page, person: Person) {
+    await openWithLink(page, person);
     await expect(page.getByRole('heading', { name: 'Skiurlaub 2027', exact: true })).toBeVisible();
   }
 });

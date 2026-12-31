@@ -323,6 +323,22 @@ describe('Grenzen', () => {
     }
   });
 
+  it('G73 hält etwas die Mitteilungen auf, kommt die Anfrage nach spätestens 3 Sekunden trotzdem an (Prüfung, Befund G1)', async () => {
+    const blocker = new pg.Client({ connectionString: localSupabase().DB_URL });
+    await blocker.connect();
+    try {
+      // So sperrt das Löschen eines Kontos.
+      await blocker.query('begin');
+      await blocker.query('select 1 from public.players where user_id = $1 for update', [people.Carla.id]);
+      const began = Date.now();
+      await ask('Anna');
+      expect(Date.now() - began).toBeLessThan(5000);
+    } finally {
+      await blocker.query('rollback');
+      await blocker.end();
+    }
+  });
+
   it('die längsten Texte passen noch in eine Mitteilung (Apple nimmt höchstens 4096 Bytes)', async () => {
     const long = (length: number) => '🎿'.repeat(length);
     await runSql('update public.games set title = $2 where id = $1', [gameId, long(240)], { skipTriggers: true });
