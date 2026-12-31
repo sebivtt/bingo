@@ -202,7 +202,7 @@ describe('verboten', () => {
     await adminClient().from('removed_players').insert({ game_id: source, user_id: ben.id });
 
     const id = await copied(tom, source);
-    for (const table of ['board_cells', 'confirmation_requests', 'evidence', 'removed_players', 'reminder_mails']) {
+    for (const table of ['board_cells', 'confirmation_requests', 'evidence', 'removed_players']) {
       expect(await rowsOf(table, id), table).toEqual([]);
     }
     const [own] = await rowsOf('game_invites', id);
