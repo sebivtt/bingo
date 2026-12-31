@@ -276,21 +276,25 @@ function useStatusWhileAway(gameId: string, game: Game | null, actions: WhileAwa
 
   useEffect(() => {
     let active = true;
+    // Wie oft hier inzwischen etwas gespeichert wurde. Ein Stand, der vorher gelesen wurde, setzte es sonst zurück (Issue 82).
+    let changes = 0;
     const check = () => {
       // Ein beendetes Spiel ändert seinen Zustand nicht mehr.
       if (document.visibilityState !== 'visible' || !shown.current || shown.current === 'ended') return;
+      const before = changes;
       void loadGame(gameId).then(({ game: stored, error }) => {
         if (!active || error) return;
+        if (changes !== before) return check();
         if (!stored) actions.onMissing();
         else if (gameStatus(stored, new Date()) !== shown.current) actions.onChanged();
         else actions.onStored(stored);
       });
     };
     document.addEventListener('visibilitychange', check);
-    const unsubscribe = onReconnect(check);
+    const unsubscribe = [onReconnect(check), onChange(() => (changes += 1))];
     return () => {
       active = false;
-      unsubscribe();
+      for (const stop of unsubscribe) stop();
       document.removeEventListener('visibilitychange', check);
     };
     // actions ändert sich bei jedem Zeichnen, tut aber immer dasselbe.

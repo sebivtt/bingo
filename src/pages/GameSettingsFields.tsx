@@ -11,8 +11,15 @@ import {
   type ProofType,
 } from '../lib/gameRules';
 
-/** Welches Feld eine Meldung betrifft; sie steht dann direkt darunter, damit man sie auf dem iPhone sieht. */
-export type FieldMessage = { field: 'title' | 'settings' | 'endsOn'; text: string } | null;
+/**
+ * Welches Feld eine Meldung betrifft; sie steht dann direkt darunter, damit man sie auf dem iPhone sieht. `unanswered` ist,
+ * was ohne Antwort blieb: Zeigt sich später, dass es gespeichert ist, verschwindet die Meldung (Issue 82).
+ */
+export type FieldMessage = {
+  field: 'title' | 'settings' | 'endsOn';
+  text: string;
+  unanswered?: Partial<GameSettings>;
+} | null;
 
 type Props = {
   settings: GameSettings;

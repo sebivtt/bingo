@@ -1,5 +1,5 @@
 import { MESSAGES, messageFor, type ActionResult } from './auth';
-import { answerWithin, connectionLost } from './connection';
+import { answerWithin, connectionLost, connectionProven } from './connection';
 import { copyTitle } from './copyRules';
 import { GAME_MESSAGES, type Game, type GameSettings, type ProofType } from './gameRules';
 import { INVITE_MESSAGES } from './inviteRules';
@@ -134,6 +134,18 @@ export async function listGames(): Promise<{ games: Game[]; error: ActionResult 
 export async function loadGame(id: string): Promise<{ game: Game | null; error: ActionResult }> {
   const { data, error } = await run(() => supabase.from('games').select(COLUMNS).eq('id', id).maybeSingle());
   return { game: data ? fromRow(data as GameRow) : null, error };
+}
+
+/**
+ * Holt nach einem Verbindungsfehler den gespeicherten Stand: Nur die Datenbank weiß, ob die Änderung ankam (Issue 82).
+ * `null`, wenn das nicht gleich gelingt, deshalb ohne Wiederholungen. Gelingt es, laden auch die offenen Seiten neu.
+ */
+export async function lookUpGame(id: string): Promise<Game | null> {
+  const query = () => supabase.from('games').select(COLUMNS).eq('id', id).retry(false).maybeSingle();
+  const result = await answerWithin(run(query), PATIENCE_MS);
+  if (!result || result.error) return null;
+  connectionProven();
+  return result.data ? fromRow(result.data as GameRow) : null;
 }
 
 /**

@@ -860,3 +860,14 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 4. **„Als Vorlage kopieren“ hing genauso fest.** Jetzt erscheint beim ersten Tippen der Satz am Titel, und der gespeicherte Titel gilt wieder; beim nächsten Tippen kommt die Rückfrage. Die App kopiert nicht sofort, damit niemand den neuen Titel in der Kopie erwartet.
 5. **Kommt binnen 5 Sekunden keine Antwort, ob das Spiel vorbei ist,** gilt es als nicht vorbei, und die Seite bleibt mit der Meldung offen.
 6. **Befunde der unabhängigen Prüfung,** keiner „hoch“, alle behoben: M1 (mittel): Blieb bei schlechtem Netz diese Antwort aus, ließ sich ein leerer Titel nicht mehr ausfüllen; daher Nr. 5. G1 (gering): Nach „Als Vorlage kopieren“ und „Zurück“ sah das beendete Spiel weiter laufend aus. G2 (gering): Ein Test für die Uhr nach Mitternacht fehlte.
+
+## 2026-12-31 Nach einem Verbindungsfehler zählt bei den Einstellungen, was wirklich gespeichert ist (#82)
+
+Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #82. Ergänzt „Meine Spiele und Spiel anlegen (#32)“, Nr. 5: Schalter und Auswahl springen erst zurück, wenn die App nachgesehen hat.
+
+### Von der KI entschieden
+
+1. **Reißt beim Speichern die Verbindung ab, holt die App das Spiel sofort einmal neu.** Steht die Änderung darin, gilt sie als gespeichert, ohne Meldung, auch bei „Zurück“. Sonst springt der Schalter zurück, und die Meldung bleibt; Titel und Enddatum bleiben stehen.
+2. **Kommt binnen 5 Sekunden keine Antwort, gilt der zuletzt bekannte Stand mit der Meldung.** Ist das Netz zurück, lädt die Seite wie bisher neu; die Meldung verschwindet nur, wenn sich die Änderung als gespeichert herausstellt.
+3. **Schalter und Auswahl richten sich nach dem gespeicherten Stand, sobald nichts mehr unterwegs ist,** nicht nach jeder einzelnen Antwort. Sonst spränge ein Schalter kurz zurück, den man gerade zum zweiten Mal angetippt hat.
+4. **Ein Stand, der vor der eigenen Änderung gelesen wurde, aber erst danach ankommt, zählt nicht;** die App liest dann noch einmal. Sonst setzte er den Schalter auf den alten Stand zurück.
