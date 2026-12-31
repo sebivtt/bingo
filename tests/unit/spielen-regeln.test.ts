@@ -51,7 +51,7 @@ describe('Wortlaut', () => {
 
   it('feste Meldungen aus dem Issue', () => {
     expect(PLAY_MESSAGES).toEqual({
-      endDatePassed: 'Das Enddatum ist schon vorbei. Wähle ein neues.',
+      endDatePassed: 'Das Enddatum ist schon vorbei. Wähle in den Einstellungen ein neues.',
       gameOver: 'Das Spiel ist vorbei.',
       alreadyDone: 'Das Feld ist schon erledigt.',
       freeCell: 'Freifeld – von Anfang an erledigt.',

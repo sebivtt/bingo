@@ -2,6 +2,7 @@
 // Supabase, mit nachgestellten Browser-Kennungen. Tom, Anna, Ben, Carla und alle Adressen sind erfunden.
 import { devices, expect, test, type Page } from '@playwright/test';
 import { addPlayer, adminClient, createAccount, createGameFor, latestMail, uniqueEmail } from '../support/local-supabase';
+import { settingsButton } from '../support/settings';
 
 const EMBEDDED = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
 const DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15';
@@ -40,7 +41,7 @@ const gameEntry = (page: Page) => page.getByRole('button', { name: /^Skiurlaub 2
 /** Die Spielseite ist fertig geladen. */
 async function openGame(page: Page) {
   await gameEntry(page).click();
-  await expect(page.getByText('Einstellungen')).toBeVisible();
+  await expect(settingsButton(page)).toBeVisible();
 }
 
 /** Bei normaler und doppelter Schrift scrollt nichts waagerecht, und nichts ragt aus `area`. */
@@ -244,7 +245,7 @@ test.describe('eingebauter Browser eines Messengers', () => {
     await page.getByRole('button', { name: 'Anmelden' }).click();
     await enterMailAndCode(page, email);
     await page.getByRole('button', { name: 'Beitreten' }).click();
-    await expect(page.getByText('Einstellungen')).toBeVisible();
+    await expect(settingsButton(page)).toBeVisible();
     await expect(card(page)).toHaveCount(0);
   });
 

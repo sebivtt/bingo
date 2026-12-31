@@ -14,6 +14,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { withoutSavedState } from '../support/saved-state';
+import { openSettings } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const FAILED = 'Das hat nicht geklappt. Versuch es gleich noch einmal.';
@@ -121,6 +122,7 @@ test.describe('Verbindung reißt ab, das Gerät meldet „online“', () => {
     await createGameFor(await signIn(page, 'Tom'));
     await page.reload();
     await gameEntry(page).getByRole('button').click();
+    await openSettings(page);
     await expect(page.getByLabel('Größe')).toBeVisible();
     await loseConnection(page);
     await page.getByLabel('Größe').selectOption('4');

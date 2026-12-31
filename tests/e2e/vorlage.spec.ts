@@ -13,9 +13,10 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { closeSettings, openSettings } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
-const COPIED = 'Kopie angelegt. Pass Titel und Enddatum an.';
+const COPIED = 'Kopie angelegt. Pass Titel und Enddatum in den Einstellungen an.';
 
 /** Meldet ein neues Konto mit Namen an und liefert seine Kennung; danach ist „Meine Spiele“ zu sehen. */
 async function signIn(page: Page, name: string): Promise<string> {
@@ -71,6 +72,7 @@ test.describe('erlaubt', () => {
     await startGame(gameId);
     await endGame(gameId, 2);
     await openGame(page);
+    await openSettings(page);
     await copyButton(page).click();
     await expect(dialog(page)).toContainText(
       'Neues Spiel aus ‚Skiurlaub 2027‘ anlegen? Aufgaben und Einstellungen werden übernommen, Mitspieler, Haken und Fotos nicht.',
@@ -82,39 +84,48 @@ test.describe('erlaubt', () => {
     await copyButton(page).click();
     await dialog(page).getByRole('button', { name: 'Kopieren' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Skiurlaub 2027 (Kopie)' })).toBeVisible();
-    // Der Knopf steht ganz unten; der Hinweis oben muss trotzdem zu sehen sein.
+    // Der Knopf steht unten in den Einstellungen; der Hinweis oben im Spiel muss trotzdem zu sehen sein.
     await expect(page.getByText(COPIED)).toBeInViewport();
     await expect(page.getByTestId('brett').getByRole('button', { name: 'Aufgabe 25' })).toBeVisible();
-    await expect(page.getByLabel('Enddatum')).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Spiel starten' })).toBeVisible();
 
+    await openSettings(page);
+    await expect(page.getByLabel('Enddatum')).toHaveValue('');
     await page.getByLabel('Titel').fill('Skiurlaub 2028');
     await page.getByLabel('Titel').blur();
-    await expect(page.getByRole('heading', { level: 1, name: 'Skiurlaub 2028' })).toBeVisible();
     await page.getByLabel('Enddatum').fill('2099-03-12');
+    await closeSettings(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Skiurlaub 2028' })).toBeVisible();
     await page.getByRole('button', { name: 'Zurück' }).click();
     await expect(entry(page, 'Skiurlaub 2028')).toContainText('In Vorbereitung · 5×5 · Du leitest');
     await expect(entry(page, 'Skiurlaub 2027')).toContainText('Beendet');
 
     // Der Hinweis gehört nur zum ersten Öffnen.
     await entry(page, 'Skiurlaub 2028').getByRole('button').click();
-    await expect(page.getByLabel('Enddatum')).toHaveValue('2099-03-12');
     await expect(page.getByText(COPIED)).toHaveCount(0);
+    await openSettings(page);
+    await expect(page.getByLabel('Enddatum')).toHaveValue('2099-03-12');
   });
 
   test('S69 Anna kopiert das laufende Spiel und leitet die Kopie', async ({ page }) => {
     const { gameId, annaId } = await toms5x5(page, 'Anna');
     await startGame(gameId);
     await openGame(page);
+    await openSettings(page);
     await copyButton(page).click();
     await dialog(page).getByRole('button', { name: 'Kopieren' }).click();
     await expect(page.getByText(COPIED)).toBeVisible();
+    await openSettings(page);
     await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible();
+    await closeSettings(page);
     // Nach dem Start hat der Hinweis keinen Zweck mehr.
     await page.getByRole('button', { name: 'Spiel starten' }).click();
     await dialog(page).getByRole('button', { name: 'Starten' }).click();
-    await expect(page.getByRole('button', { name: 'Spiel beenden' })).toBeVisible();
+    await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
     await expect(page.getByText(COPIED)).toHaveCount(0);
+    await openSettings(page);
+    await expect(page.getByRole('button', { name: 'Spiel beenden' })).toBeVisible();
+    await closeSettings(page);
     await page.getByRole('button', { name: 'Zurück' }).click();
     await expect(entry(page, 'Skiurlaub 2027 (Kopie)')).toContainText('Läuft · 5×5 · Du leitest');
     expect(await gamesOf(annaId)).toHaveLength(1);
@@ -123,6 +134,7 @@ test.describe('erlaubt', () => {
   test('ein gerade erst getippter Titel wird vor dem Kopieren gespeichert', async ({ page }) => {
     const { gameId } = await toms5x5(page, 'Tom');
     await openGame(page);
+    await openSettings(page);
     await page.getByLabel('Titel').fill('Skiurlaub am Arlberg');
     // Wie auf dem iPhone: Der Tipp auf den Knopf verlässt das Titelfeld nicht.
     await copyButton(page).evaluate((button: HTMLButtonElement) => button.click());
@@ -138,10 +150,11 @@ test.describe('verboten', () => {
   test('V55 vor dem Start fehlt Anna der Knopf; mit „Aufgaben vorher sichtbar“ ist er da', async ({ page }) => {
     const { gameId } = await toms5x5(page, 'Anna');
     await openGame(page);
-    await expect(page.getByLabel('Titel')).toBeVisible();
+    await openSettings(page);
     await expect(copyButton(page)).toHaveCount(0);
     await adminClient().from('games').update({ tasks_visible_before_start: true }).eq('id', gameId);
     await openGame(page);
+    await openSettings(page);
     await expect(copyButton(page)).toBeVisible();
   });
 });
@@ -156,6 +169,7 @@ test.describe('Grenzfälle', () => {
       await page.setViewportSize({ width: 390, height: 664 });
       await toms5x5(page, 'Tom');
       await openGame(page);
+      await openSettings(page);
       await page.getByLabel('Titel').fill(title);
       if (message === OFFLINE) await context.setOffline(true);
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -171,6 +185,7 @@ test.describe('Grenzfälle', () => {
   test('G54 zweimal schnell auf „Kopieren“ getippt: genau eine Kopie', async ({ page }) => {
     const { tomId } = await toms5x5(page, 'Tom');
     await openGame(page);
+    await openSettings(page);
     await copyButton(page).click();
     await dialog(page).getByRole('button', { name: 'Kopieren' }).evaluate((button: HTMLButtonElement) => {
       button.click();
@@ -199,6 +214,7 @@ test.describe('Grenzfälle', () => {
         gone = true;
         return route.abort('connectionreset');
       });
+      await openSettings(page);
       await copyButton(page).click();
       await dialog(page).getByRole('button', { name: 'Kopieren' }).click();
       await expect(dialog(page).getByRole('alert')).toHaveText(OFFLINE);
@@ -217,6 +233,7 @@ test.describe('Grenzfälle', () => {
   test('G55 ohne Netz: Meldung, keine Kopie', async ({ page, context }) => {
     const { tomId } = await toms5x5(page, 'Tom');
     await openGame(page);
+    await openSettings(page);
     await copyButton(page).click();
     await context.setOffline(true);
     await dialog(page).getByRole('button', { name: 'Kopieren' }).click();

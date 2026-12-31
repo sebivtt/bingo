@@ -4,8 +4,8 @@ import { TITLE_MAX, type Game } from './gameRules';
 // Regeln für „Als Vorlage kopieren“, die ohne Datenbank gelten (Issue #13). Wer kopieren darf und was mitkommt, prüft
 // die Datenbank selbst (supabase/migrations/20261231060000_copy_game.sql).
 
-/** Wortlaut aus dem Issue #13, „Beispiel“. */
-export const COPY_MESSAGES = { copied: 'Kopie angelegt. Pass Titel und Enddatum an.' } as const;
+/** Wortlaut aus dem Issue #13, „Beispiel“; wo man beides ändert, steht seit Issue 133 dabei. */
+export const COPY_MESSAGES = { copied: 'Kopie angelegt. Pass Titel und Enddatum in den Einstellungen an.' } as const;
 
 const SUFFIX = ' (Kopie)';
 

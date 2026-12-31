@@ -1,7 +1,10 @@
 import {
   BOARD_SIZES,
   PROOF_TYPE_LABELS,
+  SETTING_LABELS,
   canHaveFreeCell,
+  endDateText,
+  settingFacts,
   tasksNeeded,
   toggleProofType,
   type GameSettings,
@@ -13,7 +16,10 @@ export type FieldMessage = { field: 'title' | 'settings' | 'endsOn'; text: strin
 
 type Props = {
   settings: GameSettings;
-  /** Größe, Freifeld, Schalter und Voreinstellung; Titel und Enddatum getrennt, weil sie nach dem Start offen bleiben. */
+  /**
+   * Größe, Freifeld, Schalter und Voreinstellung; Titel und Enddatum getrennt, weil sie nach dem Start offen bleiben. Was
+   * nicht mehr geht, steht als Text da (Issue 133).
+   */
   editable: { settings: boolean; titleAndEndDate: boolean };
   message: FieldMessage;
   /** Jede Änderung außer am Titel, z. B. `{ size: 4, freeCell: false }`. */
@@ -53,7 +59,7 @@ export function BoardPreview({ size, freeCell }: { size: number; freeCell: boole
 }
 
 /** Ein Schalter mit Beschriftung daneben. */
-export function Switch(props: { label: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
+export function Switch(props: { label: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="switch">
       <input
@@ -68,27 +74,53 @@ export function Switch(props: { label: string; checked: boolean; disabled: boole
   );
 }
 
+/** Eine Einstellung als Text, z. B. „Größe: 5×5“. */
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <p className="setting-fact">
+      {label}: <strong>{value}</strong>
+    </p>
+  );
+}
+
 /** Titel und Enddatum; beide bleiben nach dem Start änderbar. */
 function TitleField({ settings, editable, message, onTitleInput, onTitleDone }: Props) {
+  const alert = message?.field === 'title' && <Alert id="title-message" text={message.text} />;
+  if (!editable.titleAndEndDate) {
+    return (
+      <>
+        <Fact label="Titel" value={settings.title} />
+        {alert}
+      </>
+    );
+  }
   return (
     <>
       <label htmlFor="game-title">Titel</label>
       <input
         id="game-title"
         value={settings.title}
-        disabled={!editable.titleAndEndDate}
         autoCapitalize="sentences"
         enterKeyHint="done"
         aria-describedby={message?.field === 'title' ? 'title-message' : undefined}
         onChange={(event) => onTitleInput(event.target.value)}
         onBlur={onTitleDone}
       />
-      {message?.field === 'title' && <Alert id="title-message" text={message.text} />}
+      {alert}
     </>
   );
 }
 
 function EndDateField({ settings, editable, message, onChange, minEndDate }: Props) {
+  const alert = message?.field === 'endsOn' && <Alert id="ends-on-message" text={message.text} />;
+  if (!editable.titleAndEndDate) {
+    return (
+      <>
+        <Fact label="Enddatum" value={endDateText(settings.endsOn)} />
+        {alert}
+      </>
+    );
+  }
   return (
     <>
       <label htmlFor="game-ends-on">Enddatum (freiwillig)</label>
@@ -97,12 +129,11 @@ function EndDateField({ settings, editable, message, onChange, minEndDate }: Pro
         type="date"
         min={minEndDate}
         value={settings.endsOn ?? ''}
-        disabled={!editable.titleAndEndDate}
         aria-describedby={message?.field === 'endsOn' ? 'ends-on-message' : undefined}
         onChange={(event) => onChange({ endsOn: event.target.value || null })}
       />
-      {message?.field === 'endsOn' && <Alert id="ends-on-message" text={message.text} />}
-      {editable.titleAndEndDate && settings.endsOn !== null && (
+      {alert}
+      {settings.endsOn !== null && (
         <button type="button" className="secondary" onClick={() => onChange({ endsOn: null })}>
           Enddatum entfernen
         </button>
@@ -111,16 +142,15 @@ function EndDateField({ settings, editable, message, onChange, minEndDate }: Pro
   );
 }
 
-/** Größe, Freifeld, die beiden Schalter und die Voreinstellung für den Nachweis; nach dem Start gesperrt. */
+/** Größe, Freifeld, die beiden Schalter und die Voreinstellung für den Nachweis; nach dem Start als Text. */
 function BoardFields({ settings, editable, message, onChange, showBoardPreview = true }: Props) {
-  const locked = !editable.settings;
+  if (!editable.settings) return settingFacts(settings).map(([label, value]) => <Fact key={label} label={label} value={value} />);
   return (
     <>
-      <label htmlFor="game-size">Größe</label>
+      <label htmlFor="game-size">{SETTING_LABELS.size}</label>
       <select
         id="game-size"
         value={settings.size}
-        disabled={locked}
         onChange={(event) => {
           const size = Number(event.target.value);
           // Bei gerader Größe geht das Freifeld im selben Schritt aus (Szenario G1).
@@ -133,25 +163,23 @@ function BoardFields({ settings, editable, message, onChange, showBoardPreview =
       </select>
       {showBoardPreview && <BoardPreview size={settings.size} freeCell={settings.freeCell} />}
       <Switch
-        label="Freifeld in der Mitte"
+        label={SETTING_LABELS.freeCell}
         checked={settings.freeCell}
-        disabled={locked || !canHaveFreeCell(settings.size)}
+        disabled={!canHaveFreeCell(settings.size)}
         onChange={(freeCell) => onChange({ freeCell })}
       />
       <Switch
-        label="Jeder bekommt eine eigene Anordnung"
+        label={SETTING_LABELS.shufflePerPlayer}
         checked={settings.shufflePerPlayer}
-        disabled={locked}
         onChange={(shufflePerPlayer) => onChange({ shufflePerPlayer })}
       />
       <Switch
-        label="Mitspieler sehen die Aufgaben schon vor dem Start"
+        label={SETTING_LABELS.tasksVisibleBeforeStart}
         checked={settings.tasksVisibleBeforeStart}
-        disabled={locked}
         onChange={(tasksVisibleBeforeStart) => onChange({ tasksVisibleBeforeStart })}
       />
-      <fieldset className="proof-types" disabled={locked}>
-        <legend>Nachweis für neue Felder</legend>
+      <fieldset className="proof-types">
+        <legend>{SETTING_LABELS.defaultProofTypes}</legend>
         {(Object.entries(PROOF_TYPE_LABELS) as [ProofType, string][]).map(([type, label]) => (
           <label key={type} className="switch">
             <input

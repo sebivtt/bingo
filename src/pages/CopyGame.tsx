@@ -16,7 +16,7 @@ export function CopiedNotice({ game }: { game: Game }) {
 
 type Props = {
   game: Game;
-  /** Speichert Eingetipptes, bevor kopiert wird; `false`, wenn das scheitert. Die Meldung steht dann beim Feld. */
+  /** Speichert Eingetipptes, bevor kopiert wird; `false`, wenn das scheitert. Die Meldung am Feld ist dann im Bild. */
   beforeAsking: () => Promise<boolean>;
   onCopied: (gameId: string) => void;
 };
@@ -36,8 +36,6 @@ export function CopyGame({ game, beforeAsking, onCopied }: Props) {
 
   async function ask() {
     if (await beforeAsking()) setAsking(true);
-    // Die Meldung steht oben beim Titel, außerhalb des Bilds; im nächsten Bild des Browsers ist sie gezeichnet (Prüfung M1).
-    else requestAnimationFrame(() => document.querySelector('form [role=alert]')?.scrollIntoView({ block: 'center' }));
   }
 
   async function copy() {

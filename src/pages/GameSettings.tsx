@@ -1,0 +1,342 @@
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { canEnd, isProvisional } from '../lib/bingoRules';
+import { canCopy } from '../lib/copyRules';
+import { deleteGame, updateGame } from '../lib/games';
+import {
+  GAME_MESSAGES,
+  checkTitle,
+  firstAllowedEndDate,
+  isEndDateValid,
+  settingsLine,
+  type Game,
+  type GameSettings,
+  type editableParts,
+} from '../lib/gameRules';
+import type { GameParts } from '../lib/lastState';
+import { guardLeaving } from '../lib/leaving';
+import type { ListedPlayer } from '../lib/players';
+import { CopyGame } from './CopyGame';
+import { EndGame } from './EndGame';
+import { GameSettingsFields, type FieldMessage } from './GameSettingsFields';
+import { InviteCard } from './InviteCard';
+import { Eyebrow } from './Layout';
+import { NotificationsSection } from './NotificationsSection';
+import { LeaveGame, ManagePlayers, type ChangePlayers } from './PlayersSection';
+
+// Der Einstellungsbereich eines Spiels hinter dem Zahnrad (Issue 133).
+
+type Editable = ReturnType<typeof editableParts>;
+
+/** Das Feld, unter dem eine Meldung zu dieser Änderung steht. */
+function fieldOf(change: Partial<GameSettings>): NonNullable<FieldMessage>['field'] {
+  if ('title' in change) return 'title';
+  if ('endsOn' in change) return 'endsOn';
+  return 'settings';
+}
+
+/** Prüft eine Änderung vor dem Speichern; liefert die Meldung oder die bereinigte Änderung. */
+function validate(change: Partial<GameSettings>): { message: string } | { valid: Partial<GameSettings> } {
+  if (change.title !== undefined) {
+    const title = checkTitle(change.title);
+    return title.ok ? { valid: { title: title.title } } : { message: title.message };
+  }
+  if (change.endsOn && !isEndDateValid(change.endsOn, new Date())) return { message: GAME_MESSAGES.endDateNotFuture };
+  return { valid: change };
+}
+
+/** Gibt weiter, ob etwas geklappt hat; bei `false` rückt die Meldung am Feld ins Bild, sobald sie gezeichnet ist (Prüfung zu #13, M1). */
+function useShowMessage() {
+  const [wishes, setWishes] = useState(0);
+  useEffect(() => {
+    if (wishes === 0) return;
+    document.querySelector('#title-message, #settings-message, #ends-on-message')?.scrollIntoView({ block: 'center' });
+  }, [wishes]);
+  return (done: boolean) => {
+    if (!done) setWishes((count) => count + 1);
+    return done;
+  };
+}
+
+/**
+ * Speichert jede Änderung sofort und nacheinander, damit die zuletzt getippte gilt (Szenario G4). Scheitert das
+ * Speichern, bleibt Eingetipptes (Titel, Enddatum) stehen, Schalter und Auswahl springen auf den zuletzt
+ * gespeicherten Stand zurück, damit nichts gespeichert aussieht, was es nicht ist.
+ */
+export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
+  const [draft, setDraft] = useState<GameSettings>(game);
+  const [message, setMessage] = useState<FieldMessage>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  // Der zuletzt gespeicherte Stand; `game` aus dem Zeichnen beim Antippen kann älter sein, wenn ein früheres
+  // Speichern noch unterwegs war (unabhängige Prüfung V2).
+  const saved = useRef(game);
+  const orShowMessage = useShowMessage();
+  // Wie viele Schalter schon zurückgesprungen sind; so fällt auf, wenn es erst beim Verlassen der Seite passiert.
+  const rejected = useRef(0);
+  // Neu geladen, etwa nach einem Funkloch (#40): übernehmen, was hier nicht gerade anders eingegeben ist.
+  useEffect(() => {
+    const old = saved.current;
+    // Was diese Seite selbst gespeichert hat, steht schon da.
+    if (old === game) return;
+    saved.current = game;
+    setDraft((current) => ({ ...current, ...newValues(old, game, current) }));
+  }, [game]);
+
+  /** Speichert eine Änderung; das Ergebnis sagt, ob sie geprüft und gespeichert ist. */
+  function save(change: Partial<GameSettings>): Promise<boolean> {
+    const field = fieldOf(change);
+    const checked = validate(change);
+    if ('message' in checked) {
+      setMessage({ field, text: checked.message });
+      return Promise.resolve(false);
+    }
+    const result = queue.current.then(async () => {
+      const { game: stored, error } = await updateGame(game.id, checked.valid);
+      if (stored) {
+        saved.current = stored;
+        onSaved(stored);
+        // Gespeichert wird ohne Leerzeichen am Rand; sonst sähe der Titel weiter ungespeichert aus (Prüfung M2).
+        setDraft((current) => (current.title === change.title ? { ...current, title: stored.title } : current));
+        setMessage((current) => (current?.field === field ? null : current));
+        return true;
+      }
+      setMessage({ field, text: error ?? '' });
+      if (field === 'settings') {
+        rejected.current += 1;
+        setDraft((current) => ({ ...current, ...pick(saved.current, change) }));
+      }
+      return false;
+    });
+    queue.current = result;
+    return result;
+  }
+
+  function change(next: Partial<GameSettings>) {
+    setDraft((current) => ({ ...current, ...next }));
+    void save(next);
+  }
+
+  function titleDone() {
+    if (draft.title.trim() !== saved.current.title) void save({ title: draft.title });
+  }
+
+  /**
+   * Wartet, bis alles gespeichert ist, und speichert Titel und Enddatum noch einmal, falls sie vom gespeicherten
+   * Stand abweichen: etwa nach einem Funkloch oder wenn das Titelfeld beim Antippen von „Zurück“ nicht verlassen
+   * wurde (Prüfung B1, V1). Ein Schalter, der schon zurückgesprungen ist, hält nichts auf; scheitert er erst jetzt, soll
+   * man die Meldung noch sehen (Issue 133). Bei `false` rückt sie ins Bild.
+   */
+  async function saveTyped(): Promise<boolean> {
+    const before = rejected.current;
+    await queue.current;
+    if (rejected.current > before) return orShowMessage(false);
+    const results = [
+      draft.title.trim() !== saved.current.title ? save({ title: draft.title }) : true,
+      draft.endsOn !== saved.current.endsOn ? save({ endsOn: draft.endsOn }) : true,
+    ];
+    return orShowMessage((await Promise.all(results)).every(Boolean));
+  }
+
+  return { draft, setDraft, message, setMessage, change, titleDone, saveTyped };
+}
+
+/** Werte aus `next` für die Felder, in denen noch der alte Stand steht. */
+function newValues(old: Game, next: Game, draft: GameSettings): Partial<GameSettings> {
+  const untouched = (Object.keys(draft) as (keyof GameSettings)[]).filter(
+    (key) => JSON.stringify(draft[key]) === JSON.stringify(old[key]),
+  );
+  return Object.fromEntries(untouched.map((key) => [key, next[key]]));
+}
+
+/** Die gespeicherten Werte genau der Felder, die eine Änderung betrifft. */
+function pick(game: Game, change: Partial<GameSettings>): Partial<GameSettings> {
+  return Object.fromEntries(Object.keys(change).map((key) => [key, game[key as keyof GameSettings]]));
+}
+
+/**
+ * Ob die Einstellungen offen sind. Sie beginnen oben; `close` führt an die Stelle im Spiel zurück, an der man war. Lässt
+ * sich Eingetipptes nicht speichern, bleiben sie mit der Meldung offen (G92, G93), auch wenn man auf eine Mitteilung
+ * getippt hat; dorthin geht es dann mit dem nächsten gelungenen „Zurück“ (G96).
+ */
+export function useSettingsPage(saveTyped: () => Promise<boolean>) {
+  const [isOpen, setOpen] = useState(false);
+  const scroll = useRef(0);
+  const next = useRef<(() => void) | null>(null);
+  const [saving, setSaving] = useState(false);
+  // Auch beim Aufbau der Seite, damit nach „Spiel beenden“ das Ergebnis zu sehen ist (G95).
+  useLayoutEffect(() => {
+    window.scrollTo(0, isOpen ? 0 : scroll.current);
+  }, [isOpen]);
+
+  /**
+   * Speichert Eingetipptes, etwa vor „Zurück“ und vor dem Kopieren. So lange nimmt die Seite keinen Tipp an: Sonst öffnete
+   * sich bei langsamem Netz eine Rückfrage auf der schon verlassenen Seite und sperrte unsichtbar die App (Prüfung M1).
+   */
+  async function save(): Promise<boolean> {
+    setSaving(true);
+    const done = await saveTyped();
+    setSaving(false);
+    return done;
+  }
+
+  async function close() {
+    if (!(await save())) return;
+    if (next.current) next.current();
+    else setOpen(false);
+  }
+  // Bei jedem Zeichnen neu, damit es das zuletzt Getippte kennt.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    return guardLeaving((leave) => {
+      next.current = leave;
+      void close();
+    });
+  });
+
+  return {
+    isOpen,
+    saving,
+    save,
+    open() {
+      scroll.current = window.scrollY;
+      setOpen(true);
+    },
+    close: () => void close(),
+  };
+}
+
+type DeleteProps = { game: Game; onDeleted: () => void; onError: (message: string) => void };
+
+/** „Spiel löschen“ mit Rückfrage; nur für den Ersteller und nur vor dem Start. */
+function DeleteGame({ game, onDeleted, onError }: DeleteProps) {
+  async function remove() {
+    if (!window.confirm(`Spiel ‚${game.title}‘ wirklich löschen?`)) return;
+    const error = await deleteGame(game.id);
+    if (error) onError(error);
+    else onDeleted();
+  }
+  return (
+    <button type="button" className="danger" onClick={() => void remove()}>
+      Spiel löschen
+    </button>
+  );
+}
+
+type FormProps = { game: Game; editable: Editable; autoSave: ReturnType<typeof useAutoSave> };
+
+/** Abschnitt „Spiel“ für den Ersteller; was `editable` nicht erlaubt, steht als Text da. */
+function SettingsForm({ game, editable, autoSave }: FormProps) {
+  const { draft, setDraft, message, change, titleDone } = autoSave;
+  return (
+    <>
+      <Eyebrow>Spiel</Eyebrow>
+      <form
+        className="card"
+        noValidate
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          titleDone();
+        }}
+      >
+        <GameSettingsFields
+          // Nach dem Ende zählt nur, was gespeichert ist, nicht mehr das halb Getippte.
+          settings={editable.titleAndEndDate ? draft : game}
+          editable={editable}
+          message={message}
+          onChange={change}
+          onTitleInput={(title) => setDraft((current) => ({ ...current, title }))}
+          onTitleDone={titleDone}
+          minEndDate={firstAllowedEndDate(new Date())}
+          showBoardPreview={false}
+        />
+      </form>
+    </>
+  );
+}
+
+/** Was Mitspieler von den Einstellungen sehen (S100): nur, was ihnen das Brett erklärt. */
+function SettingsSummary({ game }: { game: Game }) {
+  return (
+    <section className="card settings-summary">
+      <p>{settingsLine(game, new Date())}</p>
+      {game.shufflePerPlayer && <p>Jeder hat eine eigene Anordnung.</p>}
+    </section>
+  );
+}
+
+type PageProps = {
+  game: Game;
+  loaded: GameParts;
+  userId: string;
+  ended: boolean;
+  editable: Editable;
+  autoSave: ReturnType<typeof useAutoSave>;
+  /** Wartet gerade aufs Speichern. */
+  saving: boolean;
+  /** Speichert Eingetipptes, bevor kopiert wird. */
+  onSave: () => Promise<boolean>;
+  players: ListedPlayer[];
+  onPlayers: ChangePlayers;
+  onRemoved: () => void;
+  onInviteRenewed: (code: string) => void;
+  /** Nach „Spiel beenden“ lädt die Spielseite neu. */
+  onEnded: () => void;
+  /** Ausgetreten oder gelöscht. */
+  onGone: () => void;
+  onCopied: (gameId: string) => void;
+  onBack: () => void;
+};
+
+/** Ganz unten, was sich nicht zurücknehmen lässt: beenden bzw. löschen (Ersteller) oder austreten, solange es das gibt. */
+function FinalAction({ game, userId, ended, editable, autoSave, onEnded, onGone }: PageProps) {
+  if (canEnd(game, userId, new Date())) return <EndGame game={game} onEnded={onEnded} />;
+  if (editable.delete) {
+    return <DeleteGame game={game} onDeleted={onGone} onError={(text) => autoSave.setMessage({ field: 'settings', text })} />;
+  }
+  return game.creatorId === userId || ended ? null : <LeaveGame gameId={game.id} onLeft={onGone} />;
+}
+
+/** Was nur der Ersteller sieht: einladen und Mitspieler verwalten bis zum Spielende, dazu die Einstellungen (S101). */
+function CreatorSections({ game, loaded, ended, editable, autoSave, players, onPlayers, onRemoved, onInviteRenewed }: PageProps) {
+  return (
+    <>
+      {loaded.inviteCode && !ended && (
+        <InviteCard gameId={game.id} code={loaded.inviteCode} title={game.title} onRenewed={onInviteRenewed} />
+      )}
+      {!ended && <ManagePlayers game={game} players={players} onPlayers={onPlayers} onRemoved={onRemoved} />}
+      <SettingsForm game={game} editable={editable} autoSave={autoSave} />
+    </>
+  );
+}
+
+/** Die Einstellungsseite: für den Ersteller alles zum Verwalten, für Mitspieler statt der Einstellungen eine kurze Zeile (S100). */
+export function SettingsPage(props: PageProps) {
+  const { game, loaded, userId, ended } = props;
+  // Bis zum Ende der Nachfrist können noch Bestätigungen und Bingos kommen (Issue 118, G70), danach nichts mehr.
+  const notifying = !ended || isProvisional(game, new Date());
+  return (
+    <div className="settings" inert={props.saving}>
+      <button type="button" className="back" onClick={props.onBack}>
+        Zurück
+      </button>
+      <h1>Einstellungen</h1>
+      {game.creatorId === userId ? <CreatorSections {...props} /> : <SettingsSummary game={game} />}
+      {notifying && loaded.notifications && (
+        <NotificationsSection gameId={game.id} userId={userId} settings={loaded.notifications} />
+      )}
+      {canCopy(game, userId) && <CopyGame game={game} beforeAsking={props.onSave} onCopied={props.onCopied} />}
+      <FinalAction {...props} />
+    </div>
+  );
+}
+
+/** Das Zahnrad oben im Spiel. Selbst gezeichnet, wie die Zeichen für die Nachweise. */
+export function SettingsButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="settings-button" aria-label="Einstellungen" onClick={onClick}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9.9 5.3L10.1 2.2L13.9 2.2L14.1 5.3L15.3 5.8L17.6 3.7L20.3 6.4L18.2 8.7L18.7 9.9L21.8 10.1L21.8 13.9L18.7 14.1L18.2 15.3L20.3 17.6L17.6 20.3L15.3 18.2L14.1 18.7L13.9 21.8L10.1 21.8L9.9 18.7L8.7 18.2L6.4 20.3L3.7 17.6L5.8 15.3L5.3 14.1L2.2 13.9L2.2 10.1L5.3 9.9L5.8 8.7L3.7 6.4L6.4 3.7L8.7 5.8z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    </button>
+  );
+}

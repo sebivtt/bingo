@@ -6,6 +6,7 @@ import { ownersOf, signIn, stored, useIphone } from '../support/iphone';
 import { addPlayer, adminClient, createAccount, createGameFor, uniqueEmail } from '../support/local-supabase';
 import { PUBLIC_KEY } from '../support/notification-key';
 import { fakePhone } from '../support/push';
+import { closeSettings, openSettings } from '../support/settings';
 
 const NOT_INSTALLED = 'Mitteilungen gibt es nur, wenn die App auf dem Home-Bildschirm liegt.';
 const DENIED = 'Mitteilungen sind ausgeschaltet. Du kannst sie in den iPhone-Einstellungen unter Mitteilungen → Pisten-Bingo einschalten.';
@@ -22,7 +23,17 @@ async function openMailLink(page: Page, email: string, name: string) {
   await expect(page.getByRole('heading', { name: `Hallo ${name}`, exact: true })).toBeVisible();
 }
 
-const openGame = (page: Page) => page.getByRole('button', { name: /^Skiurlaub 2027/ }).click();
+/** Öffnet das Spiel und darin die Einstellungen mit „Meine Mitteilungen“ (seit #133 hinter dem Zahnrad). */
+async function openGame(page: Page) {
+  await page.getByRole('button', { name: /^Skiurlaub 2027/ }).click();
+  await openSettings(page);
+}
+
+/** Aus den Einstellungen zurück bis „Meine Spiele“. */
+async function backHome(page: Page) {
+  await closeSettings(page);
+  await page.getByRole('button', { name: 'Zurück' }).click();
+}
 
 /** Toms Spiel mit Anna und Ben; in der App ist Anna angemeldet und hat das Spiel offen. */
 async function annaInGame(page: Page) {
@@ -92,7 +103,7 @@ test('V59, G63 Abmelden löscht die Zustelladresse; wer sich danach anmeldet, sc
   const { benEmail, ben } = await annaInGame(page);
   await turnOn(page).click();
   await expect(section(page).getByText(ON)).toBeVisible();
-  await page.getByRole('button', { name: 'Zurück' }).click();
+  await backHome(page);
   await page.getByRole('button', { name: 'Abmelden' }).click();
   await expect.poll(() => ownersOf(phone.endpoint)).toEqual([]);
   await expect.poll(() => stored(page, 'subscribed')).toBeNull();
@@ -110,7 +121,7 @@ test('G62 beim Abmelden ohne Netz löst das iPhone seine Zustelladresse selbst a
   await annaInGame(page);
   await turnOn(page).click();
   await expect(section(page).getByText(ON)).toBeVisible();
-  await page.getByRole('button', { name: 'Zurück' }).click();
+  await backHome(page);
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Abmelden' }).click();
   await expect(page.getByLabel('Deine Mail-Adresse')).toBeVisible();
@@ -135,7 +146,7 @@ test('ohne Netz bleibt es beim Knopf und beim alten Schalter, mit Meldung', asyn
 test('S74 ein Tipp auf die Mitteilung wechselt in der offenen App zum Spiel', async ({ page }) => {
   await useIphone(page);
   const { gameId } = await annaInGame(page);
-  await page.getByRole('button', { name: 'Zurück' }).click();
+  await backHome(page);
   await expect(page.getByRole('heading', { name: 'Hallo Anna' })).toBeVisible();
   // So meldet es der Service Worker (public/sw.js); dass er das tut, prüft tests/unit/mitteilungen-regeln.test.ts.
   await page.evaluate((path) => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { open: path } })), `/spiel/${gameId}`);
@@ -184,7 +195,6 @@ test.describe('ohne Service Worker, damit der Test Antworten austauschen kann', 
     await page.goto('/');
     await signIn(page, email, 'Tom');
     await openGame(page);
-    await expect(page.getByText('Einstellungen', { exact: true })).toBeVisible();
     await expect(section(page)).toHaveCount(0);
   });
 
@@ -195,7 +205,9 @@ test.describe('ohne Service Worker, damit der Test Antworten austauschen kann', 
     await page.goto('/');
     await signIn(page, email, 'Tom');
     await openGame(page);
+    await closeSettings(page);
     await expect(page.getByTestId('brett')).toBeVisible();
+    await openSettings(page);
     await expect(section(page)).toHaveCount(0);
   });
 
@@ -226,7 +238,7 @@ test.describe('ohne Service Worker, damit der Test Antworten austauschen kann', 
     await pretendWorker(page);
     await annaInGame(page);
     await page.evaluate(() => localStorage.setItem('iphone.subscribed', 'yes'));
-    await page.getByRole('button', { name: 'Zurück' }).click();
+    await backHome(page);
     await page.getByRole('button', { name: 'Abmelden' }).click();
     await expect.poll(() => stored(page, 'subscribed')).toBeNull();
   });

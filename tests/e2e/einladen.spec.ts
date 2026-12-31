@@ -12,6 +12,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { settingsButton } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const SIGNED_OUT = 'Du wurdest zu einem Bingo eingeladen. Melde dich an, um mitzuspielen.';
@@ -54,7 +55,7 @@ async function tomsGame(fields: Record<string, unknown> = {}): Promise<{ gameId:
 /** Die Seite eines Spiels ist offen; vor dem Start sehen Mitspieler statt des Bretts „Tom bereitet das Brett noch vor.“ */
 async function expectGamePage(page: Page, title = 'Skiurlaub 2027') {
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-  await expect(page.getByText('Einstellungen')).toBeVisible();
+  await expect(settingsButton(page)).toBeVisible();
 }
 
 async function expectNoSideScroll(page: Page) {
@@ -75,7 +76,8 @@ test.describe('einladen', () => {
     const code = await codeOf(gameId);
     await page.reload();
     await page.getByRole('listitem').filter({ hasText: 'Skiurlaub 2027' }).getByRole('button').click();
-    await expect(page.getByText(`Code für die App: ${code}`)).toBeVisible();
+    // Vor dem Start steht der Code im Spiel und noch einmal in den Einstellungen (#133).
+    await expect(page.getByText(`Code für die App: ${code}`).filter({ visible: true })).toBeVisible();
     await expectNoSideScroll(page);
     await page.getByRole('button', { name: 'Einladen' }).click();
     const shared = await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared);
@@ -347,7 +349,7 @@ test.describe('Befunde der unabhängigen Prüfung', () => {
       await page.getByRole('button', { name: 'Nochmal versuchen' }).waitFor();
       await page.unroute(/\/rest\/v1\/game_invites/);
       await page.getByRole('button', { name: 'Nochmal versuchen' }).click();
-      await expect(page.getByText(`Code für die App: ${code}`)).toBeVisible();
+      await expect(page.getByText(`Code für die App: ${code}`).filter({ visible: true })).toBeVisible();
       await page.getByRole('button', { name: 'Link kopieren' }).click();
       await expect(page.getByRole('alert')).toBeVisible();
       await page.getByRole('button', { name: 'Link kopieren' }).click();

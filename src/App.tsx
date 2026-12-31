@@ -10,6 +10,7 @@ import {
   type PendingSignIn,
 } from './lib/auth';
 import { loadPendingInvite, storePendingInvite, takeInviteFromAddress } from './lib/invites';
+import { leaveSafely } from './lib/leaving';
 import { loadPendingGame, storePendingGame, takeGameFromAddress } from './lib/gameLink';
 import { connectionSlow, onReconnect, useConnectionWatch } from './lib/connection';
 import { clearQueue, startQueue } from './lib/queue';
@@ -190,7 +191,8 @@ function useView() {
     setView(next);
   };
   // Tipp auf eine Mitteilung bei offener App (Issue 117). Die Zahl lädt das Spiel auch dann neu, wenn es schon offen ist.
-  useEffect(() => onNotificationTap((link) => go({ page: 'game', ...link, tap: Date.now() })), []);
+  // Halb Getipptes in den Einstellungen wird vorher gespeichert (Issue 133, G96).
+  useEffect(() => onNotificationTap((link) => leaveSafely(() => go({ page: 'game', ...link, tap: Date.now() }))), []);
   return { view, go };
 }
 

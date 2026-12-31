@@ -17,6 +17,15 @@ export const PROOF_TYPE_LABELS: Record<ProofType, string> = {
   confirmation: 'Bestätigung',
 };
 
+/** Bezeichnungen der Einstellungen, die nach dem Start feststehen; am Feld wie als Text (Issues #32 und 133). */
+export const SETTING_LABELS = {
+  size: 'Größe',
+  freeCell: 'Freifeld in der Mitte',
+  shufflePerPlayer: 'Jeder bekommt eine eigene Anordnung',
+  tasksVisibleBeforeStart: 'Mitspieler sehen die Aufgaben schon vor dem Start',
+  defaultProofTypes: 'Nachweis für neue Felder',
+} as const;
+
 /** Was der Ersteller an einem Spiel einstellt; `endsOn` als `JJJJ-MM-TT`. */
 export type GameSettings = {
   title: string;
@@ -142,6 +151,30 @@ export function summaryLine(game: Game, userId: string, now: Date, winner: strin
   const parts = [statusLabel(game, now), ...(winner ? [winner] : []), `${game.size}×${game.size}`];
   if (game.creatorId === userId) parts.push('Du leitest');
   return parts.join(' · ');
+}
+
+/** Was Mitspieler statt der Einstellungen sehen: Größe und Zustand, z. B. „5×5 · läuft bis 12.03.“ (Issue 133, S100). */
+export function settingsLine(game: Game, now: Date): string {
+  const status = statusLabel(game, now);
+  return `${game.size}×${game.size} · ${status.charAt(0).toLowerCase()}${status.slice(1)}`;
+}
+
+const yesNo = (value: boolean) => (value ? 'Ja' : 'Nein');
+
+/** Was der Ersteller nach dem Start nicht mehr ändern kann, als Bezeichnung und Wert (Issue 133). */
+export function settingFacts(settings: GameSettings): [label: string, value: string][] {
+  return [
+    [SETTING_LABELS.size, `${settings.size}×${settings.size}`],
+    [SETTING_LABELS.freeCell, yesNo(settings.freeCell)],
+    [SETTING_LABELS.shufflePerPlayer, yesNo(settings.shufflePerPlayer)],
+    [SETTING_LABELS.tasksVisibleBeforeStart, yesNo(settings.tasksVisibleBeforeStart)],
+    [SETTING_LABELS.defaultProofTypes, settings.defaultProofTypes.map((type) => PROOF_TYPE_LABELS[type]).join(', ')],
+  ];
+}
+
+/** Enddatum als Text mit Jahr, z. B. „12.03.2027“; ohne eins „keins“. */
+export function endDateText(endsOn: string | null): string {
+  return endsOn === null ? 'keins' : endsOn.split('-').reverse().join('.');
 }
 
 const STATUS_ORDER: Record<GameStatus, number> = { running: 0, preparation: 1, ended: 2 };

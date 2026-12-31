@@ -11,6 +11,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { openTab } from '../support/tabs';
+import { closeSettings, openSettings } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const REMOVE_BEN = 'Ben entfernen? Sein Stand und seine Beweise werden gelöscht.';
@@ -53,6 +54,9 @@ function entry(page: Page, list: 'Mitspieler' | 'Entfernt' | 'Rangliste', name: 
   return page.getByRole('list', { name: list }).getByRole('listitem').filter({ hasText: name });
 }
 
+/** Der Code, der gerade zu sehen ist; vor dem Start steht er im Spiel und in den Einstellungen (#133). */
+const shownCode = (page: Page, code: string) => page.getByText(`Code für die App: ${code}`).filter({ visible: true });
+
 /** Bestätigt die nächste Rückfrage und hält ihren Wortlaut fest. */
 function acceptNextDialog(page: Page): { question: () => string } {
   let question = '';
@@ -87,6 +91,7 @@ test.describe('Mitspieler sehen', () => {
     await gameWithAnnaAndBen(page, 'Anna');
     await openGame(page);
     for (const name of ['Tom', 'Anna', 'Ben']) await expect(entry(page, 'Mitspieler', name)).toBeVisible();
+    await openSettings(page);
     await expect(page.getByRole('button', { name: 'Entfernen' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Link erneuern' })).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Entfernt' })).toHaveCount(0);
@@ -98,6 +103,7 @@ test.describe('Mitspieler sehen', () => {
   test('V9 Tom sieht „Entfernen“ bei allen außer sich selbst und kein „Austreten“', async ({ page }) => {
     await gameWithAnnaAndBen(page, 'Tom');
     await openGame(page);
+    await openSettings(page);
     await expect(entry(page, 'Mitspieler', 'Ben').getByRole('button', { name: 'Entfernen' })).toBeVisible();
     await expect(entry(page, 'Mitspieler', 'Anna').getByRole('button', { name: 'Entfernen' })).toBeVisible();
     await expect(entry(page, 'Mitspieler', 'Tom').getByRole('button', { name: 'Entfernen' })).toHaveCount(0);
@@ -110,6 +116,7 @@ test.describe('verwalten (Ersteller)', () => {
   test('M2 und M4 Tom entfernt Ben mit Rückfrage und lässt ihn wieder zu', async ({ page }) => {
     const { gameId, benId } = await gameWithAnnaAndBen(page, 'Tom');
     await openGame(page);
+    await openSettings(page);
     const dialog = acceptNextDialog(page);
     await entry(page, 'Mitspieler', 'Ben').getByRole('button', { name: 'Entfernen' }).click();
     await expect(entry(page, 'Entfernt', 'Ben')).toBeVisible();
@@ -127,6 +134,7 @@ test.describe('verwalten (Ersteller)', () => {
   test('M2 bricht Tom die Rückfrage ab, bleibt Ben dabei', async ({ page }) => {
     const { gameId, benId } = await gameWithAnnaAndBen(page, 'Tom');
     await openGame(page);
+    await openSettings(page);
     page.once('dialog', (dialog) => void dialog.dismiss());
     await entry(page, 'Mitspieler', 'Ben').getByRole('button', { name: 'Entfernen' }).click();
     await expect(entry(page, 'Mitspieler', 'Ben')).toBeVisible();
@@ -137,14 +145,15 @@ test.describe('verwalten (Ersteller)', () => {
     const { gameId } = await gameWithAnnaAndBen(page, 'Tom');
     const oldCode = await codeOf(gameId);
     await openGame(page);
-    await expect(page.getByText(`Code für die App: ${oldCode}`)).toBeVisible();
+    await openSettings(page);
+    await expect(shownCode(page, oldCode)).toBeVisible();
     const dialog = acceptNextDialog(page);
     await page.getByRole('button', { name: 'Link erneuern' }).click();
     await expect(page.getByText(`Code für die App: ${oldCode}`)).toHaveCount(0);
     expect(dialog.question()).toBe(RENEW);
     const newCode = await codeOf(gameId);
     expect(newCode).not.toBe(oldCode);
-    await expect(page.getByText(`Code für die App: ${newCode}`)).toBeVisible();
+    await expect(shownCode(page, newCode)).toBeVisible();
     await expect(entry(page, 'Mitspieler', 'Ben')).toBeVisible();
   });
 
@@ -155,7 +164,9 @@ test.describe('verwalten (Ersteller)', () => {
     await endGame(gameId);
     await openGame(page);
     await expect(page.getByTestId('brett')).toBeVisible();
+    await openSettings(page);
     for (const name of [/entfernen/i, /wieder zulassen/i, 'Austreten']) await expect(page.getByRole('button', { name })).toHaveCount(0);
+    await closeSettings(page);
     // Seit #132 stehen nach dem Start alle nur noch in der Rangliste.
     await openTab(page, 'Rangliste');
     await expect(entry(page, 'Rangliste', 'Anna')).toBeVisible();
@@ -167,6 +178,7 @@ test.describe('austreten (Mitspieler)', () => {
   test('M5 Anna tritt mit Rückfrage aus und ist zurück bei „Meine Spiele“ ohne das Spiel', async ({ page }) => {
     const { gameId, annaId } = await gameWithAnnaAndBen(page, 'Anna');
     await openGame(page);
+    await openSettings(page);
     const dialog = acceptNextDialog(page);
     await page.getByRole('button', { name: 'Austreten' }).click();
     await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
@@ -180,7 +192,9 @@ test.describe('austreten (Mitspieler)', () => {
     await endGame(gameId);
     await openGame(page);
     await expect(page.getByTestId('brett')).toBeVisible();
+    await openSettings(page);
     await expect(page.getByRole('button', { name: 'Austreten' })).toHaveCount(0);
+    await closeSettings(page);
     await openTab(page, 'Rangliste');
     await expect(entry(page, 'Rangliste', 'Tom')).toBeVisible();
   });
@@ -205,6 +219,7 @@ test.describe('ohne Netz', () => {
     const { gameId, benId } = await gameWithAnnaAndBen(page, 'Tom');
     const code = await codeOf(gameId);
     await openGame(page);
+    await openSettings(page);
     await context.setOffline(true);
     page.on('dialog', (dialog) => void dialog.accept());
     await entry(page, 'Mitspieler', 'Ben').getByRole('button', { name: 'Entfernen' }).click();
@@ -212,7 +227,7 @@ test.describe('ohne Netz', () => {
     await expect(entry(page, 'Mitspieler', 'Ben')).toBeVisible();
     await page.getByRole('button', { name: 'Link erneuern' }).click();
     await expect(page.getByText(OFFLINE).nth(1)).toBeVisible();
-    await expect(page.getByText(`Code für die App: ${code}`)).toBeVisible();
+    await expect(shownCode(page, code)).toBeVisible();
     await context.setOffline(false);
     expect(await playersOf(gameId)).toContain(benId);
     expect(await codeOf(gameId)).toBe(code);
@@ -221,12 +236,14 @@ test.describe('ohne Netz', () => {
   test('G5 Austreten ohne Netz: Meldung, Anna bleibt im Spiel', async ({ page, context }) => {
     const { gameId, annaId } = await gameWithAnnaAndBen(page, 'Anna');
     await openGame(page);
+    await openSettings(page);
     await context.setOffline(true);
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Austreten' }).click();
     await expect(page.getByText(OFFLINE)).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Skiurlaub 2027', exact: true })).toBeVisible();
     await context.setOffline(false);
+    await closeSettings(page);
+    await expect(page.getByRole('heading', { name: 'Skiurlaub 2027', exact: true })).toBeVisible();
     expect(await playersOf(gameId)).toContain(annaId);
   });
 });
@@ -235,6 +252,7 @@ test.describe('Befunde der unabhängigen Prüfung', () => {
   test('B2 Anna ist schon ausgetreten, Tom tippt noch „Entfernen“: Anna verschwindet, keine Fehlermeldung', async ({ page }) => {
     const { gameId, annaId } = await gameWithAnnaAndBen(page, 'Tom');
     await openGame(page);
+    await openSettings(page);
     await adminClient().from('players').delete().eq('game_id', gameId).eq('user_id', annaId);
     page.once('dialog', (dialog) => void dialog.accept());
     await entry(page, 'Mitspieler', 'Anna').getByRole('button', { name: 'Entfernen' }).click();
@@ -251,6 +269,7 @@ test.describe('Befunde der unabhängigen Prüfung', () => {
       const { gameId } = await gameWithAnnaAndBen(page, 'Tom');
       const oldCode = await codeOf(gameId);
       await openGame(page);
+      await openSettings(page);
       // Die Anfrage kommt bei der Datenbank an, die Antwort aber nicht beim Gerät (Funkloch).
       await page.route(/\/rest\/v1\/rpc\/renew_invite/, async (route) => {
         await route.fetch();
@@ -259,7 +278,7 @@ test.describe('Befunde der unabhängigen Prüfung', () => {
       page.once('dialog', (dialog) => void dialog.accept());
       await page.getByRole('button', { name: 'Link erneuern' }).click();
       await expect.poll(() => codeOf(gameId)).not.toBe(oldCode);
-      await expect(page.getByText(`Code für die App: ${await codeOf(gameId)}`)).toBeVisible();
+      await expect(shownCode(page, await codeOf(gameId))).toBeVisible();
       await expect(page.getByText(`Code für die App: ${oldCode}`)).toHaveCount(0);
     });
   });

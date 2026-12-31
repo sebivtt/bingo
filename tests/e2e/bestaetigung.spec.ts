@@ -16,6 +16,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { openTab } from '../support/tabs';
+import { closeSettings, openSettings } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const LIFT = 'Als Erster am Lift';
@@ -245,9 +246,11 @@ test.describe('Anna fragt', () => {
   test('Tom entfernt Ben und öffnet dann ein Feld: Ben steht nicht mehr zur Auswahl', async ({ page }) => {
     await runningGame(page, 'Tom');
     await openGame(page);
+    await openSettings(page);
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Ben entfernen' }).click();
     await expect(page.getByRole('button', { name: 'Ben wieder zulassen' })).toBeVisible();
+    await closeSettings(page);
     await lift(page).click();
     await expect(card(page).getByRole('option')).toHaveText(['Keine Angabe', 'Anna', 'Carla']);
   });

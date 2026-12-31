@@ -20,6 +20,7 @@ import {
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
 import { openTab } from '../support/tabs';
+import { openSettings } from '../support/settings';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
 const test = base.extend({ serviceWorkers: 'block' });
@@ -86,6 +87,7 @@ test('S64 Tom beendet das Spiel: Hinweis mit Datum oben im Spiel und in „Meine
   await addEvidence(page, gameId, ben, 1);
   await openGame(page);
   await expect(page.getByText(ANY_NOTICE)).toHaveCount(0);
+  await openSettings(page);
   await page.getByRole('button', { name: 'Spiel beenden' }).click();
   await page.getByRole('button', { name: 'Beenden', exact: true }).click();
   await expect(page.getByText(notice(30))).toBeVisible();

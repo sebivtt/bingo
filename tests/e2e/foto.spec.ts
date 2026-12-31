@@ -19,6 +19,7 @@ import {
 } from '../support/local-supabase';
 import { LOCATION_MARK, cameraPhoto, heicPhoto, shortVideo } from '../support/photo';
 import { openTab } from '../support/tabs';
+import { closeSettings, openSettings } from '../support/settings';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
 const test = base.extend({ serviceWorkers: 'block' });
@@ -382,10 +383,10 @@ test.describe('die anderen', () => {
     await openGame(page);
     await openTab(page, 'Verlauf');
     await expect(entries(page)).toHaveCount(1);
-    await openTab(page, 'Brett');
+    await openSettings(page);
     page.on('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Anna entfernen' }).click();
-    await openTab(page, 'Verlauf');
+    await closeSettings(page);
     await expect(feed(page)).toBeVisible();
     await expect(entries(page)).toHaveCount(0);
     await expect.poll(() => filesOf(gameId)).toEqual([]);

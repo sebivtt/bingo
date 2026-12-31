@@ -13,6 +13,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { withoutSavedState } from '../support/saved-state';
+import { closeSettings, openSettings } from '../support/settings';
 
 const EMPTY = 'Noch keine Spiele. Leg eins an oder lass dich einladen.';
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
@@ -51,10 +52,10 @@ async function gamesOf(userId: string) {
   return data ?? [];
 }
 
-/** Öffnet die Einstellungen eines Spiels aus „Meine Spiele“. */
-async function openGame(page: Page, title: string) {
+/** Öffnet ein Spiel aus „Meine Spiele“ und darin die Einstellungen (seit #133 hinter dem Zahnrad). */
+async function openGameSettings(page: Page, title: string) {
   await entry(page, title).getByRole('button').click();
-  await expect(page.getByLabel('Titel')).toBeVisible();
+  await openSettings(page);
 }
 
 /** Speichert ein Textfeld wie beim Weitertippen in ein anderes Feld. */
@@ -87,8 +88,10 @@ test.describe('erlaubt', () => {
     await page.getByLabel('Größe').selectOption('5');
     await page.getByRole('button', { name: 'Spiel anlegen' }).click();
 
-    // Nach dem Anlegen stehen die Einstellungen des neuen Spiels da.
+    // Nach dem Anlegen steht das neue Spiel da.
+    await openSettings(page);
     await expect(page.getByLabel('Titel')).toHaveValue('Skiurlaub 2027');
+    await closeSettings(page);
     await page.getByRole('button', { name: 'Zurück' }).click();
     await expect(entry(page, 'Skiurlaub 2027')).toContainText('In Vorbereitung · 5×5 · Du leitest');
     await expect(page.getByText(EMPTY)).toHaveCount(0);
@@ -115,6 +118,7 @@ test.describe('erlaubt', () => {
     await proof(page, 'Bestätigung').check();
     await page.getByLabel('Enddatum (freiwillig)').fill(berlinDate(97));
     await page.getByRole('button', { name: 'Spiel anlegen' }).click();
+    await openSettings(page);
     await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible();
 
     expect(await gamesOf(tomId)).toMatchObject([
@@ -139,7 +143,7 @@ test.describe('erlaubt', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await page.getByLabel('Enddatum (freiwillig)').fill(berlinDate(97));
     await expect.poll(async () => (await gamesOf(tomId))[0]?.ends_on).toBe(berlinDate(97));
     await page.getByRole('button', { name: 'Enddatum entfernen' }).click();
@@ -151,7 +155,7 @@ test.describe('erlaubt', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await fillAndLeave(page, 'Titel', 'Skiurlaub 2027 am Arlberg');
     await proof(page, 'Bestätigung').check();
     await page.getByLabel('Jeder bekommt eine eigene Anordnung').uncheck();
@@ -164,6 +168,7 @@ test.describe('erlaubt', () => {
         shuffle_per_player: false,
         tasks_visible_before_start: true,
       });
+    await closeSettings(page);
     await page.getByRole('button', { name: 'Zurück' }).click();
     await expect(entry(page, 'Skiurlaub 2027 am Arlberg')).toBeVisible();
   });
@@ -172,7 +177,7 @@ test.describe('erlaubt', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
 
     // Erst abbrechen: Das Spiel bleibt.
     page.once('dialog', (dialog) => void dialog.dismiss());
@@ -196,7 +201,7 @@ test.describe('erlaubt', () => {
     await startGame(gameId);
     await page.reload();
     await expect(entry(page, 'Skiurlaub 2027')).toContainText('Läuft · 5×5 · Du leitest');
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await fillAndLeave(page, 'Titel', 'Skiurlaub läuft');
     await page.getByLabel('Enddatum (freiwillig)').fill(berlinDate(7));
     await expect.poll(async () => (await gamesOf(tomId))[0]?.ends_on).toBe(berlinDate(7));
@@ -222,28 +227,17 @@ test.describe('erlaubt', () => {
 });
 
 test.describe('verboten', () => {
-  test('V1, N5 Anna sieht die Einstellungen von Toms Spiel, ändert und löscht aber nichts', async ({ page }) => {
+  test('V1, N5 Anna sieht von Toms Einstellungen nur eine kurze Zeile (#133), ändert und löscht nichts', async ({ page }) => {
     const tomId = await createAccount(uniqueEmail('tom'), 'Tom');
     const gameId = await createGameFor(tomId, { free_cell: true, ends_on: berlinDate(30) });
     await addPlayer(gameId, await signIn(page, 'Anna'));
     await page.reload();
     await expect(entry(page, 'Skiurlaub 2027')).toContainText('In Vorbereitung · 5×5');
     await expect(entry(page, 'Skiurlaub 2027')).not.toContainText('Du leitest');
-    await openGame(page, 'Skiurlaub 2027');
-    for (const label of [
-      'Titel',
-      'Größe',
-      'Freifeld in der Mitte',
-      'Jeder bekommt eine eigene Anordnung',
-      'Mitspieler sehen die Aufgaben schon vor dem Start',
-      'Enddatum (freiwillig)',
-    ]) {
-      await expect(page.getByLabel(label), label).toBeDisabled();
-    }
-    for (const label of ['Keiner', 'Foto', 'Video', 'Bestätigung'] as const) {
-      await expect(proof(page, label), label).toBeDisabled();
-    }
-    await expect(page.getByLabel('Freifeld in der Mitte')).toBeChecked();
+    await openGameSettings(page, 'Skiurlaub 2027');
+    await expect(page.getByText('5×5 · in Vorbereitung', { exact: true })).toBeVisible();
+    await expect(page.getByText('Jeder hat eine eigene Anordnung.')).toBeVisible();
+    await expect(page.locator('input:not([role=switch]), select, fieldset')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Spiel löschen' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Enddatum entfernen' })).toHaveCount(0);
   });
@@ -252,19 +246,19 @@ test.describe('verboten', () => {
     const tomId = await signIn(page, 'Tom');
     await startGame(await createGameFor(tomId));
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await expect(page.getByLabel('Titel')).toBeEnabled();
     await expect(page.getByLabel('Enddatum (freiwillig)')).toBeEnabled();
-    for (const label of [
-      'Größe',
-      'Freifeld in der Mitte',
-      'Jeder bekommt eine eigene Anordnung',
-      'Mitspieler sehen die Aufgaben schon vor dem Start',
-    ]) {
-      await expect(page.getByLabel(label), label).toBeDisabled();
-    }
-    for (const label of ['Keiner', 'Foto', 'Video', 'Bestätigung'] as const) {
-      await expect(proof(page, label), label).toBeDisabled();
+    // Seit #133 als Text statt als gesperrtes Feld.
+    for (const [label, value] of [
+      ['Größe', '5×5'],
+      ['Freifeld in der Mitte', 'Nein'],
+      ['Jeder bekommt eine eigene Anordnung', 'Ja'],
+      ['Mitspieler sehen die Aufgaben schon vor dem Start', 'Nein'],
+      ['Nachweis für neue Felder', 'Keiner'],
+    ] as const) {
+      await expect(page.getByText(`${label}: ${value}`, { exact: true })).toBeVisible();
+      await expect(page.getByLabel(label), label).toHaveCount(0);
     }
     await expect(page.getByRole('button', { name: 'Spiel löschen' })).toHaveCount(0);
   });
@@ -274,9 +268,10 @@ test.describe('verboten', () => {
     await endGame(await createGameFor(tomId), 2);
     await page.reload();
     await expect(entry(page, 'Skiurlaub 2027')).toContainText('Beendet · Sieger nach Punkten: Tom · 5×5 · Du leitest');
-    await openGame(page, 'Skiurlaub 2027');
-    await expect(page.getByLabel('Titel')).toBeDisabled();
-    await expect(page.getByLabel('Enddatum (freiwillig)')).toBeDisabled();
+    await openGameSettings(page, 'Skiurlaub 2027');
+    await expect(page.getByText('Titel: Skiurlaub 2027', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Enddatum: \d\d\.\d\d\.\d{4}$/)).toBeVisible();
+    await expect(page.locator('input:not([role=switch]), select, fieldset')).toHaveCount(0);
   });
 
   test('V4 leerer oder zu langer Titel: Meldung, nichts gespeichert, Eingabe bleibt', async ({ page }) => {
@@ -293,6 +288,7 @@ test.describe('verboten', () => {
     // Auch beim Ändern eines bestehenden Spiels.
     await page.getByLabel('Titel').fill('Skiurlaub 2027');
     await page.getByRole('button', { name: 'Spiel anlegen' }).click();
+    await openSettings(page);
     await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible();
     await fillAndLeave(page, 'Titel', '');
     await expect(page.getByRole('alert')).toHaveText('Bitte gib einen Titel ein.');
@@ -303,7 +299,7 @@ test.describe('verboten', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await page.getByLabel('Enddatum (freiwillig)').fill(berlinDate(0));
     await expect(page.getByRole('alert')).toHaveText('Das Enddatum muss in der Zukunft liegen.');
     await page.getByLabel('Enddatum (freiwillig)').fill(berlinDate(-3));
@@ -319,7 +315,7 @@ test.describe('mehrere Nachweise (Nachtrag vom 05.12.2026)', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     expect(await checkedProofs(page)).toEqual(['Keiner']);
     await proof(page, 'Foto').check();
     await expect.poll(() => checkedProofs(page)).toEqual(['Foto']);
@@ -335,7 +331,7 @@ test.describe('mehrere Nachweise (Nachtrag vom 05.12.2026)', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId, { default_proof_types: ['photo'] });
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await proof(page, 'Foto').uncheck();
     await expect.poll(() => checkedProofs(page)).toEqual(['Keiner']);
     await expect.poll(async () => (await gamesOf(tomId))[0]?.default_proof_types).toEqual(['none']);
@@ -345,7 +341,7 @@ test.describe('mehrere Nachweise (Nachtrag vom 05.12.2026)', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await context.setOffline(true);
     // Antippen statt check(): Das Häkchen springt so schnell zurück, dass check() das als Fehlschlag wertet.
     await proof(page, 'Video').click();
@@ -361,11 +357,12 @@ test.describe('Grenzfälle', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId, { free_cell: true });
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await expect(page.getByLabel('Freifeld in der Mitte')).toBeChecked();
     await page.getByLabel('Größe').selectOption('4');
     await expect(page.getByLabel('Freifeld in der Mitte')).not.toBeChecked();
     await expect(page.getByLabel('Freifeld in der Mitte')).toBeDisabled();
+    await closeSettings(page);
     await expect(page.getByText('Nötig sind 16 Aufgaben.')).toBeVisible();
     await expect.poll(async () => (await gamesOf(tomId))[0]).toMatchObject({ size: 4, free_cell: false });
   });
@@ -385,6 +382,7 @@ test.describe('Grenzfälle', () => {
     await expect(page.getByLabel('Größe')).toHaveValue('6');
     await context.setOffline(false);
     await page.getByRole('button', { name: 'Spiel anlegen' }).click();
+    await openSettings(page);
     await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible();
     expect(await gamesOf(tomId)).toHaveLength(1);
   });
@@ -393,7 +391,7 @@ test.describe('Grenzfälle', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await context.setOffline(true);
     await fillAndLeave(page, 'Titel', 'Ohne Netz getippt');
     await expect(page.getByRole('alert')).toHaveText(OFFLINE);
@@ -421,6 +419,7 @@ test.describe('Grenzfälle', () => {
     await page.getByRole('button', { name: 'Neues Spiel' }).click();
     await page.getByLabel('Titel').fill('Skiurlaub 2027');
     await page.getByRole('button', { name: 'Spiel anlegen' }).dblclick();
+    await openSettings(page);
     await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible();
     expect(await gamesOf(tomId)).toHaveLength(1);
   });
@@ -432,11 +431,12 @@ test.describe('Grenzfälle', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await context.setOffline(true);
     await proof(page, 'Video').click();
     await expect(page.getByRole('alert')).toHaveText(OFFLINE);
     await context.setOffline(false);
+    await closeSettings(page);
     await page.getByRole('button', { name: 'Zurück' }).click();
     await expect(entry(page, 'Skiurlaub 2027')).toBeVisible();
   });
@@ -445,11 +445,12 @@ test.describe('Grenzfälle', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await context.setOffline(true);
     await fillAndLeave(page, 'Titel', 'Skiurlaub 2028');
     await expect(page.getByRole('alert')).toHaveText(OFFLINE);
     await context.setOffline(false);
+    await closeSettings(page);
     await page.getByRole('button', { name: 'Zurück' }).click();
     await expect(entry(page, 'Skiurlaub 2028')).toBeVisible();
     expect((await gamesOf(tomId))[0]?.title).toBe('Skiurlaub 2028');
@@ -459,10 +460,12 @@ test.describe('Grenzfälle', () => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
     await page.reload();
-    await openGame(page, 'Skiurlaub 2027');
+    await openGameSettings(page, 'Skiurlaub 2027');
     await page.getByLabel('Titel').fill('Skiurlaub 2028');
     // Nur das Antippen, ohne dass das Titelfeld vorher verlassen wird, wie es Safari auf dem iPhone tun kann.
     await page.getByRole('button', { name: 'Zurück' }).dispatchEvent('click');
+    await expect(page.getByRole('heading', { name: 'Skiurlaub 2028', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Zurück' }).click();
     await expect(entry(page, 'Skiurlaub 2028')).toBeVisible();
     expect((await gamesOf(tomId))[0]?.title).toBe('Skiurlaub 2028');
   });
@@ -477,7 +480,7 @@ test.describe('Grenzfälle', () => {
       const tomId = await signIn(page, 'Tom');
       await createGameFor(tomId);
       await page.reload();
-      await openGame(page, 'Skiurlaub 2027');
+      await openGameSettings(page, 'Skiurlaub 2027');
       let saves = 0;
       await page.route((url) => url.pathname.endsWith('/rest/v1/games'), async (route) => {
         if (route.request().method() !== 'PATCH') return route.continue();
