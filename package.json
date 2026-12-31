@@ -16,7 +16,9 @@
     "test:e2e": "playwright test",
     "icons": "node scripts/make-icons.ts",
     "db:start": "supabase start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,supavisor",
-    "db:stop": "supabase stop"
+    "db:stop": "supabase stop",
+    "db:backup": "node scripts/local-backup.ts",
+    "db:restore": "node scripts/restore-backup.ts"
   },
   "dependencies": {
     "@fontsource/anton": "^5.3.0",
