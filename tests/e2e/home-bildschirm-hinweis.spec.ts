@@ -2,6 +2,8 @@
 // Supabase, mit nachgestellten Browser-Kennungen. Tom, Anna, Ben, Carla und alle Adressen sind erfunden.
 import { devices, expect, test, type Page } from '@playwright/test';
 import { addPlayer, adminClient, createAccount, createGameFor, latestMail, uniqueEmail } from '../support/local-supabase';
+import { unfoldInstallHint } from '../support/folds';
+import { openProfile } from '../support/profile';
 import { settingsButton } from '../support/settings';
 
 const EMBEDDED = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
@@ -44,6 +46,14 @@ async function openGame(page: Page) {
   await expect(settingsButton(page)).toBeVisible();
 }
 
+/** G107 aus #135: Vom Spiel zurück ins Profil; auch dort stehen die Schritte nicht. */
+async function expectNoStepsInProfile(page: Page) {
+  await page.getByRole('button', { name: 'Zurück' }).click();
+  await openProfile(page);
+  await expect(page.getByRole('button', { name: 'Name ändern' })).toBeVisible();
+  await expect(page.getByText(/Home-Bildschirm/)).toHaveCount(0);
+}
+
 /** Bei normaler und doppelter Schrift scrollt nichts waagerecht, und nichts ragt aus `area`. */
 async function expectFits(page: Page, area: string) {
   for (const size of ['100%', '200%']) {
@@ -82,6 +92,7 @@ test.describe('Safari auf dem iPhone', () => {
     await expect(card(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Beitreten' }).click();
     await expect(card(page)).toBeVisible();
+    await unfoldInstallHint(page);
     for (const text of [
       'Dann startet es wie eine App, und du bleibst angemeldet.',
       // In iOS 27 steckt „Teilen“ im Menü neben der Adresse und „Zum Home-Bildschirm“ hinter „Mehr anzeigen“.
@@ -90,7 +101,7 @@ test.describe('Safari auf dem iPhone', () => {
       '‚Hinzufügen‘ tippen',
       'Beim ersten Öffnen meldest du dich dort noch einmal an.',
     ]) {
-      await expect(card(page)).toContainText(text);
+      await expect(card(page).getByText(text)).toBeVisible();
     }
     // Oben: über allem, was das Spiel zeigt.
     const cardBox = (await card(page).boundingBox())!;
@@ -102,6 +113,7 @@ test.describe('Safari auf dem iPhone', () => {
     await signIn(page, 'Anna', 1);
     await expect(card(page)).toBeVisible();
     await openGame(page);
+    await unfoldInstallHint(page);
     await card(page).getByRole('button', { name: 'Verstanden' }).click();
     await expect(card(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Zurück' }).click();
@@ -134,6 +146,7 @@ test.describe('Safari auf dem iPhone', () => {
       }
     });
     await signIn(page, 'Anna', 1);
+    await unfoldInstallHint(page);
     await card(page).getByRole('button', { name: 'Verstanden' }).click();
     await expect(card(page)).toHaveCount(0);
     // Solange die App offen bleibt, auch im Spiel nicht.
@@ -158,6 +171,8 @@ test.describe('Safari auf dem iPhone', () => {
     await signIn(page, 'Anna', 1);
     await expect(card(page)).toBeVisible();
     await expectFits(page, '.install-card');
+    await unfoldInstallHint(page);
+    await expectFits(page, '.install-card');
   });
 });
 
@@ -175,6 +190,7 @@ test.describe('vom Home-Bildschirm gestartet', () => {
     await expect(card(page)).toHaveCount(0);
     await openGame(page);
     await expect(card(page)).toHaveCount(0);
+    await expectNoStepsInProfile(page);
   });
 });
 
@@ -277,6 +293,7 @@ test.describe('andere Geräte', () => {
     await expect(card(page)).toHaveCount(0);
     await openGame(page);
     await expect(card(page)).toHaveCount(0);
+    await expectNoStepsInProfile(page);
   }
 
   test.describe('Android', () => {

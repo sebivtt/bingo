@@ -19,6 +19,7 @@ import {
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
 import { fakeShareMenu, refuseSharing } from '../support/waiting';
+import { unfoldInstallHint, unfoldRequests } from '../support/folds';
 import { openTab } from '../support/tabs';
 import { closeSettings, openSettings } from '../support/settings';
 import { openProfile } from '../support/profile';
@@ -505,12 +506,16 @@ async function visitConfirmations(page: Page, userId: string, check: (where: str
   await page.reload();
   await expect(page.getByRole('region', { name: 'Neu seit deinem letzten Besuch' })).toBeVisible();
   await check('Startseite mit Anfrage und neuem Bingo');
+  await unfoldInstallHint(page);
+  await check('Startseite mit aufgeklapptem Hinweis zum Home-Bildschirm');
   await page.getByRole('button', { name: 'Ablehnen' }).click();
   await page.getByLabel('Grund (freiwillig)').fill('x'.repeat(121));
   await page.getByRole('button', { name: 'Ablehnen' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await check('Ablehnen mit Meldung');
   await page.getByRole('button', { name: /^Skiurlaub am Arlberg/ }).click();
+  await unfoldRequests(page);
+  await check('Spiel mit aufgeklappter Anfrage');
   await page.getByRole('button', { name: /^Feld 1:/ }).click();
   await check('Karte zum Anfragen');
   await page.getByRole('button', { name: 'Um Bestätigung bitten' }).click();

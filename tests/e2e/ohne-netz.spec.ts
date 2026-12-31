@@ -19,6 +19,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
+import { unfoldRequests } from '../support/folds';
 import { openTab } from '../support/tabs';
 import { closeSettings, openSettings } from '../support/settings';
 import { openProfile } from '../support/profile';
@@ -538,6 +539,7 @@ test.describe('V44 ohne Netz bringt jede Aktion die Meldung, nichts ändert sich
     const page = await reopenOffline(first, context);
     await entry(page).click();
 
+    await unfoldRequests(page);
     const request = section(page, 'Bitte bestätigen');
     await request.getByRole('button', { name: 'Bestätigen' }).click();
     await expect(request.getByRole('alert')).toHaveText(OFFLINE);

@@ -15,6 +15,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { unfoldRequests } from '../support/folds';
 import { openTab } from '../support/tabs';
 import { closeSettings, openSettings } from '../support/settings';
 
@@ -376,6 +377,7 @@ test.describe('Bitte bestätigen', () => {
     const { gameId, people } = await runningGame(page, 'Ben');
     await askAs(people.Anna, gameId);
     await openGame(page);
+    await unfoldRequests(page);
     await expect(toConfirm(page).getByRole('listitem')).toContainText(`Anna: ${LIFT}`);
     await expect(toConfirm(page)).not.toContainText('Skiurlaub 2027');
     // Eine neue Anfrage erscheint beim Zurückkehren in die App.
@@ -397,8 +399,10 @@ test.describe('Bitte bestätigen bei langsamem Netz', () => {
     test(`${place} taucht eine beantwortete Anfrage nicht wieder auf, wenn eine ältere Antwort erst danach eintrifft`, async ({ page }) => {
       const { gameId, people } = await runningGame(page, 'Ben');
       await askAs(people.Anna, gameId);
-      if (place === 'im Spiel') await openGame(page);
-      else await page.reload();
+      if (place === 'im Spiel') {
+        await openGame(page);
+        await unfoldRequests(page);
+      } else await page.reload();
       await expect(toConfirm(page).getByRole('listitem')).toHaveCount(1);
       // Langsames Netz: Das Neuladen beim Zurückkehren hat die Anfrage noch dabei und kommt erst nach dem Bestätigen an.
       let release = () => {};

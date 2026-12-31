@@ -21,6 +21,7 @@ import {
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
 import { needsRecording } from '../support/video-support';
+import { unfoldRequests } from '../support/folds';
 import { openTab } from '../support/tabs';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
@@ -315,6 +316,7 @@ test.describe('gleichzeitig und ohne Glück', () => {
     const { gameId, people } = await runningGame(page, 'Carla');
     await askAs(people.Anna, gameId);
     await openGame(page);
+    await unfoldRequests(page);
     const section = page.getByRole('region', { name: 'Bitte bestätigen' });
     await expect(section.getByRole('listitem')).toHaveCount(1);
     await photoFrom(page, people.Anna, gameId);

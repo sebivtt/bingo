@@ -8,6 +8,7 @@ import {
   checkReason,
   confirmedLabel,
   rejectedLabel,
+  requestCountLine,
   requestLine,
   waitingLabel,
 } from '../../src/lib/confirmationRules';
@@ -37,6 +38,11 @@ describe('Startseite', () => {
     expect(requestLine(request, true)).toBe('Anna: Als Erster am Lift · Skiurlaub 2027');
     expect(requestLine({ ...request, iAmWitness: true }, true)).toBe('Anna: Als Erster am Lift · Skiurlaub 2027 · Du warst dabei');
     expect(requestLine({ ...request, iAmWitness: true }, false)).toBe('Anna: Als Erster am Lift · Du warst dabei');
+  });
+
+  it('S111, S112 wie viele Anfragen im Spiel warten, in Ein- und Mehrzahl', () => {
+    expect(requestCountLine(1)).toBe('1 Anfrage wartet auf dich');
+    expect(requestCountLine(2)).toBe('2 Anfragen warten auf dich');
   });
 
   it('S28 neues Bingo', () => {
