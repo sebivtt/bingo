@@ -2,18 +2,39 @@
 // auf GitHub (.github/workflows/loeschen.yml). Was fällig ist, entscheidet die Datenbank (`expire_evidence`); sie sperrt
 // die Dateien auch sofort für alle. Gelöscht werden sie hier über den Speicher, weil die Datenbank das nicht kann.
 // Endet mit einem Fehler, wenn danach noch etwas da ist; dann meldet es der Ablauf Sebastian, und die nächste Nacht holt es nach
-// (G49).
+// (G49). Das Protokoll kann jeder lesen: nur Anzahlen und Fehlermeldungen, keine Kennungen und keine Zugangsdaten.
+import { spawnSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { queryDatabase, setting } from './database.ts';
 
 type StoredFile = { bucket: string; name: string };
 
 /** So viele Dateien löscht eine Anfrage an den Speicher. */
 const AT_ONCE = 100;
 
-/** Sperrt, was fällig ist, und liefert alle Dateien, die davon noch im Speicher liegen. */
-const expiredFiles = (databaseUrl: string) =>
-  queryDatabase<StoredFile>(databaseUrl, 'select bucket, name from public.expire_evidence()');
+function setting(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Die Angabe ${name} fehlt.`);
+  return value;
+}
+
+/**
+ * Sperrt, was fällig ist, und liefert alle Dateien, die davon noch im Speicher liegen. Über dasselbe Werkzeug wie die
+ * Datenbankänderungen; was es meldet, steht nur bei einem Fehler im Protokoll, denn es nennt auch den Datenbankserver.
+ */
+function expiredFiles(databaseUrl: string): StoredFile[] {
+  const query = 'select bucket, name from public.expire_evidence()';
+  const options = ['--yes', '--agent', 'no', '--output', 'json', `--remote=${databaseUrl}`];
+  const result = spawnSync('npx', ['supabase', 'db', 'query', ...options, query], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (result.status !== 0) {
+    console.log(result.stderr);
+    throw new Error('Die Datenbank ließ sich nicht abfragen.');
+  }
+  return JSON.parse(result.stdout) as StoredFile[];
+}
 
 /** Löscht die Dateien in Stücken; scheitert eins, geht es mit dem nächsten weiter. Liefert die Fehler. */
 async function deleteFiles(supabase: SupabaseClient, files: StoredFile[]): Promise<string[]> {
