@@ -15,6 +15,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { closeProfile, openProfile, profileButton } from '../support/profile';
+import { withoutSavedState } from '../support/saved-state';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const EMPTY = 'Noch keine Spiele. Leg eins an oder lass dich einladen.';
@@ -189,29 +190,6 @@ test.describe('Grenzfälle', () => {
     await expect(page.getByLabel('Deine Mail-Adresse')).toBeVisible();
   });
 
-  test('G100 die Spiele laden noch oder das Laden scheitert: Knöpfe und Profil sind trotzdem da', async ({ page }) => {
-    await benWithoutGames(page);
-    let answer = () => {};
-    const answered = new Promise<void>((resolve) => (answer = resolve));
-    await page.evaluate(() => {
-      for (const key of Object.keys(localStorage)) if (key.startsWith('bingo.saved.')) localStorage.removeItem(key);
-    });
-    await page.route(/\/rest\/v1\/games/, async (route) => {
-      await answered;
-      await route.fulfill({ status: 403, json: { code: '42501', message: 'permission denied for table games', details: null, hint: null } });
-    });
-    await page.reload();
-    await expect(page.locator('main [aria-busy=true]')).toBeVisible();
-    const everythingThere = async () => {
-      for (const name of ['Neues Spiel', 'Spiel beitreten', 'Profil']) await expect(button(page, name)).toBeEnabled();
-    };
-    await everythingThere();
-    answer();
-    await expect(button(page, 'Nochmal versuchen')).toBeVisible();
-    await everythingThere();
-    await openProfile(page);
-  });
-
   test('G101 ohne Netz öffnet sich das Profil; „Name ändern“ meldet beim Speichern die fehlende Verbindung', async ({ page, context }) => {
     await annaWithGame(page);
     await context.setOffline(true);
@@ -263,6 +241,32 @@ test.describe('Grenzfälle', () => {
     await check('Startseite');
     await openProfile(page);
     await check('Profil');
+  });
+});
+
+test.describe('Grenzfall mit nachgestellter Antwort', () => {
+  // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
+  test.use({ serviceWorkers: 'block' });
+
+  test('G100 die Spiele laden noch oder das Laden scheitert: Knöpfe und Profil sind trotzdem da', async ({ page }) => {
+    await benWithoutGames(page);
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await withoutSavedState(page);
+    await page.route(/\/rest\/v1\/games/, async (route) => {
+      await answered;
+      await route.fulfill({ status: 403, json: { code: '42501', message: 'permission denied for table games', details: null, hint: null } });
+    });
+    await page.reload();
+    await expect(page.locator('main [aria-busy=true]')).toBeVisible();
+    const everythingThere = async () => {
+      for (const name of ['Neues Spiel', 'Spiel beitreten', 'Profil']) await expect(button(page, name)).toBeEnabled();
+    };
+    await everythingThere();
+    answer();
+    await expect(button(page, 'Nochmal versuchen')).toBeVisible();
+    await everythingThere();
+    await openProfile(page);
   });
 });
 
