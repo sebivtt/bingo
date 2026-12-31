@@ -62,10 +62,10 @@ export function CodePage({ pending, notice, onResent, onOtherEmail }: Props) {
           Anmelden
         </button>
       </form>
-      <button type="button" className="secondary" disabled={busy || secondsLeft > 0} onClick={resend}>
+      <button type="button" className="neutral" disabled={busy || secondsLeft > 0} onClick={resend}>
         Neuen Code schicken{secondsLeft > 0 ? ` (in ${secondsLeft} s)` : ''}
       </button>
-      <button type="button" className="secondary" onClick={onOtherEmail}>
+      <button type="button" className="neutral" onClick={onOtherEmail}>
         Andere Mail-Adresse
       </button>
     </BrandScreen>

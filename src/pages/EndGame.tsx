@@ -37,6 +37,7 @@ export function EndGame({ game, onEnded }: { game: Game; onEnded: () => void }) 
         <ConfirmDialog
           lines={[endQuestion(game.title)]}
           confirmLabel="Beenden"
+          look="danger"
           busy={busy}
           message={message}
           onConfirm={() => void end()}

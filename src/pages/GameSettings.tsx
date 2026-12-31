@@ -315,7 +315,7 @@ export function SettingsPage(props: PageProps) {
   const notifying = !ended || isProvisional(game, new Date());
   return (
     <div className="settings" inert={props.saving}>
-      <button type="button" className="back" onClick={props.onBack}>
+      <button type="button" className="neutral back" onClick={props.onBack}>
         Zurück
       </button>
       <h1>Einstellungen</h1>
@@ -332,7 +332,7 @@ export function SettingsPage(props: PageProps) {
 /** Das Zahnrad oben im Spiel. Selbst gezeichnet, wie die Zeichen für die Nachweise. */
 export function SettingsButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="icon-button" aria-label="Einstellungen" onClick={onClick}>
+    <button type="button" className="neutral icon-button" aria-label="Einstellungen" onClick={onClick}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M9.9 5.3L10.1 2.2L13.9 2.2L14.1 5.3L15.3 5.8L17.6 3.7L20.3 6.4L18.2 8.7L18.7 9.9L21.8 10.1L21.8 13.9L18.7 14.1L18.2 15.3L20.3 17.6L17.6 20.3L15.3 18.2L14.1 18.7L13.9 21.8L10.1 21.8L9.9 18.7L8.7 18.2L6.4 20.3L3.7 17.6L5.8 15.3L5.3 14.1L2.2 13.9L2.2 10.1L5.3 9.9L5.8 8.7L3.7 6.4L6.4 3.7L8.7 5.8z" />
         <circle cx="12" cy="12" r="3" />

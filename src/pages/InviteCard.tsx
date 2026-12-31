@@ -55,7 +55,7 @@ export function InviteCard({ gameId, code, title, onRenewed }: InviteCardProps) 
               Einladen
             </button>
           )}
-          <button type="button" className="outline" onClick={() => void copy()}>
+          <button type="button" className="neutral" onClick={() => void copy()}>
             Link kopieren
           </button>
         </div>
@@ -94,7 +94,7 @@ function RenewInvite({ gameId, code, onRenewed }: { gameId: string; code: string
 
   return (
     <>
-      <button type="button" className="secondary" disabled={busy} onClick={() => void renew()}>
+      <button type="button" className="neutral" disabled={busy} onClick={() => void renew()}>
         Link erneuern
       </button>
       {message && (

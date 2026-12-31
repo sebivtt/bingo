@@ -73,7 +73,7 @@ function ReadOnly({ task, onClose }: { task: Task | undefined; onClose: () => vo
   return (
     <>
       {task && !canCheckHere(task.proofTypes) && <p>{proofLabel(task.proofTypes)}</p>}
-      <button type="button" onClick={onClose}>
+      <button type="button" className="neutral" onClick={onClose}>
         Schließen
       </button>
     </>
@@ -173,16 +173,16 @@ function TaskForm(props: Props) {
       )}
       <ProofTypeChecks value={form.proofTypes} disabled={props.mode !== 'fill'} onChange={form.setProofTypes} />
       {formMessage && <Alert id="task-form-message">{formMessage}</Alert>}
-      <button type="submit" disabled={blocked}>
+      <button type="submit" className="confirm" disabled={blocked}>
         Speichern
       </button>
-      <button type="button" disabled={blocked} onClick={() => void form.save(true)}>
+      <button type="button" className="confirm" disabled={blocked} onClick={() => void form.save(true)}>
         Speichern und weiter
       </button>
       {props.mode === 'fill' && props.task && (
         <FillButtons busy={form.busy} onSwap={props.onSwap} onClear={() => void form.clear()} />
       )}
-      <button type="button" className="secondary" onClick={props.onClose}>
+      <button type="button" className="cancel" onClick={props.onClose}>
         Abbrechen
       </button>
     </form>
@@ -211,7 +211,7 @@ function KeywordField({ value, onChange, message }: { value: string; onChange: (
 function FillButtons({ busy, onSwap, onClear }: { busy: boolean; onSwap: () => void; onClear: () => void }) {
   return (
     <>
-      <button type="button" className="secondary" disabled={busy} onClick={onSwap}>
+      <button type="button" className="neutral" disabled={busy} onClick={onSwap}>
         Tauschen
       </button>
       <button type="button" className="danger" disabled={busy} onClick={onClear}>

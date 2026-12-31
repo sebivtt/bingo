@@ -90,13 +90,13 @@ function Camera(props: CameraProps) {
         onClick={running ? stop : start}
       />
       <div className="recorder-actions">
-        <button type="button" className="secondary" onClick={onClose}>
+        <button type="button" className="cancel" onClick={onClose}>
           Abbrechen
         </button>
         {/* Während der Aufnahme nicht: Der Browser kann mittendrin nicht wechseln. */}
         <button
           type="button"
-          className="secondary"
+          className="neutral"
           disabled={running || !stream}
           onClick={() => setFacing(facing === 'user' ? 'environment' : 'user')}
         >
@@ -121,10 +121,10 @@ function Review({ clip, onUse, onAgain }: ReviewProps) {
   return (
     <>
       <video ref={picture} className="photo-full" controls playsInline aria-label="Dein Video" />
-      <button type="button" onClick={onUse}>
+      <button type="button" className="confirm" onClick={onUse}>
         Verwenden
       </button>
-      <button type="button" className="secondary" onClick={onAgain}>
+      <button type="button" className="neutral" onClick={onAgain}>
         Neu aufnehmen
       </button>
     </>

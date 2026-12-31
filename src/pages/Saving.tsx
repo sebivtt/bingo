@@ -130,7 +130,7 @@ export function SaveOwn(props: OwnProps) {
     <div className="save-own">
       <button
         type="button"
-        className="outline"
+        className="neutral"
         aria-expanded={open}
         onClick={() => {
           setOpen(!open);

@@ -11,13 +11,14 @@ function SignOut({ onSignOut }: { onSignOut: () => void }) {
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <button type="button" className="outline" onClick={() => (question ? setAsking(true) : onSignOut())}>
+      <button type="button" className="neutral" onClick={() => (question ? setAsking(true) : onSignOut())}>
         Abmelden
       </button>
       {asking && question && (
         <ConfirmDialog
           lines={[question]}
           confirmLabel="Abmelden"
+          look="danger"
           busy={false}
           message={null}
           onConfirm={onSignOut}
@@ -38,14 +39,14 @@ type Props = { name: string; onChangeName: () => void; onSignOut: () => void; on
 export function ProfilePage({ name, onChangeName, onSignOut, onBack }: Props) {
   return (
     <WorkScreen>
-      <button type="button" className="back" onClick={onBack}>
+      <button type="button" className="neutral back" onClick={onBack}>
         Zurück
       </button>
       <h1>Profil</h1>
       <Eyebrow>Dein Name</Eyebrow>
       <section className="card">
         <p className="profile-name">{name}</p>
-        <button type="button" className="outline" onClick={onChangeName}>
+        <button type="button" className="neutral" onClick={onChangeName}>
           Name ändern
         </button>
       </section>
@@ -58,7 +59,7 @@ export function ProfilePage({ name, onChangeName, onSignOut, onBack }: Props) {
 /** Das Personen-Zeichen oben rechts auf der Startseite. Selbst gezeichnet, wie das Zahnrad im Spiel. */
 export function ProfileButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="icon-button" aria-label="Profil" onClick={onClick}>
+    <button type="button" className="neutral icon-button" aria-label="Profil" onClick={onClick}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="10" />
         <circle cx="12" cy="9.5" r="3.5" />

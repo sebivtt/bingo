@@ -63,7 +63,7 @@ export function ConfirmationCard(props: Props) {
       {children}
       {done === 'confirmed' && playing && <UncheckButton text={text} onUncheck={() => act(onUncheck).then(() => null)} />}
       {waiting && (
-        <button type="button" className="outline" disabled={busy} onClick={() => void act(onWithdraw)}>
+        <button type="button" className="neutral" disabled={busy} onClick={() => void act(onWithdraw)}>
           Anfrage zurückziehen
         </button>
       )}

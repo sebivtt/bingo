@@ -40,7 +40,7 @@ export function NotificationQuestion({ userId, publicKey }: { userId: string; pu
         <button type="button" disabled={busy} onClick={() => void turnOn()}>
           Einschalten
         </button>
-        <button type="button" className="outline" disabled={busy} onClick={done}>
+        <button type="button" className="neutral" disabled={busy} onClick={done}>
           Später
         </button>
       </div>

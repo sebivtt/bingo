@@ -74,7 +74,7 @@ export function NewGamePage({ onCreated, onBack }: Props) {
 
   return (
     <WorkScreen>
-      <button type="button" className="back" onClick={onBack}>
+      <button type="button" className="neutral back" onClick={onBack}>
         Zurück
       </button>
       <h1>Neues Spiel</h1>
@@ -93,7 +93,7 @@ export function NewGamePage({ onCreated, onBack }: Props) {
             {submitMessage}
           </p>
         )}
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="confirm" disabled={busy}>
           Spiel anlegen
         </button>
       </form>

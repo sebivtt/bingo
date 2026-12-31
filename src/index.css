@@ -16,6 +16,11 @@
   --error-on-light: #b91c1c;
   --error-on-dark: #fca5a5;
   --record: #d92d20;
+  --green: #15803d;
+  --gray-on-light: #e4e6ee;
+  --gray-line-on-light: #7a7e99;
+  --gray-on-dark: #4a4c6e;
+  --gray-line-on-dark: #a9acc8;
 
   /* Rollen der Farben in heller Darstellung; die dunkle tauscht unten nur diese. */
   --color-page: var(--snow);
@@ -24,6 +29,8 @@
   --color-link: var(--violet-strong);
   --color-line: var(--lavender);
   --color-error: var(--error-on-light);
+  --color-neutral: var(--gray-on-light);
+  --color-neutral-line: var(--gray-line-on-light);
 
   /* Bis Anton geladen ist (oder ohne Netz), steht die Systemschrift; die Schrift selbst: src/main.tsx. */
   --font-display: 'Anton', -apple-system, system-ui, sans-serif;
@@ -63,6 +70,8 @@
     --color-link: var(--lavender);
     --color-line: var(--navy-card);
     --color-error: var(--error-on-dark);
+    --color-neutral: var(--gray-on-dark);
+    --color-neutral-line: var(--gray-line-on-dark);
   }
 }
 
@@ -273,9 +282,8 @@ button.fold {
   justify-content: space-between;
   gap: var(--space-s);
   min-height: 44px;
+  padding: var(--space-s) var(--control-padding);
   text-align: left;
-  color: var(--color-link);
-  background: transparent;
 }
 
 .fold span {
@@ -298,13 +306,9 @@ button.fold {
   transform: rotate(180deg);
 }
 
-/* Offene Anfragen heben sich als Karte ab; der Hinweis zum Home-Bildschirm bleibt unauffällig. */
+/* Offene Anfragen fallen mehr auf als der kleine Hinweis zum Home-Bildschirm. */
 .requests .fold {
   margin-bottom: var(--space-m);
-  padding: var(--space-s) var(--control-padding);
-  color: var(--color-text);
-  background: var(--color-card);
-  box-shadow: var(--shadow-card);
 }
 
 .install-card {
@@ -312,20 +316,29 @@ button.fold {
 }
 
 .install-card .fold {
-  padding: var(--space-xs) 0;
+  padding: var(--space-xs) var(--space-s);
   /* So klein und nicht fett passt der Satz bei üblicher Textgröße in eine Zeile, auch mit breiterer Ersatzschrift; bei
      großer Schrift bricht er um. */
   font-size: 0.8125rem;
   font-weight: 400;
 }
 
-.screen-work h1:has(+ .install-card),
-.home-head:has(+ .install-card) {
+.screen-work h1:has(+ .install-card) {
   margin-bottom: var(--space-xs);
 }
 
-.home-head + .install-card {
+.home-head:has(+ .install-card) {
+  margin-bottom: var(--space-s);
+}
+
+/* Außer über den Reitern ist Platz genug. */
+.home-head + .install-card,
+.install-card:has(+ .eyebrow) {
   margin-bottom: var(--space-m);
+}
+
+.install-card .card {
+  margin-top: var(--space-s);
 }
 
 /* --- Bausteine --- */
@@ -426,12 +439,65 @@ button {
   background: var(--violet-strong);
 }
 
-button.secondary {
-  display: block;
-  margin-top: var(--space-s);
-  font-weight: 600;
-  color: var(--color-link);
+/*
+ * Arten von Knöpfen (Issue 112); welche Farbe wofür: docs/gestaltung.md, „Knöpfe“. Ohne Klasse ist es ein Hauptknopf.
+ * Der Rahmen steht in einer Variablen, damit er beim Antippen neben der Hervorhebung bleibt.
+ */
+button.confirm {
+  background: var(--green);
+}
+
+button.danger {
+  background: var(--error-on-light);
+}
+
+button.cancel {
+  --frame: inset 0 0 0 2px var(--color-error);
+  color: var(--color-error);
   background: transparent;
+  box-shadow: var(--frame);
+}
+
+button.neutral {
+  --frame: inset 0 0 0 1px var(--color-neutral-line);
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-neutral);
+  box-shadow: var(--frame);
+}
+
+/* Beim Antippen (Issue 112): Der Ring erscheint sofort, der Knopf gibt kurz nach; losgelassen klingt beides aus, damit man es
+   auch bei einem kurzen Tipp sieht. Ausgenommen ist, was laut Issue kein Knopf in diesem Sinn ist. */
+button:not([role='tab'], .cell, .game-entry, .player-board-link, .photo-button, .record) {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.25s ease-out,
+    box-shadow 0.25s ease-out,
+    filter 0.25s ease-out;
+
+  &:enabled:active {
+    transform: scale(0.96);
+    filter: brightness(0.88);
+    box-shadow:
+      var(--frame, 0 0 transparent),
+      0 0 0 3px color-mix(in srgb, var(--color-text) 45%, transparent);
+    transition: transform 0.1s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &:enabled:active {
+      transform: none;
+      transition: none;
+    }
+  }
+}
+
+/* Knöpfe untereinander, wo kein Raster den Abstand macht: Seit alle eine Fläche haben, dürfen sie sich nicht berühren. */
+:is(.card, .cell-dialog) > :is(form, div, button) + button,
+.card .invite-actions ~ button,
+.swap-hint button {
+  margin-top: var(--space-m);
 }
 
 button:disabled,
@@ -516,10 +582,7 @@ button + .switch,
 button.back {
   width: auto;
   margin: 0 0 var(--space-m);
-  padding: var(--space-xs) 0;
-  font-weight: 600;
-  color: var(--color-link);
-  background: transparent;
+  padding: var(--space-xs) var(--space-m);
 }
 
 /* Oben im Spiel: links „Zurück“, rechts das Zahnrad (Issue 133). */
@@ -534,19 +597,16 @@ button.back {
   margin: 0;
 }
 
-/* Zahnrad im Spiel und Person auf der Startseite (Issue 134): Das Zeichen sitzt am rechten Rand des Inhalts; antippen
-   lässt sich auch die Fläche links davon. */
+/* Zahnrad im Spiel und Person auf der Startseite (Issue 134). */
 .icon-button {
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   width: auto;
   min-width: max(2.75rem, 44px);
   min-height: max(2.75rem, 44px);
   padding: 0;
-  color: var(--color-link);
-  background: transparent;
 }
 
 .icon-button svg {
@@ -559,7 +619,7 @@ button.back {
 }
 
 /* Was sich nicht zurücknehmen lässt, steht ganz unten; der Abstand schützt vor Danebentippen. */
-.settings button.danger {
+.settings > button.danger {
   margin-top: var(--space-xl);
 }
 
@@ -603,13 +663,6 @@ button.back {
   flex: 1 1 9rem;
 }
 
-/* Zweiter Knopf neben einem Hauptknopf: gleich groß, aber nur umrandet, in der Farbe der Links. */
-button.outline {
-  color: var(--color-link);
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--color-link);
-}
-
 /* Code für die App: gut lesbar zum Abtippen, Zeichen etwas auseinander. */
 .invite-code {
   font-weight: 700;
@@ -628,12 +681,6 @@ button.outline {
   display: flex;
   flex-direction: column;
   gap: var(--space-s);
-}
-
-button.danger {
-  margin-top: var(--space-s);
-  color: var(--white);
-  background: var(--error-on-light);
 }
 
 /* --- Mitspieler (#37) --- */
@@ -1268,9 +1315,10 @@ button.danger {
 }
 
 .parked li button {
-  margin-top: var(--space-xs);
-  padding: var(--space-xs) 0;
-  text-align: left;
+  width: auto;
+  display: block;
+  margin-top: var(--space-s);
+  padding: var(--space-s) var(--space-l);
 }
 
 /* Fenster eines Felds: über der Seite, so breit wie der Inhalt, mit eigener Bildlaufleiste, falls es nicht passt. */
@@ -1344,11 +1392,6 @@ button.danger {
 }
 
 .cell-dialog .message + .card-actions {
-  margin-top: var(--space-m);
-}
-
-/* Darunter die Knöpfe zur Bestätigung, wenn das Feld auch sie erlaubt (#50). */
-.cell-dialog .card-actions + button {
   margin-top: var(--space-m);
 }
 
@@ -1451,19 +1494,17 @@ button.photo-button {
   border: none;
   color: var(--white);
   background: var(--navy);
-  /* Immer Nachtblau, auch in heller Darstellung: Violett und dunkles Rot wären darauf kaum zu lesen. */
-  --color-link: var(--white);
+  /* Immer Nachtblau, auch in heller Darstellung; deshalb hier die Farben der dunklen. */
+  --color-text: var(--white);
   --color-error: var(--error-on-dark);
+  --color-neutral: var(--gray-on-dark);
+  --color-neutral-line: var(--gray-line-on-dark);
 }
 
 /* Stand und Meldung beim Sichern (#42); den Abstand macht das Fenster. */
 .photo-viewer p[role] {
   margin: 0;
   text-align: center;
-}
-
-.photo-viewer button.secondary {
-  margin: 0;
 }
 
 .photo-full {
@@ -1542,16 +1583,16 @@ button.record.running::before {
 
 .recorder-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-m);
 }
 
+/* Passt „Kamera wechseln“ bei großer Schrift nicht mehr daneben, rutscht es darunter. */
 .recorder-actions button {
-  flex: auto;
-  margin: 0;
+  flex: 1 1 auto;
+  width: auto;
   padding-inline: var(--space-s);
-  white-space: nowrap;
 }
-
 
 /* Wie die übrigen Felder; mindestens 16 px Schrift, sonst vergrößert Safari die Seite beim Tippen. */
 textarea {

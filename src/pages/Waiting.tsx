@@ -88,7 +88,7 @@ function KeepFile({ entry }: { entry: WaitingEntry }) {
         <button type="button" disabled={busy || !stored} onClick={() => void act(save)}>
           In Fotos sichern
         </button>
-        <button type="button" className="outline" disabled={busy} onClick={() => void act(() => discard(entry.id))}>
+        <button type="button" className="danger" disabled={busy} onClick={() => void act(() => discard(entry.id))}>
           Verwerfen
         </button>
       </div>
@@ -102,7 +102,7 @@ function Understood({ entry }: { entry: WaitingEntry }) {
   return (
     <>
       <ActionMessage message={message} />
-      <button type="button" className="outline" disabled={busy} onClick={() => void act(() => discard(entry.id))}>
+      <button type="button" className="neutral" disabled={busy} onClick={() => void act(() => discard(entry.id))}>
         Verstanden
       </button>
     </>
@@ -170,6 +170,7 @@ function WaitingActions({ entry, nouns, playing, upload, onChoose, onDiscarded }
         label="Nicht senden"
         question={discardQuestion(entry.taskText, entry.kind)}
         confirmLabel="Nicht senden"
+        final
         onConfirm={onDiscard}
       />
     </div>
