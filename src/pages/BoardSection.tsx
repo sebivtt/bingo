@@ -13,6 +13,7 @@ import {
   type Task,
 } from '../lib/boardRules';
 import { tasksNeeded, type Game } from '../lib/gameRules';
+import { isNoLongerPreparing, onChange } from '../lib/games';
 import type { PlayState } from '../lib/lastState';
 import type { BoardCell } from '../lib/playRules';
 import { loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
@@ -34,6 +35,8 @@ type Props = {
   freeCell: boolean;
   /** Nach „Spiel starten“ lädt die Spielseite neu (#6). */
   onStarted: () => void;
+  /** Eine Änderung vor dem Start ist gescheitert, weil das Spiel inzwischen gestartet oder vorbei ist (Issue 80). */
+  onOutdated: (message: string) => void;
   ranking: RankingSync;
   /** Nach dem Start: das eigene Brett, sooft es sich ändert (#42). */
   onCells: (cells: BoardCell[]) => void;
@@ -52,11 +55,13 @@ function modeOf(game: Game, userId: string): DialogMode {
 /**
  * Lädt die Aufgaben neu, sobald sich das Spiel ändert (z. B. Größe oder Freifeld gespeichert, weil die Datenbank dann
  * Aufgaben nach „Nicht mehr auf dem Brett“ verschiebt) und nach Tauschen oder Zurückholen. Beim ersten Zeichnen nicht:
- * Die Aufgaben kommen dann zusammen mit dem Spiel.
+ * Die Aufgaben kommen dann zusammen mit dem Spiel. `reload` nimmt mit, woran eine Änderung gescheitert ist; das
+ * bleibt auch nach dem Neuladen stehen, bis die nächste gelingt (Issue 80).
  */
 function useTasks(game: Game, initial: Task[]) {
   const [tasks, setTasks] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const first = useRef(true);
   useEffect(() => {
@@ -67,14 +72,20 @@ function useTasks(game: Game, initial: Task[]) {
     let active = true;
     void loadTasks(game.id).then((result) => {
       if (!active) return;
-      setError(result.error);
+      setLoadError(result.error);
       if (!result.error) setTasks(result.tasks);
     });
     return () => {
       active = false;
     };
   }, [game, attempt]);
-  return { tasks, setTasks, error, setError, reload: () => setAttempt((count) => count + 1) };
+  const reload = (failed: string | null = null) => {
+    setFailure(failed);
+    setAttempt((count) => count + 1);
+  };
+  // Auch eine gelungene Einstellung oder ein gefülltes Feld ist eine gelungene Änderung (G125).
+  useEffect(() => onChange(() => setFailure(null)), []);
+  return { tasks, setTasks, error: failure ?? loadError, reload };
 }
 
 type Board = {
@@ -150,15 +161,32 @@ export function BoardSection(props: Props) {
   return <PreparationBoard {...props} />;
 }
 
+/**
+ * Prüft eine Meldung: Heißt sie, dass das Spiel nicht mehr in Vorbereitung ist, merkt sich das der Baustein und meldet es der Spielseite, sobald kein Fenster mehr offen
+ * ist: Sie baut das Brett neu auf, und Eingetipptes soll bis zum Schließen lesbar bleiben (Issue 80, G126).
+ */
+function useOutdated(dialogOpen: boolean, onOutdated: (message: string) => void) {
+  const [outdated, setOutdated] = useState<string | null>(null);
+  useEffect(() => {
+    if (outdated && !dialogOpen) onOutdated(outdated);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onOutdated ändert sich bei jedem Zeichnen, tut aber immer dasselbe
+  }, [outdated, dialogOpen]);
+  return (message: string | null): boolean => {
+    if (message === null || !isNoLongerPreparing(message)) return false;
+    setOutdated(message);
+    return true;
+  };
+}
+
 /** Das Brett vor dem Start (Issue #33): füllen, tauschen, zurückholen, starten (#6); Mitspieler nur lesend. */
-function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, witnesses }: Props) {
-  const { tasks, setTasks, error, setError, reload } = useTasks(game, initial.tasks);
+function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, onOutdated, witnesses }: Props) {
+  const { tasks, setTasks, error, reload } = useTasks(game, initial.tasks);
   const mode = modeOf(game, userId);
   const { open, setOpen, saved, cleared } = useOpenCell({ tasks, setTasks, reload, size, freeCell }, mode !== 'fill');
-  const swap = useSwap(game.id, (failed) => {
-    setError(failed);
-    reload();
-  });
+  const foundOutdated = useOutdated(open !== null, onOutdated);
+  // Nach Tauschen und Zurückholen; ist die Seite veraltet, zeigt die Spielseite die Meldung (Issue 80).
+  const moved = (failed: string | null) => foundOutdated(failed) || reload(failed);
+  const swap = useSwap(game.id, moved);
   const visible = game.creatorId === userId || game.startedAt !== null || game.tasksVisibleBeforeStart;
 
   if (!visible) return <Waiting creatorId={game.creatorId} players={witnesses} />;
@@ -184,8 +212,7 @@ function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, wi
           freeCell={freeCell}
           swapping={swap.from !== null}
           onCancelSwap={swap.cancel}
-          onError={setError}
-          onPlaced={reload}
+          onPlaced={moved}
           onStarted={onStarted}
         />
       )}
@@ -203,6 +230,7 @@ function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, wi
           mode={mode}
           onSaved={saved}
           onCleared={cleared}
+          onFailed={foundOutdated}
           onSwap={() => {
             swap.start(open);
             setOpen(null);
@@ -302,8 +330,8 @@ type FillProps = {
   freeCell: boolean;
   swapping: boolean;
   onCancelSwap: () => void;
-  onError: (error: string | null) => void;
-  onPlaced: () => void;
+  /** Nach „Zurückholen“, mit der Meldung, falls es gescheitert ist. */
+  onPlaced: (error: string | null) => void;
   onStarted: () => void;
 };
 
@@ -311,15 +339,14 @@ type FillProps = {
  * Für den Ersteller vor dem Start: wie viel noch fehlt oder, wenn nichts mehr fehlt, „Spiel starten“ (#6); der Hinweis
  * beim Tauschen und „Nicht mehr auf dem Brett“.
  */
-function FillStatus({ game, tasks, size, freeCell, swapping, onCancelSwap, onError, onPlaced, onStarted }: FillProps) {
+function FillStatus({ game, tasks, size, freeCell, swapping, onCancelSwap, onPlaced, onStarted }: FillProps) {
   const missing = missingLabel(missingCount(tasks, size, freeCell));
   const parked = offBoardTasks(tasks, size, freeCell);
   const empty = firstEmptyCell(tasks, size, freeCell);
 
   async function bringBack(task: Task) {
     if (!empty) return;
-    onError(await placeTask(task.id, empty));
-    onPlaced();
+    onPlaced(await placeTask(game.id, task.id, empty));
   }
 
   return (

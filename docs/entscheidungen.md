@@ -889,3 +889,14 @@ Für BRT-01 und BRT-07; die Anforderungen selbst ändern sich nicht. Klärung un
 3. **Legen zwei Geräte gleichzeitig an, wartet das zweite kurz auf das erste.** Sonst zählten beide den alten Stand, und beide kämen durch.
 4. **Ging beim 50. Spiel nur die Antwort verloren, öffnet der nächste Versuch dieses Spiel.** Reißt das Netz dabei wieder ab, steht „Keine Verbindung …“ da und nicht der Satz zur Grenze; der wäre dann falsch. Dasselbe gilt beim Kopieren und bei Aufgaben.
 5. **Befund der unabhängigen Prüfung,** nur einer, „gering“, behoben: G1: Für das Kopieren und für Aufgaben fehlte der Test zu Nr. 4; der Code stimmte schon.
+
+## 2026-12-31 „Das Spiel ist schon gestartet.“ bleibt stehen (#80)
+
+Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #80.
+
+### Von der KI entschieden
+
+1. **Scheitert Tauschen, Zurückholen, Füllen oder Leeren, weil das Spiel inzwischen gestartet ist, wechselt die Seite von selbst zum laufenden Spiel** und sagt oben, warum. Ist es sogar schon vorbei, gilt dasselbe mit „Dieses Spiel ist schon vorbei.“ Der Satz bleibt stehen, bis man das Spiel verlässt, wie bei #79.
+2. **Bei einem offenen Fenster wechselt die Seite erst, wenn man es schließt.** So bleibt Eingetipptes lesbar.
+3. **Jede andere Meldung bleibt, bis die nächste Änderung gelingt,** auch eine Einstellung. Bisher löschte das Neuladen sie sofort.
+4. **Nur den Text eines Felds zu korrigieren gelingt auch nach dem Start** (BRT-05), auch auf einer Seite, die den Start noch nicht kennt. Dann gibt es keine Meldung, und die Seite wechselt beim nächsten Zurückkehren in die App.

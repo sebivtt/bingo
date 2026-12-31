@@ -20,6 +20,7 @@ import { OtherBoardScreen, ReloadFailed, type BoardOwner } from './PlaySection';
 import { PlayersCard } from './PlayersSection';
 import { SaveOwn } from './Saving';
 import { RankingCard, ResultCard, useStandings } from './Ranking';
+import { useStartAtTop } from './useStartAtTop';
 
 type Props = {
   gameId: string;
@@ -45,6 +46,7 @@ type SectionsProps = {
   onInviteRenewed: (code: string) => void;
   /** Nach „Spiel starten“ lädt die Seite neu. */
   onStatusChanged: () => void;
+  onOutdated: CardProps['onOutdated'];
   onShowBoard: (player: BoardOwner) => void;
   tappedRequest: Props['tappedRequest'];
   /** Nach dem Start: der gewählte Reiter (Issue 132). */
@@ -118,6 +120,7 @@ function GameSections(props: SectionsProps) {
         size={draft.size}
         freeCell={draft.freeCell}
         onStarted={onStatusChanged}
+        onOutdated={props.onOutdated}
         ranking={{ refresh: refreshAll, error }}
         onCells={setOwnCells}
         witnesses={players.filter((player) => !player.removed && player.userId !== userId)}
@@ -146,22 +149,30 @@ function GameSections(props: SectionsProps) {
   return <GameTabs selected={tab} onSelect={onSelectTab} panels={{ board, ranking, feed: history }} />;
 }
 
-/** Warum die Einstellungen zu sind und das Eingetippte weg ist, bis man das Spiel verlässt (Issue 79, S123). */
-function OverNotice() {
+/**
+ * Was sich inzwischen anderswo geändert hat, bis man das Spiel verlässt: Es ist vorbei, und Eingetipptes fiel weg (Issue
+ * 79, S123), oder eine Änderung am Brett kam erst nach dem Start (Issue 80). Rollt nach oben, weil man vorher weiter unten
+ * getippt haben kann.
+ */
+function Notice({ text }: { text: string }) {
+  useStartAtTop();
   return (
-    <section className="card over-notice">
-      <p role="status">{INVITE_MESSAGES.ended}</p>
+    <section className="card notice">
+      <p role="status">{text}</p>
     </section>
   );
 }
 
-type CardProps = Omit<Props, 'gameId'> & {
+type CardProps = Omit<Props, 'gameId' | 'foundOver'> & {
+  /** Steht oben auf der Spielseite (`Notice`). */
+  notice: string | null;
   game: Game;
   loaded: GameParts;
   onSaved: (game: Game) => void;
   onInviteRenewed: (code: string) => void;
   onStatusChanged: () => void;
-  onFoundOver: () => void;
+  /** Die Seite zeigt einen veralteten Stand: neu laden und oben sagen, was los ist. */
+  onOutdated: (message: string) => void;
 };
 
 /**
@@ -176,7 +187,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
   const autoSave = useAutoSave(game, props.onSaved);
   const { tab, selectTab } = useGameTab(ended);
   const sections = useSections(game, loaded, props.otherChanges);
-  const settings = useSettingsPage(game.id, autoSave, props.onFoundOver);
+  const settings = useSettingsPage(game.id, autoSave, () => props.onOutdated(INVITE_MESSAGES.ended));
   return (
     <WorkScreen stand={SAVED.game(game.id)}>
       <div hidden={settings.isOpen}>
@@ -187,7 +198,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
           <SettingsButton onClick={settings.open} />
         </div>
         <h1>{game.title}</h1>
-        {props.foundOver && <OverNotice />}
+        {props.notice && <Notice text={props.notice} />}
         {props.justCopied && <CopiedNotice game={game} />}
         <InstallCard />
         <GameSections
@@ -198,6 +209,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
           sections={sections}
           onInviteRenewed={onInviteRenewed}
           onStatusChanged={onStatusChanged}
+          onOutdated={props.onOutdated}
           onShowBoard={props.onShowBoard}
           tappedRequest={props.tappedRequest}
           tab={tab}
@@ -371,8 +383,8 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
  * Meldung mit „Nochmal versuchen“.
  */
 export function GamePage({ gameId, ...props }: Props) {
-  // Hier oben, weil sich die Spielseite nach dem Ende neu aufbaut.
-  const [foundOver, setFoundOver] = useState(props.foundOver);
+  // Hier oben, weil sich die Spielseite nach Start und Ende neu aufbaut.
+  const [notice, setNotice] = useState<string | null>(props.foundOver ? INVITE_MESSAGES.ended : null);
   const { game, setGame, loaded, setLoaded, error, reload } = useLoadedGame(gameId, props.userId, props.onBack);
   useStatusWhileAway(gameId, game, { onChanged: reload, onStored: setGame, onMissing: props.onBack });
   useSaveOnChange(gameId, props.userId);
@@ -387,12 +399,12 @@ export function GamePage({ gameId, ...props }: Props) {
         onSaved={setGame}
         onInviteRenewed={(inviteCode) => setLoaded((current) => current && { ...current, inviteCode })}
         onStatusChanged={reload}
-        onFoundOver={() => {
-          setFoundOver(true);
+        onOutdated={(message) => {
+          setNotice(message);
           reload();
         }}
         {...props}
-        foundOver={foundOver}
+        notice={notice}
       />
     );
   }

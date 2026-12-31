@@ -1,7 +1,7 @@
 import { MESSAGES, type ActionResult } from './auth';
 import type { Cell, Task } from './boardRules';
 import type { ProofType } from './gameRules';
-import { run, runChange, unlessGone } from './games';
+import { run, runChange, unlessGone, whyNotPreparing } from './games';
 import { supabase } from './supabase';
 
 // Zugang der App zu den Aufgaben (Issue #33). Wer sie sehen und ändern darf und was nach dem Start gesperrt ist,
@@ -80,13 +80,11 @@ export async function correctTask(id: string, input: Omit<TaskInput, 'proofTypes
 export async function deleteTask(gameId: string, id: string): Promise<{ error: ActionResult; alreadyGone: boolean }> {
   const { data, error: failed } = await runChange(() => supabase.from('tasks').delete().eq('id', id).select('id'));
   if (failed || data?.length) return { error: failed, alreadyGone: false };
+  // Zuerst das Spiel: Nach dem Start verbirgt die Datenbank Aufgaben unter „Nicht mehr auf dem Brett“ auch vor dem
+  // Ersteller; nicht zu finden heißt dann nicht geleert (Prüfung zu Issue 60, Befund 1).
   const error =
-    (await unlessGone(MESSAGES.failed, () => supabase.from('tasks').select('id').eq('id', id).maybeSingle())) ??
-    // Nach dem Start verbirgt die Datenbank Aufgaben unter „Nicht mehr auf dem Brett“ auch vor dem Ersteller; nicht zu
-    // finden heißt dann nicht geleert (Prüfung zu Issue 60, Befund 1).
-    (await unlessGone(MESSAGES.failed, () =>
-      supabase.from('games').select('id').eq('id', gameId).not('started_at', 'is', null).maybeSingle(),
-    ));
+    (await whyNotPreparing(gameId)) ??
+    (await unlessGone(MESSAGES.failed, () => supabase.from('tasks').select('id').eq('id', id).maybeSingle()));
   return { error, alreadyGone: !error };
 }
 
@@ -96,9 +94,14 @@ export async function swapCells(gameId: string, from: Cell, to: Cell): Promise<A
   return (await runChange(() => supabase.rpc('swap_cells', args))).error;
 }
 
-/** Holt eine Aufgabe aus „Nicht mehr auf dem Brett“ zurück auf ein leeres Feld (B5). */
-export async function placeTask(id: string, cell: Cell): Promise<ActionResult> {
-  return (await runChange(() => supabase.from('tasks').update({ row_index: cell.row, column_index: cell.column }).eq('id', id))).error;
+/**
+ * Holt eine Aufgabe aus „Nicht mehr auf dem Brett“ zurück auf ein leeres Feld (B5). Nach dem Start sieht auch der Ersteller
+ * solche Aufgaben nicht mehr: Die Änderung trifft dann keine Zeile und meldet keinen Fehler (Issue 80).
+ */
+export async function placeTask(gameId: string, id: string, cell: Cell): Promise<ActionResult> {
+  const position = { row_index: cell.row, column_index: cell.column };
+  const { data, error } = await runChange(() => supabase.from('tasks').update(position).eq('id', id).select('id'));
+  return error || data?.length ? error : whyNotPreparing(gameId);
 }
 
 /** Anzeigename des Erstellers für „Tom bereitet das Brett noch vor.“; `null`, wenn er nicht gelesen werden kann. */

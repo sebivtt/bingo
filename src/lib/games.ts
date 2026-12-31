@@ -59,12 +59,13 @@ function toRow(settings: Partial<GameSettings>): Partial<GameRow> {
 
 /**
  * Meldung zu einem Fehler der Datenbank. Einen eigenen Satz bekommen ein abgelehntes Enddatum (z. B. kurz nach Mitternacht),
- * ein Spiel, das inzwischen vorbei ist, etwa auf einer über Mitternacht offenen Seite (Issue 60, G115), und die
- * Obergrenzen für Spiele und Aufgaben (Issue 57).
+ * ein Spiel, das inzwischen gestartet (Issue 80) oder vorbei ist, etwa auf einer über Mitternacht offenen Seite (Issue 60,
+ * G115), und die Obergrenzen für Spiele und Aufgaben (Issue 57).
  */
 function gameMessage(error: unknown): string {
   const { message } = (error ?? {}) as { message?: unknown };
   if (message === 'ends_on_not_in_future') return GAME_MESSAGES.endDateNotFuture;
+  if (message === 'game_started') return GAME_MESSAGES.alreadyStarted;
   if (message === 'game_ended') return INVITE_MESSAGES.ended;
   if (message === 'too_many_games') return GAME_MESSAGES.tooManyGames;
   if (message === 'too_many_tasks') return GAME_MESSAGES.tooManyTasks;
@@ -105,6 +106,23 @@ export async function hasEnded(id: string): Promise<boolean> {
   const query = () => supabase.from('games').select('game_has_ended').eq('id', id).retry(false).maybeSingle();
   const result = await answerWithin(run(query), PATIENCE_MS);
   return (result?.data as { game_has_ended: boolean } | null | undefined)?.game_has_ended ?? false;
+}
+
+/** Ob die Meldung heißt, dass das Spiel nicht mehr in Vorbereitung ist; dann ist die offene Seite veraltet (Issue 80). */
+export function isNoLongerPreparing(message: string): boolean {
+  return message === GAME_MESSAGES.alreadyStarted || message === INVITE_MESSAGES.ended;
+}
+
+/**
+ * Sieht nach, ob ein Spiel nicht mehr in Vorbereitung ist, und liefert dann die Meldung dazu. Nötig, wo die Zugriffsregeln
+ * eine Änderung nach dem Start ohne Fehler übergehen (Issue 80). `null`: noch in Vorbereitung oder nicht mehr da.
+ */
+export async function whyNotPreparing(id: string): Promise<ActionResult> {
+  const { data, error } = await run(() => supabase.from('games').select('started_at, game_has_ended').eq('id', id).maybeSingle());
+  if (error) return error;
+  const game = data as { started_at: string | null; game_has_ended: boolean } | null;
+  if (!game?.started_at) return null;
+  return game.game_has_ended ? INVITE_MESSAGES.ended : GAME_MESSAGES.alreadyStarted;
 }
 
 const listeners = new Set<() => void>();
