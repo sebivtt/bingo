@@ -847,3 +847,14 @@ Für BRT-05 und EIN-02; die Anforderungen selbst ändern sich nicht. Klärung un
 2. **„Dieses Spiel ist schon vorbei.“ gilt für alles, was die Datenbank deshalb ablehnt,** außer wo schon „Das Spiel ist vorbei.“ steht (Abhaken, Fotos und Videos, Bestätigen).
 3. **War ein Feld schon leer, lädt das Brett neu,** denn auf dem anderen Gerät kann dort inzwischen eine neue Aufgabe stehen.
 4. **Befund der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Kam eine Aufgabe auf dem anderen Gerät unter „Nicht mehr auf dem Brett“ und startete dort das Spiel, galt sie beim Leeren als schon weg, obwohl es sie noch gibt. Behoben: Nach dem Start gilt nichts mehr als „schon geleert“.
+
+## 2026-12-31 Nach dem Spielende hält ungespeicherter Text nicht mehr in den Einstellungen fest (#79)
+
+Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #79. Ergänzt „Eigener Einstellungsbereich im Spiel hinter einem Zahnrad (#133)“, Nr. 3 und 4: „Nur was gespeichert ist, lässt sich verlassen“ gilt nur, solange sich noch speichern lässt.
+
+### Von der KI entschieden
+
+1. **Scheitert das Speichern bei „Zurück“, fragt die App die Datenbank, ob das Spiel vorbei ist.** Nur dann verwirft sie Titel und Enddatum und geht ins Spiel; dort steht oben „Dieses Spiel ist schon vorbei.“. Die Uhr des Handys zählt dabei nicht. Ohne Netz bleibt die Seite stehen wie bisher.
+2. **Das gilt auch für einen leeren oder zu langen Titel,** den die App sonst gar nicht erst abschickt; sonst säße man damit weiter fest.
+3. **Tipp auf eine Mitteilung:** Führt sie zu demselben Spiel, steht der Satz dort. Führt sie zu einem anderen, steht er nicht da, denn dort wäre er falsch.
+4. **„Als Vorlage kopieren“ hing genauso fest.** Jetzt erscheint beim ersten Tippen der Satz am Titel, und der gespeicherte Titel gilt wieder; beim nächsten Tippen kommt die Rückfrage. Die App kopiert nicht sofort, damit niemand den neuen Titel in der Kopie erwartet.

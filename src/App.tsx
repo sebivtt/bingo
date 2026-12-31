@@ -168,7 +168,7 @@ type View =
   | { page: 'name'; returnTo: View }
   | { page: 'profile' }
   | { page: 'new-game' }
-  | { page: 'game'; gameId: string; justCopied?: boolean; requestId?: string | null; tap?: number }
+  | { page: 'game'; gameId: string; justCopied?: boolean; requestId?: string | null; tap?: number; foundOver?: boolean }
   | { page: 'join'; code: string }
   | { page: 'invite'; code: string; from: 'link' | 'join' };
 
@@ -193,8 +193,15 @@ function useView() {
     setView(next);
   };
   // Tipp auf eine Mitteilung bei offener App (Issue 117). Die Zahl lädt das Spiel auch dann neu, wenn es schon offen ist.
-  // Halb Getipptes in den Einstellungen wird vorher gespeichert (Issue 133, G96).
-  useEffect(() => onNotificationTap((link) => leaveSafely(() => go({ page: 'game', ...link, tap: Date.now() }))), []);
+  // Halb Getipptes in den Einstellungen wird vorher gespeichert (Issue 133, G96) oder, ist das Spiel vorbei, verworfen; das
+  // sagt nur dieses Spiel selbst, nicht ein anderes (Issue 79).
+  useEffect(
+    () =>
+      onNotificationTap((link) =>
+        leaveSafely((ended) => go({ page: 'game', ...link, tap: Date.now(), foundOver: ended === link.gameId })),
+      ),
+    [],
+  );
   return { view, go };
 }
 
@@ -231,6 +238,7 @@ function GameView({ view, userId, go }: { view: Extract<View, { page: 'game' }>;
       gameId={view.gameId}
       userId={userId}
       justCopied={view.justCopied ?? false}
+      foundOver={view.foundOver ?? false}
       tappedRequest={view.requestId ?? null}
       onBack={home}
       onDeleted={home}

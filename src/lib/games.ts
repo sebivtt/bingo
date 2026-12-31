@@ -92,6 +92,15 @@ async function attempt<T>(query: Query<T>): Promise<{ data: T | null; error: Act
   }
 }
 
+/**
+ * Ob ein Spiel vorbei ist, gefragt bei der Datenbank, weil die Uhr des Handys falsch gehen kann (Issue 79, G118). `false`
+ * auch, wenn sie nicht antwortet; ohne Wiederholungen, denn so lange nimmt die Seite keinen Tipp an.
+ */
+export async function hasEnded(id: string): Promise<boolean> {
+  const { data } = await run(() => supabase.from('games').select('game_has_ended').eq('id', id).retry(false).maybeSingle());
+  return (data as { game_has_ended: boolean } | null)?.game_has_ended ?? false;
+}
+
 const listeners = new Set<() => void>();
 
 /** Ruft `listener` nach jeder gelungenen Änderung auf; liefert das Abmelden, passend für `useEffect`. */

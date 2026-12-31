@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { onReconnect, reloadOpenPages } from '../lib/connection';
 import { loadGame, onChange } from '../lib/games';
 import { editableParts, gameStatus, type Game, type GameSettings, type GameStatus } from '../lib/gameRules';
+import { INVITE_MESSAGES } from '../lib/inviteRules';
 import { loadWholeGame, saveGame, type GameParts } from '../lib/lastState';
 import { loadPlayers } from '../lib/players';
 import { SAVED, loadOrSaved } from '../lib/saved';
@@ -25,6 +26,8 @@ type Props = {
   userId: string;
   /** Gerade als Kopie angelegt (#13); dann steht oben der Hinweis dazu. */
   justCopied: boolean;
+  /** Eingetipptes fiel gerade weg, weil das Spiel vorbei ist (Issue 79); dann steht das oben. */
+  foundOver: boolean;
   /** Die Anfrage aus der Mitteilung, auf die jemand getippt hat (Issue 118). */
   tappedRequest: string | null;
   onBack: () => void;
@@ -143,12 +146,22 @@ function GameSections(props: SectionsProps) {
   return <GameTabs selected={tab} onSelect={onSelectTab} panels={{ board, ranking, feed: history }} />;
 }
 
+/** Warum die Einstellungen zu sind und das Eingetippte weg ist, bis man das Spiel verlässt (Issue 79, S123). */
+function OverNotice() {
+  return (
+    <section className="card over-notice">
+      <p role="status">{INVITE_MESSAGES.ended}</p>
+    </section>
+  );
+}
+
 type CardProps = Omit<Props, 'gameId'> & {
   game: Game;
   loaded: GameParts;
   onSaved: (game: Game) => void;
   onInviteRenewed: (code: string) => void;
   onStatusChanged: () => void;
+  onFoundOver: () => void;
 };
 
 /**
@@ -163,7 +176,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
   const autoSave = useAutoSave(game, props.onSaved);
   const { tab, selectTab } = useGameTab(ended);
   const sections = useSections(game, loaded, props.otherChanges);
-  const settings = useSettingsPage(autoSave.saveTyped);
+  const settings = useSettingsPage(game.id, autoSave, props.onFoundOver);
   return (
     <WorkScreen stand={SAVED.game(game.id)}>
       <div hidden={settings.isOpen}>
@@ -174,6 +187,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
           <SettingsButton onClick={settings.open} />
         </div>
         <h1>{game.title}</h1>
+        {props.foundOver && <OverNotice />}
         {props.justCopied && <CopiedNotice game={game} />}
         <InstallCard />
         <GameSections
@@ -353,6 +367,8 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
  * Meldung mit „Nochmal versuchen“.
  */
 export function GamePage({ gameId, ...props }: Props) {
+  // Hier oben, weil sich die Spielseite nach dem Ende neu aufbaut.
+  const [foundOver, setFoundOver] = useState(props.foundOver);
   const { game, setGame, loaded, setLoaded, error, reload } = useLoadedGame(gameId, props.userId, props.onBack);
   useStatusWhileAway(gameId, game, { onChanged: reload, onStored: setGame, onMissing: props.onBack });
   useSaveOnChange(gameId, props.userId);
@@ -367,7 +383,12 @@ export function GamePage({ gameId, ...props }: Props) {
         onSaved={setGame}
         onInviteRenewed={(inviteCode) => setLoaded((current) => current && { ...current, inviteCode })}
         onStatusChanged={reload}
+        onFoundOver={() => {
+          setFoundOver(true);
+          reload();
+        }}
         {...props}
+        foundOver={foundOver}
       />
     );
   }
