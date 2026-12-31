@@ -28,6 +28,8 @@ const LEFT_OUT: Record<string, string> = {
   invite_attempts: 'Fehlversuche mit Codes, zählen nur ein paar Minuten',
   job_runs: 'wann die Programme zuletzt liefen, gilt nur für die laufende Datenbank',
   last_visits: 'letzter Besuch, dient nur „Neu seit deinem letzten Besuch“ und gehört nicht zum Spielstand',
+  notifications: 'Mitteilungen, die gerade hinausgehen, höchstens eine Stunde alt',
+  push_devices: 'Zustelladressen der Handys, hängen an der Anmeldung; nach dem Zurückspielen melden sich alle neu an',
 };
 
 const db = new pg.Client({ connectionString: localSupabase().DB_URL });

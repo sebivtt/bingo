@@ -118,6 +118,7 @@ async function addRareRows(annaId: string, tomId: string) {
     select gen_random_uuid(), c.game_id, c.user_id, c.task_id, $3, now(), now(), 'open' from (${cell(1)}) c`, [gameId, annaId, tomId]);
   await add('insert into public.removed_players (game_id, user_id) values ($1, $2)', [gameId, await createAccount(uniqueEmail('ben'), 'Ben')]);
   await add("insert into public.reminder_mails (game_id, user_id, kind) values ($1, $2, 'ended')", [gameId, annaId]);
+  await add('insert into public.notification_settings (game_id, user_id, on_start) values ($1, $2, false)', [gameId, annaId]);
 }
 
 beforeAll(async () => {
