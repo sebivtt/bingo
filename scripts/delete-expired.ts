@@ -1,7 +1,7 @@
 // Löscht die Fotos und Videos aller Spiele, die seit mehr als 30 Tagen vorbei sind (Issue #43, NAW-06). Läuft jede Nacht
 // auf GitHub (.github/workflows/loeschen.yml). Was fällig ist, entscheidet die Datenbank (`expire_evidence`); sie sperrt
 // die Dateien auch sofort für alle. Gelöscht werden sie hier über den Speicher, weil die Datenbank das nicht kann.
-// Endet mit einem Fehler, wenn danach noch etwas da ist; dann schickt GitHub eine Mail, und die nächste Nacht holt es nach
+// Endet mit einem Fehler, wenn danach noch etwas da ist; dann meldet es der Ablauf Sebastian, und die nächste Nacht holt es nach
 // (G49). Das Protokoll kann jeder lesen: nur Anzahlen, keine Kennungen und keine Zugangsdaten.
 import { spawnSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';

@@ -82,6 +82,7 @@ Ist etwas dringend, das hier nicht steht: Screenshot ohne Namen und Fotos andere
 | Prüfungen | GitHub, `.github/workflows/pruefungen.yml` | bei jedem Pull Request und auf `main` |
 | Vorschau | GitHub, `.github/workflows/vorschau.yml` | bei jedem Pull Request |
 | Veröffentlichen | GitHub, `.github/workflows/veroeffentlichen.yml` | nach grünen Prüfungen auf `main` |
+| Fotos und Videos nach 30 Tagen löschen | GitHub, `.github/workflows/loeschen.yml` | jede Nacht gegen 2 bis 3 Uhr, manchmal später |
 
 Die Hauptadresse `scpisteundprosecco.de` bleibt frei für die Vereinsseite (#24).
 
@@ -102,7 +103,7 @@ GitHub hat zwei **Umgebungen** (Sammlungen von Geheimnissen): `preview` für Vor
 |---|---|---|---|
 | `CLOUDFLARE_API_TOKEN` | je Umgebung, zwei verschiedene | Cloudflare, Schritt A7 (`preview`) und A8 (`production`) | App hochladen; nur der von `production` darf Einträge der Adresse ändern |
 | `CLOUDFLARE_ACCOUNT_ID` | Repository | Cloudflare, Schritt A6 | App hochladen |
-| `SUPABASE_DB_URL` | je Umgebung | Supabase, Schritt B4 | Datenbankänderungen übertragen; geheim, kommt nie in die App |
+| `SUPABASE_DB_URL` | je Umgebung | Supabase, Schritt B4 | Datenbankänderungen übertragen, abgelaufene Fotos und Videos sperren (#43); geheim, kommt nie in die App |
 | `VITE_SUPABASE_URL` | je Umgebung | Supabase, Schritt B5 | Adresse der Datenbank für die App; öffentlich |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | je Umgebung | Supabase, Schritt B5 | öffentlicher Schlüssel für die App (früher „anon key“); die Rechte prüft die Datenbank selbst |
 
@@ -226,7 +227,7 @@ Fest eingeplant (`docs/entscheidungen.md`, 2026-12-29 „Anleitung für den Urla
 
 **Kündigen, sobald die Fotos und Videos gelöscht sind,** also 30 Tage nach Spielende (#43), etwa Mitte April 2027, auf jeden Fall vor der dritten Abbuchung Anfang Mai:
 
-1. In der App nachsehen, dass in den beendeten Spielen die Fotos und Videos weg sind. Dann in Supabase im Projekt `bingo` unter „Storage“, ob noch Dateien liegen: Spiele, in denen du nicht mitspielst, siehst du in der App nicht. Der Wert unter „Usage“ ist ein Durchschnitt und sinkt nur langsam.
+1. In der App nachsehen, dass in den beendeten Spielen statt der Fotos und Videos „… nach 30 Tagen gelöscht“ steht. Wenn nicht: „Wenn etwas schiefgeht“, Punkt „Nächtliches Löschen gescheitert“. Dann in Supabase im Projekt `bingo` unter „Storage“, ob noch Dateien liegen: Spiele, in denen du nicht mitspielst, siehst du in der App nicht. Der Wert unter „Usage“ ist ein Durchschnitt und sinkt nur langsam.
 2. Supabase → Organisation `SCPP` → „Billing“ → „Change subscription plan“ → „Free“. Es gilt sofort. Die Daten müssen dann wieder in die kostenlose Stufe passen (Tabelle unten). Für die nicht genutzten Tage gibt es ein Guthaben bei Supabase, kein Geld zurück.
 
 **Verbrauch ansehen** (geht auf dem iPhone): Supabase → Organisation `SCPP` → „Usage“. „Egress“ ist das Datenvolumen (alles, was die Handys herunterladen), „Storage Size“ der Speicher. „Cached Egress“ zählt getrennt, mit derselben Grenze wie „Egress“. Im Urlaub alle zwei bis drei Tage nachsehen.
@@ -248,6 +249,14 @@ Fest eingeplant (`docs/entscheidungen.md`, 2026-12-29 „Anleitung für den Urla
 | 5 Videos je Person, alle aus der Mediathek und so groß wie erlaubt | 3,8 GB | 114 GB |
 
 Wer etwas mehrmals ansieht, lädt es vermutlich neu; die Schätzung ist also eher zu niedrig. Auch „Sichern“ (#42) lädt die Dateien noch einmal: Sichern alle ihre eigenen, kommt etwa so viel dazu, wie der Speicher groß ist. Für die kostenlose Stufe ist das zu viel. „Pro“ reicht im Normalfall gut; nur wenn viele große Videos mehrmals angesehen werden, kann das Datenvolumen knapp werden. Deshalb regelmäßig nachsehen. Mengen und Preise: https://supabase.com/pricing, nachgelesen am 29.12.2026.
+
+## Fotos und Videos nach 30 Tagen löschen
+
+Jede Nacht löscht GitHub in der echten Datenbank die Fotos und Videos aller Spiele, die seit mehr als 30 Tagen vorbei sind (#43). Was fällig ist, entscheidet die Datenbank. Einzurichten ist nichts; der Ablauf nutzt die vorhandenen Geheimnisse. In der Testdatenbank läuft er nicht.
+
+- **Einmal nach dem Übernehmen von #43 ausprobieren**, wenn „Veröffentlichen“ grün ist: GitHub → „Actions“ → links „Fotos und Videos löschen“ → „Run workflow“ → „Run workflow“. Nach etwa einer Minute ist der Lauf grün, im Schritt „Abgelaufene Fotos und Videos löschen“ steht „Nichts zu löschen.“
+- **Pause nach 60 Tagen:** In öffentlichen Repos schaltet GitHub nächtliche Abläufe ab, wenn 60 Tage lang nichts am Repo passiert, und dann scheitert auch nichts sichtbar. Endet das Spiel Mitte März, muss die letzte Änderung deshalb nach Mitte Februar liegen; mit der Generalprobe ist das der Fall. Abgeschaltet steht unter „Actions“ → „Fotos und Videos löschen“ der Knopf „Enable workflow“.
+- **Schläft die echte Datenbank absichtlich** (nach dem Urlaub), scheitert der Ablauf jede Nacht. Dann unter „Actions“ → „Fotos und Videos löschen“ → „…“ → „Disable workflow“. Vor dem nächsten Spiel wieder einschalten.
 
 ## Ruhephase im Urlaub
 
@@ -328,6 +337,7 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
 
 ## Wenn etwas schiefgeht
 
+- **Nächtliches Löschen gescheitert** (GitHub weist dir das Issue „Nächtliches Löschen der Fotos und Videos gescheitert“ zu): Einmalig ist das harmlos, die nächste Nacht holt es nach. Kommt am nächsten Morgen ein Kommentar dazu, zuerst nachsehen, ob das Projekt `bingo` schläft (oben). Sonst den Link im Issue öffnen → „Re-run jobs“; bleibt es rot, der KI den Link geben. Ist ein späterer Lauf grün, das Issue schließen. Unter „Storage“ nichts von Hand löschen.
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet. Cloudflare → „Workers und Pages“ → `bingo` → „Einstellungen“ → „Domains und Routen“ → „Vorschau-URLs“ einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert beim Datenbankschritt:** meist schläft das Projekt (oben). Steht in der Meldung etwas von unbekannten Migrationen, hat ein nicht übernommener Pull Request die Testdatenbank verändert. Dann schreibt die KI eine SQL-Anweisung, die diese Änderung zurücknimmt, und Sebastian führt sie in Supabase im Projekt `bingo-test` unter „SQL Editor“ aus (nie in `bingo`).
 - **Regel für Migrationen:** Eine Migration, die schon in einem Pull Request hochgeladen wurde, wird nicht mehr geändert, auch nicht im selben Pull Request; Korrekturen kommen als neue Migration dazu. Sonst hat die Testdatenbank den alten Stand, weil sie die Migration schon kennt, und die Vorschau zeigt etwas anderes als später die echte App.
