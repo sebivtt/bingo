@@ -109,7 +109,7 @@ async function signIn(page: Page, displayName?: string) {
 
 /**
  * Seiten aus #32 nacheinander: „Meine Spiele“ mit Spielen, „Neues Spiel“ mit Meldung, Einstellungen vor und nach dem
- * Start. `check` prüft jede davon.
+ * Start; dazu „Als Vorlage kopieren“ (#13). `check` prüft jede davon.
  */
 async function visitGamePages(page: Page, userId: string, check: (where: string) => Promise<void>) {
   // Fast 60 Zeichen, damit ein langer Titel geprüft ist.
@@ -131,6 +131,12 @@ async function visitGamePages(page: Page, userId: string, check: (where: string)
   await page.getByRole('listitem').filter({ hasText: 'Läuft schon' }).getByRole('button').click();
   await expect(page.getByLabel('Titel')).toBeVisible();
   await check('Einstellungen nach dem Start');
+  // #13: Rückfrage und danach das neue Spiel mit seinem Hinweis.
+  await page.getByRole('button', { name: 'Als Vorlage kopieren' }).click();
+  await check('Rückfrage zum Kopieren');
+  await page.getByRole('dialog').getByRole('button', { name: 'Kopieren' }).click();
+  await expect(page.getByText('Kopie angelegt.')).toBeVisible();
+  await check('Kopie mit Hinweis');
 }
 
 /** Blauviolette Seite mit Bergkette als unterem Abschluss, die keinen Knopf und kein Feld verdeckt (S1, S2, G3). */

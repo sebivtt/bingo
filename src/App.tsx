@@ -160,7 +160,7 @@ type View =
   | { page: 'home' }
   | { page: 'name'; returnTo: View }
   | { page: 'new-game' }
-  | { page: 'game'; gameId: string }
+  | { page: 'game'; gameId: string; justCopied?: boolean }
   | { page: 'join'; code: string }
   | { page: 'invite'; code: string; from: 'link' | 'join' };
 
@@ -297,7 +297,18 @@ function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void
     case 'new-game':
       return <NewGamePage onBack={home} onCreated={(game) => go({ page: 'game', gameId: game.id })} />;
     case 'game':
-      return <GamePage gameId={view.gameId} userId={userId} onBack={home} onDeleted={home} />;
+      return (
+        <GamePage
+          // Von einem Spiel direkt zu seiner Kopie (#13): Die Seite beginnt neu.
+          key={view.gameId}
+          gameId={view.gameId}
+          userId={userId}
+          justCopied={view.justCopied ?? false}
+          onBack={home}
+          onDeleted={home}
+          onCopied={(gameId) => go({ page: 'game', gameId, justCopied: true })}
+        />
+      );
     case 'join':
     case 'invite':
       return <InviteViews view={view} name={state.name} go={go} />;

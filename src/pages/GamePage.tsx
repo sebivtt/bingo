@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { canEnd } from '../lib/bingoRules';
 import { onReconnect, reloadOpenPages } from '../lib/connection';
+import { canCopy } from '../lib/copyRules';
 import { deleteGame, loadGame, onChange, updateGame } from '../lib/games';
 import {
   GAME_MESSAGES,
@@ -18,6 +19,7 @@ import { loadPlayers } from '../lib/players';
 import { SAVED, loadOrSaved } from '../lib/saved';
 import { BoardSection } from './BoardSection';
 import { ConfirmationRequests, useOpenRequests } from './ConfirmationRequests';
+import { CopiedNotice, CopyGame } from './CopyGame';
 import { DeadlineCard, useDeadline } from './Deadline';
 import { EndGame } from './EndGame';
 import { FeedSection, useFeed } from './FeedSection';
@@ -30,7 +32,15 @@ import { PlayersSection } from './PlayersSection';
 import { SaveOwn } from './Saving';
 import { RankingSection, ResultCard, useStandings } from './Ranking';
 
-type Props = { gameId: string; userId: string; onBack: () => void; onDeleted: () => void };
+type Props = {
+  gameId: string;
+  userId: string;
+  /** Gerade als Kopie angelegt (#13); dann steht oben der Hinweis dazu. */
+  justCopied: boolean;
+  onBack: () => void;
+  onDeleted: () => void;
+  onCopied: (gameId: string) => void;
+};
 
 /** Das Feld, unter dem eine Meldung zu dieser Änderung steht. */
 function fieldOf(change: Partial<GameSettings>): NonNullable<FieldMessage>['field'] {
@@ -299,6 +309,7 @@ function GameSettingsCard(props: CardProps & Pick<SectionsProps, 'onShowBoard' |
         Zurück
       </button>
       <h1>{game.title}</h1>
+      {props.justCopied && <CopiedNotice game={game} />}
       <InstallCard />
       <GameSections
         game={game}
@@ -332,6 +343,7 @@ function GameSettingsCard(props: CardProps & Pick<SectionsProps, 'onShowBoard' |
           showBoardPreview={false}
         />
       </form>
+      {canCopy(game, userId) && <CopyGame game={game} beforeAsking={saveTyped} onCopied={props.onCopied} />}
       {canEnd(game, userId, now) && <EndGame game={game} onEnded={onStatusChanged} />}
       {editable.delete && (
         <DeleteGame game={game} onDeleted={onDeleted} onError={(text) => setMessage({ field: 'settings', text })} />

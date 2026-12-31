@@ -1,5 +1,6 @@
 import { MESSAGES, messageFor, type ActionResult } from './auth';
 import { connectionLost } from './connection';
+import { copyTitle } from './copyRules';
 import { GAME_MESSAGES, type Game, type GameSettings, type ProofType } from './gameRules';
 import { sessionReady } from './session';
 import { supabase } from './supabase';
@@ -129,6 +130,18 @@ export async function createGame(id: string, settings: GameSettings): Promise<{ 
   if (created.data) return { game: fromRow(created.data as GameRow), error: null };
   const existing = await loadGame(id);
   return existing.game ? existing : { game: null, error: created.error };
+}
+
+/**
+ * Kopiert ein Spiel als Vorlage in ein neues mit der Kennung `id` (Issue #13); die Datenbank prüft, wer das darf. Wie beim
+ * Anlegen bleibt `id` bei Wiederholungen gleich: Gibt es die Kopie schon, ist auch der zweite Versuch gelungen (G54).
+ */
+export async function copyGame(source: Game, id: string): Promise<ActionResult> {
+  const args = { game: source.id, copy: id, new_title: copyTitle(source.title) };
+  const { error } = await runChange(() => supabase.rpc('copy_game', args));
+  // Ohne Verbindung gleich die Meldung: Nachsehen dauerte im Funkloch rund 7 Sekunden (siehe `run`), der nächste Versuch klärt es.
+  if (!error || error === MESSAGES.offline) return error;
+  return (await loadGame(id)).game ? null : error;
 }
 
 /** Speichert nur die geänderten Einstellungen, damit zwei Geräte sich nicht gegenseitig überschreiben (G4). */
