@@ -291,6 +291,49 @@ describe('Erinnerungsmails (Issue #115)', () => {
   });
 });
 
+describe('Nächtliche Sicherung (Issue #116)', () => {
+  const check = () => withoutComments(read('.github/workflows/sicherung.yml'));
+
+  it('GitHub sieht jeden Morgen nach, so spät, dass eine ausgefallene Nacht älter als 26 Stunden ist', () => {
+    const [, minute, hour] = /cron: '(\d+) (\d+) \* \* \*'/.exec(check()) ?? [];
+    // Die Sicherung beginnt um 1:47 Uhr Weltzeit (tests/db/sicherung-start.test.ts).
+    const sinceStart = Number(hour) * 60 + Number(minute) - (60 + 47);
+    expect(sinceStart).toBeGreaterThan(2 * 60);
+    expect(Number(hour)).toBeLessThan(8);
+    expect(check()).toContain('run: node scripts/check-backup.ts');
+    expect(check()).not.toMatch(/continue-on-error|\|\| true/);
+  });
+
+  it('läuft nur auf main, nie für Pull Requests', () => {
+    const triggers = /^on:\n([\s\S]*?)\n\S/m.exec(check())?.[1] ?? '';
+    expect([...triggers.matchAll(/^ {2}(\w+):/gm)].map((match) => match[1])).toEqual(['schedule', 'workflow_dispatch']);
+    for (const job of check().split(/\n {2}(?=\w+:\n {4})/).slice(1)) expect(job).toContain("github.ref == 'refs/heads/main'");
+    expect(check()).toContain('environment: production');
+  });
+
+  it('V4 GitHub bekommt nur die öffentlichen Angaben der App', () => {
+    const names = [...check().matchAll(/secrets\.(\w+)/g)].map((match) => match[1]);
+    expect(names.sort()).toEqual(['VITE_SUPABASE_PUBLISHABLE_KEY', 'VITE_SUPABASE_URL']);
+  });
+
+  it('V4 kein Ablauf auf GitHub kennt den Zugang zum Speicher, das Geheimnis zum Starten oder die Sicherung selbst', () => {
+    for (const name of readdirSync(new URL('.github/workflows', root))) {
+      expect(withoutComments(read(`.github/workflows/${name}`)), name).not.toMatch(/R2_|r2 object|BACKUP_SECRET|create_backup|db:backup/);
+    }
+    // Auch die App hat keine Verbindung zu einem Speicher.
+    expect(read('wrangler.jsonc')).not.toContain('r2_buckets');
+  });
+
+  it('G1 fällt sie aus, bekommt Sebastian ein Issue zugewiesen, ab dem zweiten Mal einen Kommentar', () => {
+    const job = check().split('\n  melden:')[1] ?? '';
+    expect(job).toContain("needs.pruefen.result != 'success'");
+    expect(job).toContain('always()');
+    expect(job).not.toMatch(/secrets\.|environment:/);
+    expect(report('', 'sicherung.yml')).toMatch(/^issue create .*Sicherung.*--assignee sebivtt/m);
+    expect(report('123', 'sicherung.yml')).toMatch(/^issue comment 123 /m);
+  });
+});
+
 describe('Hosting bei Cloudflare', () => {
   it('läuft unter bingo.scpisteundprosecco.de; die Hauptadresse bleibt frei', () => {
     expect(wrangler().routes).toEqual([{ pattern: 'bingo.scpisteundprosecco.de', custom_domain: true }]);
