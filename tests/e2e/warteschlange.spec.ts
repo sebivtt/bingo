@@ -29,6 +29,7 @@ import {
   sharedFiles,
   waitingOnPhone,
 } from '../support/waiting';
+import { openTab } from '../support/tabs';
 
 const RUECKWAERTS = 'Rückwärts fahren';
 const KOPFSTAND = 'Kopfstand mit Skiern';
@@ -207,7 +208,8 @@ test.describe('wartet auf dem Handy und wird später gesendet', () => {
     expect(at).toBeLessThanOrEqual(after);
     await gameEntry(page).click();
     await expect(cell(page, PHOTO)).toHaveAccessibleName(DONE);
-    await expect(page.getByRole('region', { name: 'Verlauf' }).getByRole('img')).toHaveCount(1);
+    await openTab(page, 'Verlauf');
+    await expect(page.getByRole('tabpanel', { name: 'Verlauf' }).getByRole('img')).toHaveCount(1);
     expect(await waitingOnPhone(page)).toEqual({ kinds: [], files: 0 });
     expect(await filesOf(game)).toHaveLength(1);
   });
@@ -281,15 +283,19 @@ test.describe('wartet auf dem Handy und wird später gesendet', () => {
     await carlaInGame(page);
     for (const number of [4, 5]) await check(page, number);
     const ranking = page.getByRole('list', { name: 'Rangliste' });
+    await openTab(page, 'Rangliste');
     await expect(ranking).toContainText('0 Bingos · 2 Felder');
+    await openTab(page, 'Brett');
     await goOffline(page, context);
     await check(page, 6);
     await expect(page.getByText('Bingo!', { exact: true })).toBeVisible();
     await expect(cell(page, 6)).toHaveAccessibleName(/, erledigt, wartet auf Netz, Bingo/);
-    await expect(ranking).toContainText('0 Bingos · 2 Felder');
     await expect(page.getByText('Carla hat gewonnen!')).toHaveCount(0);
+    await openTab(page, 'Rangliste');
+    await expect(ranking).toContainText('0 Bingos · 2 Felder');
     await context.setOffline(false);
     await expect(ranking).toContainText('1 Bingo · 3 Felder');
+    await openTab(page, 'Brett');
     await expect(page.getByText('Carla hat gewonnen!').first()).toBeVisible();
   });
 
@@ -347,7 +353,11 @@ test.describe('wartet auf dem Handy und wird später gesendet', () => {
     expect((await game.tom.client.rpc('end_game', { game: game.gameId })).error).toBeNull();
     await context.setOffline(false);
     const ranking = page.getByRole('list', { name: 'Rangliste' });
+    // Das Ende bringt die Seite einmal zurück zu „Brett“; erst danach bleibt die Rangliste offen.
+    await expect(page.getByText(/vorläufig/i).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
+    await openTab(page, 'Rangliste');
     await expect(ranking).toContainText('1 Bingo · 4 Felder', { timeout: 15_000 });
+    await openTab(page, 'Brett');
     await expect(page.getByText(/vorläufig/i).filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByText('4 von 9 erledigt')).toBeVisible();
     await expect(news(page)).toHaveCount(0);

@@ -10,6 +10,7 @@ import {
   latestMail,
   uniqueEmail,
 } from '../support/local-supabase';
+import { openTab } from '../support/tabs';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const REMOVE_BEN = 'Ben entfernen? Sein Stand und seine Beweise werden gelöscht.';
@@ -48,7 +49,7 @@ async function openGame(page: Page) {
 }
 
 /** Der Eintrag einer Person in der Liste „Mitspieler“ bzw. „Entfernt“. */
-function entry(page: Page, list: 'Mitspieler' | 'Entfernt', name: string) {
+function entry(page: Page, list: 'Mitspieler' | 'Entfernt' | 'Rangliste', name: string) {
   return page.getByRole('list', { name: list }).getByRole('listitem').filter({ hasText: name });
 }
 
@@ -153,10 +154,12 @@ test.describe('verwalten (Ersteller)', () => {
     await adminClient().from('removed_players').insert({ game_id: gameId, user_id: benId });
     await endGame(gameId);
     await openGame(page);
-    await expect(entry(page, 'Mitspieler', 'Anna')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Entfernen' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Wieder zulassen' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Austreten' })).toHaveCount(0);
+    await expect(page.getByTestId('brett')).toBeVisible();
+    for (const name of [/entfernen/i, /wieder zulassen/i, 'Austreten']) await expect(page.getByRole('button', { name })).toHaveCount(0);
+    // Seit #132 stehen nach dem Start alle nur noch in der Rangliste.
+    await openTab(page, 'Rangliste');
+    await expect(entry(page, 'Rangliste', 'Anna')).toBeVisible();
+    for (const name of [/entfernen/i, /wieder zulassen/i]) await expect(page.getByRole('button', { name })).toHaveCount(0);
   });
 });
 
@@ -176,8 +179,10 @@ test.describe('austreten (Mitspieler)', () => {
     const { gameId } = await gameWithAnnaAndBen(page, 'Anna');
     await endGame(gameId);
     await openGame(page);
-    await expect(entry(page, 'Mitspieler', 'Tom')).toBeVisible();
+    await expect(page.getByTestId('brett')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Austreten' })).toHaveCount(0);
+    await openTab(page, 'Rangliste');
+    await expect(entry(page, 'Rangliste', 'Tom')).toBeVisible();
   });
 });
 

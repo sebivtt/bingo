@@ -19,6 +19,7 @@ import {
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
 import { fakeShareMenu, refuseSharing } from '../support/waiting';
+import { openTab } from '../support/tabs';
 
 // Farben aus dem Issue, wie der Browser sie meldet. Absichtlich ausgeschrieben: geprüft wird gegen das Issue.
 const VIOLET = 'rgb(97, 107, 249)';
@@ -435,10 +436,14 @@ async function visitRanking(page: Page, userId: string, check: (where: string) =
     await expect(page.getByText(/hat gewonnen!$/)).toBeVisible();
   };
   await open();
+  await check('Brett mit Ergebnis');
+  await openTab(page, 'Rangliste');
   await check('Rangliste');
   await endGame(gameId, 2);
   await open();
   await check('Endstand');
+  await openTab(page, 'Verlauf');
+  await check('Verlauf nach dem Ende');
 }
 
 test.describe('Rangliste und Endstand (#7)', () => {
@@ -575,6 +580,7 @@ async function visitSaving(page: Page, userId: string, check: (where: string) =>
   await fakeShareMenu(page);
   await page.reload();
   await page.getByRole('listitem').filter({ hasText: 'Sichern' }).getByRole('button').click();
+  await openTab(page, 'Verlauf');
   await page.getByRole('button', { name: 'Meine Fotos und Videos sichern' }).click();
   await refuseSharing(page, 'DataError', 'DataError');
   await page.getByRole('button', { name: 'Paket 1 sichern' }).click();
@@ -635,8 +641,10 @@ async function visitExpiry(page: Page, userId: string, check: (where: string) =>
   await endGame(gameId, 31);
   expect(deleteExpired()).toMatchObject({ exitCode: 0 });
   await open();
+  await openTab(page, 'Verlauf');
   await expect(page.getByText('Foto nach 30 Tagen gelöscht')).toBeVisible();
   await check('Verlauf nach dem Löschen');
+  await openTab(page, 'Brett');
   await page.getByRole('button', { name: /^Feld \d: .+, erledigt/ }).click();
   await expect(page.getByRole('dialog').getByText('Foto nach 30 Tagen gelöscht')).toBeVisible();
   await check('Karte nach dem Löschen');

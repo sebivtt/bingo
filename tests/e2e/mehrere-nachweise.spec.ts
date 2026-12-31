@@ -21,6 +21,7 @@ import {
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
 import { needsRecording } from '../support/video-support';
+import { openTab } from '../support/tabs';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
 const test = base.extend({ serviceWorkers: 'block' });
@@ -129,7 +130,7 @@ const cell = (page: Page, text = KOPFSTAND) => page.getByTestId('brett').getByRo
 const card = (page: Page) => page.getByRole('dialog');
 const button = (page: Page, name: string) => card(page).getByRole('button', { name, exact: true });
 const buttons = (page: Page) => card(page).getByRole('button');
-const entries = (page: Page) => page.getByRole('region', { name: 'Verlauf' }).getByRole('listitem');
+const entries = (page: Page) => page.getByRole('tabpanel', { name: 'Verlauf' }).getByRole('listitem');
 
 async function choosePhoto(page: Page, name = 'Foto hinzufügen') {
   const file = { name: 'IMG_0001.JPG', mimeType: 'image/jpeg', buffer: await cameraPhoto(page, 'seagreen', 900, 1200) };
@@ -196,8 +197,10 @@ test.describe('Anna wählt den Weg', () => {
     await expect(cell(page)).toHaveAccessibleName(/, erledigt/);
     expect(await requestOf(gameId, people.Anna)).toBeNull();
     expect(Date.parse((await checkedAt(gameId, people.Anna))!)).toBeGreaterThan(Date.parse(asked));
+    await openTab(page, 'Verlauf');
     await expect(entries(page).first()).toContainText(`Anna hat ‚${KOPFSTAND}‘ geschafft`);
     await expect(entries(page).first()).not.toContainText('bestätigt');
+    await openTab(page, 'Brett');
     await cell(page).click();
     await expect(card(page).getByText('Erledigt', { exact: true })).toBeVisible();
     await expect(buttons(page)).toHaveText(['Foto ersetzen', 'Doch nicht erledigt', 'Schließen']);
@@ -319,6 +322,7 @@ test.describe('gleichzeitig und ohne Glück', () => {
     await expect(section.getByRole('alert')).toHaveText('Die Anfrage wurde zurückgezogen.');
     await expect(section.getByRole('listitem')).toHaveCount(0);
     expect(await checkedAt(gameId, people.Anna)).not.toBeNull();
+    await openTab(page, 'Verlauf');
     await expect(entries(page).first()).not.toContainText('bestätigt');
   });
 

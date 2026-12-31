@@ -17,6 +17,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { openTab } from '../support/tabs';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 
@@ -86,12 +87,16 @@ test.describe('Bingo und Rangliste', () => {
     await checkFor(gameId, annaId, [4, 5]);
     await openGame(page);
     await expect(page.getByText(/hat gewonnen/)).toHaveCount(0);
+    await openTab(page, 'Rangliste');
     await expect(ranking(page)).toHaveText(['1. Anna · 0 Bingos · 2 Felder', '2. Tom · 0 Bingos · 0 Felder', '2. Ben · 0 Bingos · 0 Felder']);
+    await openTab(page, 'Brett');
     await cell(page, 6).click();
     await card(page).getByRole('button', { name: 'Erledigt' }).click();
     await expect(page.getByText('Bingo!', { exact: true })).toBeVisible();
     await expect(page.getByText('Anna hat gewonnen!')).toBeVisible();
+    await openTab(page, 'Rangliste');
     await expect(ranking(page).first()).toHaveText('1. Anna · 1 Bingo · 3 Felder');
+    await openTab(page, 'Brett');
     for (const number of [4, 5, 6]) await expect(cell(page, number)).toHaveAccessibleName(/erledigt, Bingo/);
     await expect(cell(page, 1)).not.toHaveAccessibleName(/Bingo/);
     // Nur kurz, und nicht noch einmal beim Öffnen.
@@ -106,8 +111,10 @@ test.describe('Bingo und Rangliste', () => {
     await openGame(page);
     await cell(page, 1).click();
     await card(page).getByRole('button', { name: 'Erledigt' }).click();
-    await expect(ranking(page).first()).toHaveText('1. Anna · 0 Bingos · 1 Feld');
+    await expect(card(page)).toHaveCount(0);
     await expect(page.getByText('Bingo!', { exact: true })).toHaveCount(0);
+    await openTab(page, 'Rangliste');
+    await expect(ranking(page).first()).toHaveText('1. Anna · 0 Bingos · 1 Feld');
   });
 
   test('S12 Anna nimmt einen Haken zurück: Ben ist Gewinner', async ({ page }) => {
@@ -126,10 +133,12 @@ test.describe('Bingo und Rangliste', () => {
   test('S11 beim Zurückkehren in die App steht Bens Bingo da; ein Tipp auf seinen Namen öffnet sein Brett', async ({ page }) => {
     const { gameId, benId } = await runningGame(page, 'Anna');
     await openGame(page);
-    await expect(ranking(page).filter({ hasText: 'Anna' }).getByRole('button')).toHaveCount(0);
     await checkFor(gameId, benId, [1, 5, 9]);
     await returnToApp(page);
     await expect(page.getByText('Ben hat gewonnen!')).toBeVisible();
+    await openTab(page, 'Rangliste');
+    await expect(ranking(page).filter({ hasText: 'Anna' })).toBeVisible();
+    await expect(ranking(page).filter({ hasText: 'Anna' }).getByRole('button')).toHaveCount(0);
     await ranking(page).getByRole('button', { name: 'Ben' }).click();
     await expect(page.getByRole('heading', { name: 'Brett von Ben' })).toBeVisible();
     await expect(page.getByText('3 von 9 erledigt')).toBeVisible();
@@ -140,6 +149,9 @@ test.describe('Bingo und Rangliste', () => {
   }, async ({ page }) => {
     await runningGame(page, 'Anna');
     await openGame(page);
+    await openTab(page, 'Rangliste');
+    // Niedriger Bildschirm, damit es auch in der kurzen Rangliste etwas zu schieben gibt.
+    await page.setViewportSize({ width: 390, height: 400 });
     for (const name of ['Ben', 'Tom']) {
       const player = ranking(page).getByRole('button', { name });
       await expect(player).toBeVisible();
@@ -164,6 +176,7 @@ test.describe('Bingo und Rangliste', () => {
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Ben entfernen' }).click();
     await expect(page.getByText('Anna hat gewonnen!')).toBeVisible();
+    await openTab(page, 'Rangliste');
     await expect(ranking(page)).toHaveText([/Anna/, /Tom/]);
   });
 
@@ -171,6 +184,7 @@ test.describe('Bingo und Rangliste', () => {
     const { gameId } = await runningGame(page, 'Anna');
     await addPlayer(gameId, await createAccount(uniqueEmail('lang'), 'Maximiliane-Alexandra-Sophie'));
     await openGame(page);
+    await openTab(page, 'Rangliste');
     await expect(ranking(page)).toHaveCount(4);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);

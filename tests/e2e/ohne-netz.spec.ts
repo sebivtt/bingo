@@ -19,6 +19,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
+import { openTab } from '../support/tabs';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const NOTHING_LOADED = 'Ohne Netz · Noch nichts geladen. Öffne die App einmal mit Netz.';
@@ -37,6 +38,7 @@ const entry = (page: Page) => page.getByRole('button', { name: /^Skiurlaub 2027/
 const board = (page: Page) => page.getByTestId('brett').filter({ visible: true });
 const cell = (page: Page, number: number) => board(page).getByRole('button', { name: new RegExp(`^Feld ${number}:`) });
 const card = (page: Page) => page.getByRole('dialog');
+const feed = (page: Page) => page.getByRole('tabpanel', { name: 'Verlauf' });
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
@@ -152,7 +154,7 @@ const returnToApp = (page: Page) =>
   page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
 
 test.describe('S48 App ohne Netz öffnen', () => {
-  test('letzter Stand: Meine Spiele, eigenes Brett, Rangliste, Verlauf, Mitspieler und Bretter der anderen, oben der Hinweis', { tag: '@chromium' }, async ({
+  test('letzter Stand: Meine Spiele, eigenes Brett, Rangliste mit allen Mitspielern, Verlauf und Bretter der anderen, oben der Hinweis', { tag: '@chromium' }, async ({
     page: first,
     context,
   }) => {
@@ -168,13 +170,15 @@ test.describe('S48 App ohne Netz öffnen', () => {
     await expect(page.getByText('2 von 9 erledigt')).toBeVisible();
     await expect(notice(page)).toHaveText(/^Ohne Netz · Stand von heute \d\d:\d\d$/);
     await expect(cell(page, 4)).toHaveAccessibleName(/erledigt/);
-    await expect(page.getByRole('list', { name: 'Rangliste' })).toContainText('Carla');
-    await expect(section(page, 'Verlauf').getByRole('listitem')).toHaveCount(3);
-    await expect(page.getByRole('list', { name: 'Mitspieler' }).getByRole('listitem')).toHaveCount(4);
     await cell(page, 4).click();
     await expect(card(page)).toContainText('Aufgabe 4');
     await button(page, 'Schließen').click();
-    await page.getByRole('list', { name: 'Mitspieler' }).getByRole('button', { name: /Ben/ }).click();
+    await openTab(page, 'Verlauf');
+    await expect(feed(page).getByRole('listitem')).toHaveCount(3);
+    await openTab(page, 'Rangliste');
+    await expect(page.getByRole('list', { name: 'Rangliste' })).toContainText('Carla');
+    await expect(page.getByRole('list', { name: 'Rangliste' }).getByRole('listitem')).toHaveCount(4);
+    await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: /Ben/ }).click();
     await expect(page.getByRole('heading', { name: 'Brett von Ben' })).toBeVisible();
     await expect(cell(page, 7)).toHaveAccessibleName(/erledigt/);
     await expect(notice(page)).toHaveText(/^Ohne Netz · Stand von heute \d\d:\d\d$/);
@@ -346,7 +350,7 @@ test.describe('S49 Netz kommt zurück, App offen', () => {
     await expect(notice(page)).toHaveCount(0);
   });
 
-  test('im Spiel laden Brett, Rangliste, Verlauf, Mitspieler und Titel neu', async ({ page: first, context }) => {
+  test('im Spiel laden Brett, Rangliste, Verlauf und Titel neu', async ({ page: first, context }) => {
     const { gameId, people } = await gameWith(first, 'Carla');
     await loadWithNet(first, gameId);
     const page = await reopenOffline(first, context);
@@ -359,9 +363,12 @@ test.describe('S49 Netz kommt zurück, App offen', () => {
     await context.setOffline(false);
     await expect(page.getByText('1 von 9 erledigt')).toBeVisible();
     await expect(notice(page)).toHaveCount(0);
-    await expect(section(page, 'Verlauf').getByRole('listitem')).toHaveCount(2);
+    await openTab(page, 'Verlauf');
+    await expect(feed(page).getByRole('listitem')).toHaveCount(2);
+    await openTab(page, 'Rangliste');
+    await expect(page.getByRole('list', { name: 'Rangliste' }).getByRole('listitem')).toHaveCount(3);
     await expect(page.getByRole('list', { name: 'Rangliste' })).not.toContainText('Anna');
-    await expect(page.getByRole('list', { name: 'Mitspieler' }).getByRole('listitem')).toHaveCount(3);
+    await openTab(page, 'Brett');
     await expect(page.getByRole('heading', { name: 'Skiurlaub 2028', exact: true })).toBeVisible();
     await expect(page.getByLabel('Titel')).toHaveValue('Skiurlaub 2028');
   });
@@ -371,7 +378,8 @@ test.describe('S49 Netz kommt zurück, App offen', () => {
     await loadWithNet(first, gameId);
     const page = await reopenOffline(first, context);
     await entry(page).click();
-    await page.getByRole('list', { name: 'Mitspieler' }).getByRole('button', { name: /Ben/ }).click();
+    await openTab(page, 'Rangliste');
+    await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: /Ben/ }).click();
     await expect(page.getByText('0 von 9 erledigt').filter({ visible: true })).toBeVisible();
     await checkAs(people.Ben, gameId, 5);
     await context.setOffline(false);
@@ -388,11 +396,13 @@ test.describe('Nach dem Zurückkehren (Prüfung, Befunde 2 und 3)', () => {
     await expect(first.getByText('0 von 9 erledigt')).toBeVisible();
     await checkAs(people.Ben, gameId, 5);
     await returnToApp(first);
-    await expect(section(first, 'Verlauf').getByRole('listitem')).toHaveCount(1);
+    await openTab(first, 'Verlauf');
+    await expect(feed(first).getByRole('listitem')).toHaveCount(1);
     await first.waitForTimeout(1500);
     const page = await reopenOffline(first, context);
     await entry(page).click();
-    await expect(section(page, 'Verlauf').getByRole('listitem')).toHaveCount(1);
+    await openTab(page, 'Verlauf');
+    await expect(feed(page).getByRole('listitem')).toHaveCount(1);
   });
 
   test('Spiel in Vorbereitung: Wer inzwischen beigetreten ist, steht nach dem Funkloch in der Liste', async ({ page: first, context }) => {
@@ -699,12 +709,15 @@ test.describe('G34 Fotos und Videos ohne Netz', () => {
     expect(filmed.error).toBeNull();
     await loadWithNet(first, gameId);
     await entry(first).click();
-    await expect(section(first, 'Verlauf').getByRole('img')).toHaveCount(2);
+    await openTab(first, 'Verlauf');
+    await expect(feed(first).getByRole('img')).toHaveCount(2);
 
     const page = await reopenOffline(first, context);
     await entry(page).click();
-    await expect(section(page, 'Verlauf').getByText(NO_EVIDENCE)).toHaveCount(2);
-    await page.getByRole('list', { name: 'Mitspieler' }).getByRole('button', { name: /Ben/ }).click();
+    await openTab(page, 'Verlauf');
+    await expect(feed(page).getByText(NO_EVIDENCE)).toHaveCount(2);
+    await openTab(page, 'Rangliste');
+    await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: /Ben/ }).click();
     await cell(page, 1).click();
     await expect(card(page).getByText(NO_EVIDENCE)).toBeVisible();
     // Auf dem Handy liegen nur die Dateien der App, keine Fotos oder Videos.

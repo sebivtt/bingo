@@ -19,6 +19,7 @@ import {
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
 import { cancelSharing, fakeShareMenu, refuseSharing, sharedFiles, sharedPacks } from '../support/waiting';
+import { openTab } from '../support/tabs';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
 const test = base.extend({ serviceWorkers: 'block' });
@@ -88,13 +89,15 @@ async function evidenceOf(page: Page, { gameId, size }: Game, person: string, { 
   return added.map(({ path, content }) => ({ path, size: content.length }));
 }
 
-async function openGame(page: Page) {
+/** Öffnet das Spiel beim Reiter „Verlauf“, wo hier fast alles geschieht. */
+async function openFeed(page: Page) {
   await page.reload();
   await page.getByRole('button', { name: /^Skiurlaub 2027/ }).click();
   await expect(page.getByTestId('brett')).toBeVisible();
+  await openTab(page, 'Verlauf');
 }
 
-const feed = (page: Page) => page.getByRole('region', { name: 'Verlauf' });
+const feed = (page: Page) => page.getByRole('tabpanel', { name: 'Verlauf' });
 const viewer = (page: Page) => page.getByRole('dialog');
 const save = (page: Page) => viewer(page).getByRole('button', { name: 'Sichern' });
 const saveOwn = (page: Page) => feed(page).getByRole('button', { name: SAVE_OWN });
@@ -118,7 +121,7 @@ test.describe('einzeln', () => {
       const game = await annaInGame(page);
       const [photo] = await evidenceOf(page, game, game.ben, { photos: 1 });
       if (ended) await endGame(game.gameId, 2);
-      await openGame(page);
+      await openFeed(page);
       await openPhoto(page);
       await save(page).click();
       // Die hochgeladene Datei, Byte für Byte so groß wie im Speicher.
@@ -132,7 +135,7 @@ test.describe('einzeln', () => {
   test('S60 Bens Video: das Video selbst, nicht das Vorschaubild @chromium', async ({ page }) => {
     const game = await annaInGame(page);
     const [video] = await evidenceOf(page, game, game.ben, { videos: 1 });
-    await openGame(page);
+    await openFeed(page);
     await openVideo(page);
     await save(page).click();
     await expect.poll(() => sharedFiles(page)).toEqual([{ name: 'pisten-bingo.mov', type: 'video/quicktime', size: video!.size }]);
@@ -141,7 +144,8 @@ test.describe('einzeln', () => {
   test('S60 von der Karte auf Bens Brett aus geht es genauso', async ({ page }) => {
     const game = await annaInGame(page);
     await evidenceOf(page, game, game.ben, { videos: 1 });
-    await openGame(page);
+    await openFeed(page);
+    await openTab(page, 'Rangliste');
     await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: 'Ben' }).click();
     await page.getByRole('button', { name: /^Feld 1:/ }).click();
     await page.getByRole('button', { name: /^Video zu .+ abspielen$/ }).click();
@@ -152,7 +156,7 @@ test.describe('einzeln', () => {
   test('G44 ohne Netz: „Keine Verbindung …“; mit Netz klappt derselbe Knopf', async ({ page, context }) => {
     const game = await annaInGame(page);
     await evidenceOf(page, game, game.ben, { videos: 1 });
-    await openGame(page);
+    await openFeed(page);
     await openVideo(page);
     await context.setOffline(true);
     await save(page).click();
@@ -167,7 +171,7 @@ test.describe('einzeln', () => {
   test('G44 reißt das Netz vor dem Abspielen ab, bleibt das Fenster mit der Meldung offen (Prüfung, Befund 1)', async ({ page }) => {
     const game = await annaInGame(page);
     await evidenceOf(page, game, game.ben, { videos: 1 });
-    await openGame(page);
+    await openFeed(page);
     await feed(page).getByRole('img').first().scrollIntoViewIfNeeded();
     await page.waitForLoadState('networkidle');
     await page.route(/:54321\//, (route) => route.abort('connectionreset'));
@@ -187,7 +191,7 @@ test.describe('einzeln', () => {
     test(`G45 ${what} lässt sich nicht laden: Meldung, danach klappt es`, async ({ page }) => {
       const game = await annaInGame(page);
       await evidenceOf(page, game, game.ben, what === 'Foto' ? { photos: 1 } : { videos: 1 });
-      await openGame(page);
+      await openFeed(page);
       await feed(page).getByRole('img').first().scrollIntoViewIfNeeded();
       await page.route(file, (route) => route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: 'kaputt' }));
       await open(page);
@@ -204,7 +208,7 @@ test.describe('einzeln', () => {
   test('G45 das Teilen-Menü nimmt das Foto nicht an: Meldung', async ({ page }) => {
     const game = await annaInGame(page);
     await evidenceOf(page, game, game.ben, { photos: 1 });
-    await openGame(page);
+    await openFeed(page);
     await openPhoto(page);
     await refuseSharing(page, 'DataError');
     await save(page).click();
@@ -214,7 +218,7 @@ test.describe('einzeln', () => {
   test('G46 Teilen-Menü ohne Auswahl geschlossen: nichts passiert, keine Meldung', async ({ page }) => {
     const game = await annaInGame(page);
     await evidenceOf(page, game, game.ben, { photos: 1 });
-    await openGame(page);
+    await openFeed(page);
     await openPhoto(page);
     await refuseSharing(page, 'AbortError');
     await save(page).click();
@@ -227,7 +231,7 @@ test.describe('einzeln', () => {
   test('ein großes Video lädt zu lange für das Teilen-Menü: „Tipp noch einmal“, dann ohne neues Laden', async ({ page }) => {
     const game = await annaInGame(page);
     await evidenceOf(page, game, game.ben, { videos: 1 });
-    await openGame(page);
+    await openFeed(page);
     await openVideo(page);
     await refuseSharing(page, 'NotAllowedError');
     await save(page).click();
@@ -241,7 +245,7 @@ test.describe('einzeln', () => {
   test('beim Laden geschlossen: Das Teilen-Menü geht nicht nachträglich auf', async ({ page }) => {
     const game = await annaInGame(page);
     await evidenceOf(page, game, game.ben, { videos: 1 });
-    await openGame(page);
+    await openFeed(page);
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(VIDEO_FILE, async (route) => {
@@ -263,7 +267,7 @@ test.describe('„Meine Fotos und Videos sichern“', () => {
     const game = await annaInGame(page, 5);
     const own = await evidenceOf(page, game, game.anna, { photos: 12, videos: 3 });
     await evidenceOf(page, game, game.ben, { photos: 2, videos: 1 });
-    await openGame(page);
+    await openFeed(page);
     await saveOwn(page).click();
     await expect(feed(page).getByText('12 Fotos und 3 Videos. Sie werden in Paketen zu je 20 gesichert.')).toBeVisible();
     await expect(pack(page, 2)).toHaveCount(0);
@@ -278,7 +282,7 @@ test.describe('„Meine Fotos und Videos sichern“', () => {
     const game = await annaInGame(page, 7);
     const own = await evidenceOf(page, game, game.anna, { photos: 45 });
     await endGame(game.gameId, 2);
-    await openGame(page);
+    await openFeed(page);
     await saveOwn(page).click();
     await expect(feed(page).getByRole('button', { name: /^Paket \d sichern$/ })).toHaveText(['Paket 1 sichern', 'Paket 2 sichern', 'Paket 3 sichern']);
     for (const [index, sizes] of [[20], [20, 20], [20, 20, 5]].entries()) {
@@ -291,24 +295,31 @@ test.describe('„Meine Fotos und Videos sichern“', () => {
   test('G43 ohne eigene fehlt der Knopf; er kommt mit dem ersten Foto und geht mit dem letzten', async ({ page }) => {
     const game = await annaInGame(page);
     await evidenceOf(page, game, game.ben, { photos: 1 });
-    await openGame(page);
+    await openFeed(page);
     await expect(feed(page).getByRole('listitem')).toHaveCount(1);
     await expect(saveOwn(page)).toHaveCount(0);
+    await openTab(page, 'Brett');
     await page.getByRole('button', { name: /^Feld 1:/ }).click();
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Foto hinzufügen' }).click();
     await (await chooser).setFiles({ name: 'IMG_0001.JPG', mimeType: 'image/jpeg', buffer: await cameraPhoto(page) });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await openTab(page, 'Verlauf');
     await expect(saveOwn(page)).toBeVisible();
+    await openTab(page, 'Brett');
     await page.getByRole('button', { name: /^Feld 1:/ }).click();
     await page.getByRole('button', { name: 'Doch nicht erledigt' }).click();
     await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await openTab(page, 'Verlauf');
+    await expect(feed(page).getByRole('listitem')).toHaveCount(1);
     await expect(saveOwn(page)).toHaveCount(0);
   });
 
   test('G44 ohne Netz: „Keine Verbindung …“, danach klappt es', async ({ page, context }) => {
     const game = await annaInGame(page);
     await evidenceOf(page, game, game.anna, { photos: 2 });
-    await openGame(page);
+    await openFeed(page);
     await saveOwn(page).click();
     await context.setOffline(true);
     await pack(page, 1).click();
@@ -323,7 +334,7 @@ test.describe('„Meine Fotos und Videos sichern“', () => {
     const game = await annaInGame(page);
     await evidenceOf(page, game, game.anna, { photos: 2 });
     await page.route(/\/object\/sign\/evidence$/, () => new Promise(() => undefined));
-    await openGame(page);
+    await openFeed(page);
     await saveOwn(page).click();
     await pack(page, 1).click();
     await expect(feed(page).getByRole('status')).toHaveText('Paket 1 wird geladen … 0 von 2');
@@ -334,7 +345,7 @@ test.describe('„Meine Fotos und Videos sichern“', () => {
   test('G45, G46 ein Foto lädt nicht: Meldung; Menü geschlossen: keine', async ({ page }) => {
     const game = await annaInGame(page);
     const [first] = await evidenceOf(page, game, game.anna, { photos: 3 });
-    await openGame(page);
+    await openFeed(page);
     await feed(page).getByRole('img').first().scrollIntoViewIfNeeded();
     await saveOwn(page).click();
     await page.route(new RegExp(`${first!.path}.+token=`), (route) => route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: 'kaputt' }));
@@ -351,7 +362,7 @@ test.describe('„Meine Fotos und Videos sichern“', () => {
   test('Tom hat inzwischen ein Foto entfernt: Meldung, danach kommt das Paket ohne es', async ({ page }) => {
     const game = await annaInGame(page);
     const own = await evidenceOf(page, game, game.anna, { photos: 3 });
-    await openGame(page);
+    await openFeed(page);
     await saveOwn(page).click();
     await expect(feed(page).getByText(/^3 Fotos\./)).toBeVisible();
     // Erst fertig laden lassen, was der Tipp nachsieht; dann entfernt Tom.
@@ -372,7 +383,7 @@ test.describe('„Meine Fotos und Videos sichern“', () => {
   test('Android nimmt höchstens 10 Dateien auf einmal: Dann lädt die App sie herunter @chromium', async ({ page }) => {
     const game = await annaInGame(page, 5);
     await evidenceOf(page, game, game.anna, { photos: 12 });
-    await openGame(page);
+    await openFeed(page);
     await saveOwn(page).click();
     await refuseSharing(page, 'NotAllowedError', 'NotAllowedError');
     const downloads: string[] = [];

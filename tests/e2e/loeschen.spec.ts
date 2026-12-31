@@ -19,6 +19,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
+import { openTab } from '../support/tabs';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
 const test = base.extend({ serviceWorkers: 'block' });
@@ -71,7 +72,7 @@ async function addEvidence(page: Page, gameId: string, person: string, cell: num
 }
 
 const entry = (page: Page) => page.getByRole('button', { name: /^Skiurlaub 2027/ });
-const feed = (page: Page) => page.getByRole('region', { name: 'Verlauf' });
+const feed = (page: Page) => page.getByRole('tabpanel', { name: 'Verlauf' });
 const card = (page: Page) => page.getByRole('dialog');
 
 async function openGame(page: Page) {
@@ -128,17 +129,20 @@ test('S67 nach dem Löschen: in Verlauf und Karten der Satz statt des Bilds, „
   await addEvidence(page, gameId, ben, 3);
   await endGame(gameId, 2);
   await openGame(page);
+  await openTab(page, 'Verlauf');
   await expect(feed(page).getByRole('button', { name: 'Meine Fotos und Videos sichern' })).toBeVisible();
   // Erst jetzt über die Frist: Ein gleichzeitig laufender Test könnte sonst schon vorher löschen.
   await endGame(gameId, 31);
   expect(deleteExpired()).toMatchObject({ exitCode: 0 });
 
   await openGame(page);
+  await openTab(page, 'Verlauf');
   await expect(feed(page).getByRole('listitem')).toHaveCount(3);
   await expect(feed(page).getByText(PHOTO_GONE)).toHaveCount(2);
   await expect(feed(page).getByText(VIDEO_GONE)).toHaveCount(1);
   await expect(feed(page).getByRole('img')).toHaveCount(0);
   await expect(feed(page).getByRole('button')).toHaveCount(0);
+  await openTab(page, 'Brett');
   await expect(page.getByText(ANY_NOTICE)).toHaveCount(0);
   await expect(page.getByText('2 von 9 erledigt')).toBeVisible();
 
@@ -152,6 +156,7 @@ test('S67 nach dem Löschen: in Verlauf und Karten der Satz statt des Bilds, „
     await card(page).getByRole('button', { name: 'Schließen' }).click();
   }
 
+  await openTab(page, 'Rangliste');
   await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: 'Ben' }).click();
   await page.getByRole('button', { name: /^Feld 3:/ }).click();
   await expect(card(page).getByText(PHOTO_GONE)).toBeVisible();
@@ -179,6 +184,8 @@ test('G48 im laufenden Spiel ohne Enddatum kein Hinweis', async ({ page }) => {
   await expect(entry(page)).toContainText('Läuft');
   await expect(entry(page)).not.toContainText(ANY_NOTICE);
   await entry(page).click();
-  await expect(feed(page).getByRole('img')).toHaveCount(1);
+  await expect(page.getByTestId('brett')).toBeVisible();
   await expect(page.getByText(ANY_NOTICE)).toHaveCount(0);
+  await openTab(page, 'Verlauf');
+  await expect(feed(page).getByRole('img')).toHaveCount(1);
 });
