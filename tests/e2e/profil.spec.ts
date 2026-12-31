@@ -161,6 +161,8 @@ test.describe('erlaubt', () => {
 
 test.describe('verboten', () => {
   test('V73 im Profil steht nur der eigene Name, keine Mail-Adresse', async ({ page }) => {
+    // Die Schritte zum Home-Bildschirm (#135) zeigt es nur in Safari auf dem iPhone, nicht in der App selbst.
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
     await annaWithGame(page);
     await openProfile(page);
     await expect(page.getByRole('main')).toHaveText(/^\s*Zurück\s*Profil\s*Dein Name\s*Anna\s*Name ändern\s*Abmelden\s*$/);

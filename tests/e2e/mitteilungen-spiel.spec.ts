@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ownersOf, signIn, stored, useIphone } from '../support/iphone';
 import { addPlayer, addTasks, adminClient, createAccount, createGameFor, endGame, fullBoard, signedInClient, startGame, uniqueEmail } from '../support/local-supabase';
+import { unfoldRequests } from '../support/folds';
 import { closeSettings, openSettings } from '../support/settings';
 import { openProfile } from '../support/profile';
 
@@ -296,6 +297,7 @@ test.describe('Tipp auf eine Bestätigungsanfrage', () => {
   test('ohne Netz getippt: Was aus der Anfrage wurde, steht da, sobald das Netz zurück ist (Prüfung, Befund M1)', async ({ page, context }) => {
     const { anna, request, path } = await benAsked(page);
     await openGame(page);
+    await unfoldRequests(page);
     await expect(toConfirm(page).getByText('Anna: Als Erster am Lift')).toBeVisible();
     await context.setOffline(true);
     await tapWhileOpen(page, path);

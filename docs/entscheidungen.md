@@ -767,3 +767,21 @@ Für ANM-02 und OFF-02; die Anforderungen selbst ändern sich nicht. Klärung un
 4. **„Name ändern“ und „Abmelden“ sind umrandete Knöpfe** statt bloßer Schrift, damit man sie als Knöpfe erkennt. „Abmelden“ ist nicht rot: Man kann sich jederzeit wieder anmelden, und geht dabei etwas verloren, fragt die App nach (#41).
 5. **„Neues Spiel“ und „Spiel beitreten“ beginnen immer oben,** auch wenn man auf der Startseite weit nach unten gerollt ist.
 6. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): „Neues Spiel“ öffnete mitten im Formular, wenn man auf der Startseite erst zum Knopf rollen musste; bei großer Schrift galt das auch für „Spiel beitreten“. Behoben.
+
+## 2026-12-31 Anfragen und Home-Bildschirm-Hinweis als Zeilen (#135)
+
+Für OFF-02, NAW-04 und NFA-01; die Anforderungen selbst ändern sich nicht. Klärung und Szenarien im Issue #135. **Ersetzt aus „Bestätigung durch einen Mitspieler (#8)“,** dass Anfragen im Spiel offen dastehen, **und aus „Hinweis zum Home-Bildschirm (#73)“,** dass der Hinweis eine große Karte ist und nach „Verstanden“ nirgends mehr steht. Wer welchen Hinweis bekommt, bleibt wie dort.
+
+### Von Sebastian entschieden
+
+1. **Beides steht im Spiel nur noch als Zeile da, und die Schritte bleiben im Profil auffindbar** (31.12.2026, im Text des Issues zitiert).
+
+### Von der KI entschieden
+
+1. **Auf der Startseite bleiben Anfragen offen stehen,** damit man sie nicht übersieht.
+2. **Nach einer Antwort bleiben die übrigen aufgeklappt.** War keine mehr offen, kommt die nächste wieder zugeklappt.
+3. **Zugeklappt ist nur ausgeblendet:** Ein halb getippter Ablehnungsgrund bleibt.
+4. **Nach dem Tipp auf eine Mitteilung holt die App genau diese Anfrage ins Bild,** auch wenn mehrere offen sind. Vorher galt das nur für den ganzen Abschnitt.
+5. **Der Hinweis ist kleiner geschrieben als die Anfragen und hat keine Karte.** So passt er in eine Zeile, und die Anfragen fallen mehr auf.
+6. **Karte des Gewinners und Abstände im Spiel sind etwas flacher,** sonst passte das Brett nicht ganz ins Bild.
+7. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Wer über eine Mitteilung kam und bei einer anderen Anfrage zu spät war, sah die Meldung nicht, weil die Seite zur angetippten zurücksprang. Behoben; die Meldung kommt jetzt immer ins Bild. G1 (gering): In `docs/gestaltung.md` fehlte, dass das Brett nur mit einzeiligem Titel und Gewinner ganz zu sehen ist; ergänzt. G2 (gering): Zwei Kommentarzeilen im Code waren zu lang; umbrochen.

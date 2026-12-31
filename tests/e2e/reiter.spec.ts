@@ -20,6 +20,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
+import { installLine } from '../support/folds';
 import { openTab } from '../support/tabs';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
@@ -111,8 +112,8 @@ test.describe('Anna im laufenden Spiel', () => {
   test('S94 beim Öffnen ist „Brett“ gewählt, Rangliste und Verlauf sind nicht zu sehen', async ({ page }) => {
     await game(page, 'Anna');
     await expectTab(page, 'Brett');
-    // Den Hinweis zum Home-Bildschirm darüber verkleinert erst #135.
-    await page.getByRole('button', { name: 'Verstanden' }).click();
+    // Auch mit dem Hinweis zum Home-Bildschirm darüber; der ist seit #135 nur eine Zeile.
+    await expect(installLine(page)).toBeVisible();
     await expect(board(page)).toBeInViewport({ ratio: 1 });
     await expect(ranking(page)).toBeHidden();
     await expect(page.getByText('Noch nichts geschafft. Los geht’s!')).toBeHidden();

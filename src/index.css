@@ -238,7 +238,7 @@ button {
 
 .tabs {
   display: flex;
-  margin-bottom: var(--space-xl);
+  margin-bottom: var(--space-l);
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -261,6 +261,71 @@ button {
 .tabs button[aria-selected='true'] {
   color: var(--color-text);
   box-shadow: inset 0 -4px 0 var(--color-text);
+}
+
+/* --- Zeilen zum Aufklappen (Issue 135) --- */
+
+/* Mit zwei Anfragen, Gewinner und Hinweis zugleich passt das 5×5-Brett auf 390 × 844 gerade ganz auf den Bildschirm (G104).
+   Wer hier oder bei den Reitern Abstände ändert, lässt den Test dazu laufen. */
+button.fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  min-height: 44px;
+  text-align: left;
+  color: var(--color-link);
+  background: transparent;
+}
+
+.fold span {
+  min-width: 0;
+}
+
+/* Wächst nur bis zu einem Anteil der Bildschirmbreite mit, damit neben dem Pfeil Platz für den Text bleibt. */
+.fold svg {
+  flex: none;
+  width: min(1.25rem, 8vw);
+  height: min(1.25rem, 8vw);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* Offene Anfragen heben sich als Karte ab; der Hinweis zum Home-Bildschirm bleibt unauffällig. */
+.requests .fold {
+  margin-bottom: var(--space-m);
+  padding: var(--space-s) var(--control-padding);
+  color: var(--color-text);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+}
+
+.install-card {
+  margin-bottom: var(--space-xs);
+}
+
+.install-card .fold {
+  padding: var(--space-xs) 0;
+  /* So klein und nicht fett passt der Satz bei üblicher Textgröße in eine Zeile, auch mit breiterer Ersatzschrift; bei
+     großer Schrift bricht er um. */
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.screen-work h1:has(+ .install-card),
+.home-head:has(+ .install-card) {
+  margin-bottom: var(--space-xs);
+}
+
+.home-head + .install-card {
+  margin-bottom: var(--space-m);
 }
 
 /* --- Bausteine --- */
@@ -619,6 +684,12 @@ button.danger {
 
 /* --- Ergebnis und Rangliste (#7) --- */
 
+/* Flach, damit das Brett darunter ganz zu sehen bleibt (Issue 135). */
+.card.result {
+  margin-bottom: var(--space-m);
+  padding-block: var(--space-m);
+}
+
 .result h2 {
   margin: 0 0 var(--space-xs);
   font-size: 1rem;
@@ -704,14 +775,19 @@ button.danger {
   list-style: none;
 }
 
-/* Meldung über der Liste, z. B. „Carla hat schon bestätigt.“ */
-.eyebrow + .message {
+/* Meldung über der Liste bzw. der Zeile im Spiel, z. B. „Carla hat schon bestätigt.“ */
+.requests > .message {
   margin: 0 0 var(--space-m);
 }
 
 .card.request {
   margin-bottom: var(--space-m);
   padding: var(--space-l) var(--gutter);
+}
+
+/* Nach dem Tipp auf eine Mitteilung holt die Seite diese Anfrage ins Bild, mit etwas Luft zum Rand (Issue 135). */
+.card.request[data-tapped] {
+  scroll-margin-block: var(--space-l);
 }
 
 .card.request p {
@@ -759,9 +835,7 @@ button.danger {
   margin-bottom: var(--space-xl);
 }
 
-/* --- Hinweis zum Home-Bildschirm (#73) --- */
-
-.install-card h2,
+/* Spiele, aus denen man entfernt wurde (#40). */
 .removed-card h2 {
   margin: 0 0 var(--space-s);
   font-family: var(--font-display);
@@ -771,11 +845,17 @@ button.danger {
   overflow-wrap: anywhere;
 }
 
+/* --- Hinweis zum Home-Bildschirm (#73) --- */
+
 .card .install-step {
   display: flex;
   align-items: flex-start;
   gap: var(--space-m);
   margin-bottom: var(--space-m);
+}
+
+.card.install-steps > :last-child {
+  margin-bottom: 0;
 }
 
 /* Unter dem eigentlichen Zweck der Karte (Anmelden), durch eine Linie abgesetzt. */

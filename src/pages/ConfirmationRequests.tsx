@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { checkReason, requestLine, type OpenRequest } from '../lib/confirmationRules';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { checkReason, requestCountLine, requestLine, type OpenRequest } from '../lib/confirmationRules';
 import { confirmRequest, loadOpenRequests, rejectRequest, whyRequestIsGone, type ConfirmationResult } from '../lib/confirmations';
 import { onReconnect } from '../lib/connection';
 import { ActionMessage, useAction } from './CardActions';
+import { Fold } from './Fold';
 import { Eyebrow } from './Layout';
 
 /**
@@ -29,8 +30,8 @@ export function useOpenRequests(gameId: string, initial: OpenRequest[]) {
 
 type Props = {
   requests: OpenRequest[];
-  /** Auf der Startseite steht der Titel des Spiels dabei, im Spiel selbst nicht. */
-  showGame: boolean;
+  /** Im Spiel eine Zeile zum Aufklappen ohne den Titel des Spiels, auf der Startseite alles offen und mit Titel. */
+  inGame: boolean;
   /** Eine Anfrage ist erledigt: beantwortet, oder jemand anderes war schneller. */
   onDone?: () => void;
   /** Die Anfrage aus der Mitteilung, auf die jemand getippt hat (Issue 118). */
@@ -38,16 +39,34 @@ type Props = {
 };
 
 /**
- * Abschnitt „Bitte bestätigen“ (Issue #8, OFF-02) auf der Startseite und im Spiel. War jemand schneller oder ist die
- * Anfrage zurückgezogen, verschwindet sie, und die Meldung bleibt bis zur nächsten Antwort (G15, G16). Eine erledigte
+ * Im Spiel stehen die offenen Anfragen zugeklappt in einer Zeile, damit das Brett zu sehen bleibt (Issue 135). Kommt man über
+ * eine Mitteilung zu einer davon (`tappedIsOpen`), sind sie aufgeklappt, auch wenn sie erst nachträglich lädt; danach
+ * entscheidet nur noch, wer tippt. Den Baustein gibt es nur, solange etwas offen ist; die nächste Anfrage beginnt also zu.
+ */
+function FoldedRequests({ count, tappedIsOpen, children }: { count: number; tappedIsOpen: boolean; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(tappedIsOpen);
+  const [wasOpen, setWasOpen] = useState(tappedIsOpen);
+  if (tappedIsOpen !== wasOpen) {
+    setWasOpen(tappedIsOpen);
+    if (tappedIsOpen) setExpanded(true);
+  }
+  return (
+    <Fold label={requestCountLine(count)} open={expanded} onToggle={() => setExpanded(!expanded)}>
+      {children}
+    </Fold>
+  );
+}
+
+/**
+ * Abschnitt „Bitte bestätigen“ (Issue #8, OFF-02) auf der Startseite und, als Zeile zum Aufklappen, im Spiel. War jemand
+ * schneller oder ist die Anfrage zurückgezogen, verschwindet sie, und die Meldung bleibt bis zur nächsten Antwort (G15, G16). Eine erledigte
  * kommt nie wieder; deshalb merkt sich der Baustein sie, falls eine ältere Liste erst danach eintrifft (Prüfung zu #8,
  * Befund 3). Nach dem Tipp auf eine Mitteilung holt er sich ins Bild; wartet die Anfrage nicht mehr, steht dort, was aus
  * ihr wurde (Issue 118, S82, G58, G69).
  */
-export function ConfirmationRequests({ requests, showGame, onDone, tapped = null }: Props) {
+export function ConfirmationRequests({ requests, inGame, onDone, tapped = null }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [done, setDone] = useState<string[]>([]);
-  const titleId = useId();
   const section = useRef<HTMLElement>(null);
   const waiting = requests.some((request) => request.id === tapped);
   const open = requests.filter((request) => !done.includes(request.id));
@@ -64,29 +83,43 @@ export function ConfirmationRequests({ requests, showGame, onDone, tapped = null
     };
   }, [tapped, waiting]);
   useEffect(() => {
-    if (tapped !== null) section.current?.scrollIntoView({ block: 'nearest' });
-  }, [tapped, notice, waiting]);
+    if (tapped === null) return;
+    // Bei vielen Anfragen passt der Abschnitt nicht auf den Bildschirm; dann zählt die angetippte.
+    const target = section.current?.querySelector('[data-tapped]') ?? section.current;
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [tapped, waiting]);
+  useEffect(() => {
+    // Die Meldung steht über der Liste; wer weiter unten geantwortet hat, sähe sie sonst nicht (Prüfung zu Issue 135, M1).
+    if (notice) section.current?.querySelector(':scope > .message')?.scrollIntoView({ block: 'nearest' });
+  }, [notice]);
   if (open.length === 0 && !notice) return null;
+  const list = (
+    <ul className="request-list">
+      {open.map((request) => (
+        <RequestEntry
+          key={request.id}
+          request={request}
+          showGame={!inGame}
+          tapped={request.id === tapped}
+          onDone={(message) => {
+            setNotice(message);
+            setDone((current) => [...current, request.id]);
+            onDone?.();
+          }}
+        />
+      ))}
+    </ul>
+  );
   return (
-    <section ref={section} aria-labelledby={titleId}>
-      <Eyebrow>
-        <span id={titleId}>Bitte bestätigen</span>
-      </Eyebrow>
+    <section ref={section} className="requests" aria-label="Bitte bestätigen">
+      {!inGame && <Eyebrow>Bitte bestätigen</Eyebrow>}
       <ActionMessage message={notice} />
-      <ul className="request-list">
-        {open.map((request) => (
-          <RequestEntry
-            key={request.id}
-            request={request}
-            showGame={showGame}
-            onDone={(message) => {
-              setNotice(message);
-              setDone((current) => [...current, request.id]);
-              onDone?.();
-            }}
-          />
-        ))}
-      </ul>
+      {!inGame && list}
+      {inGame && open.length > 0 && (
+        <FoldedRequests count={open.length} tappedIsOpen={open.some((request) => request.id === tapped)}>
+          {list}
+        </FoldedRequests>
+      )}
     </section>
   );
 }
@@ -94,12 +127,14 @@ export function ConfirmationRequests({ requests, showGame, onDone, tapped = null
 type EntryProps = {
   request: OpenRequest;
   showGame: boolean;
+  /** Ob jemand auf die Mitteilung zu genau dieser Anfrage getippt hat. */
+  tapped: boolean;
   /** `message`, falls die eigene Antwort nicht mehr zählte. */
   onDone: (message: string | null) => void;
 };
 
 /** Eine Anfrage mit „Bestätigen“ und „Ablehnen“ (S22, S23); ohne Netz bleibt sie mit der Meldung stehen (G17). */
-function RequestEntry({ request, showGame, onDone }: EntryProps) {
+function RequestEntry({ request, showGame, tapped, onDone }: EntryProps) {
   const { message, busy, act } = useAction();
   const [rejecting, setRejecting] = useState(false);
 
@@ -115,7 +150,7 @@ function RequestEntry({ request, showGame, onDone }: EntryProps) {
   };
 
   return (
-    <li className="card request">
+    <li className="card request" data-tapped={tapped || undefined}>
       <p>{requestLine(request, showGame)}</p>
       {rejecting ? (
         <RejectForm
