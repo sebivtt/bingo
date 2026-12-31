@@ -216,8 +216,47 @@ describe('Nächtliches Löschen der Fotos und Videos (Issue #43)', () => {
     expect(names.sort()).toEqual(['SUPABASE_DB_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'VITE_SUPABASE_URL']);
   });
 
-  it('G49 endet rot, wenn das Löschen scheitert; nur dann schickt GitHub eine Mail', () => {
-    expect(cleanUp()).not.toMatch(/continue-on-error|always\(\)|failure\(\)|cancelled\(\)|\|\| true/);
+  it('G49 endet rot, wenn das Löschen scheitert', () => {
+    expect(cleanUp()).not.toMatch(/continue-on-error|\|\| true/);
+  });
+
+  it('G49 scheitert es, meldet ein eigener Schritt das, ohne Zugang zur Datenbank', () => {
+    const report = cleanUp().split('\n  melden:')[1] ?? '';
+    expect(report).toContain('needs: loeschen');
+    expect(report).toContain("if: always() && needs.loeschen.result != 'success'");
+    expect(report).toContain('issues: write');
+    expect(report).not.toMatch(/secrets\.|environment:/);
+  });
+
+  /** Führt die Meldung mit einem nachgestellten `gh` aus; liefert dessen Aufrufe, je Zeile einen. */
+  function report(openIssue: string) {
+    const lines = read('.github/workflows/loeschen.yml').split('\n');
+    const script = lines.slice(lines.lastIndexOf('        run: |') + 1).map((line) => line.slice(10)).join('\n');
+    const dir = mkdtempSync(join(tmpdir(), 'bingo-meldung-'));
+    try {
+      writeFileSync(join(dir, 'gh'), '#!/bin/sh\necho "$*" >> "$CALLS"\n[ "$2" = list ] && printf "%s" "$OPEN_ISSUE"\nexit 0\n');
+      chmodSync(join(dir, 'gh'), 0o755);
+      const result = spawnSync('bash', ['-e', '-c', script], {
+        encoding: 'utf8',
+        env: { PATH: `${dir}:${process.env.PATH}`, CALLS: join(dir, 'calls'), OPEN_ISSUE: openIssue, OWNER: 'sebivtt', RUN_URL: 'https://example.org/lauf' },
+      });
+      expect(result.status).toBe(0);
+      return readFileSync(join(dir, 'calls'), 'utf8');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('G49 Sebastian bekommt ein Issue zugewiesen, dazu schickt GitHub eine Mail', () => {
+    const calls = report('');
+    expect(calls).toMatch(/^issue create .*--assignee sebivtt/m);
+    expect(calls).toContain('https://example.org/lauf');
+  });
+
+  it('G49 scheitert es mehrere Nächte, kommt ein Kommentar ins offene Issue statt eines neuen', () => {
+    const calls = report('123');
+    expect(calls).toMatch(/^issue comment 123 /m);
+    expect(calls).not.toContain('issue create');
   });
 });
 

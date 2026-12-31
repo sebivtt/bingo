@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   addPlayer,
   addTasks,
@@ -26,6 +26,9 @@ import { runSql } from '../support/sign-in';
 type Name = 'Tom' | 'Anna' | 'Ben' | 'Dana';
 type Person = { client: SupabaseClient; id: string };
 type FeedRow = { user_id: string; task_text: string | null; photo: string | null; expired: string | null };
+
+// Jeder Start des nächtlichen Programms dauert ein paar Sekunden, manche Tests starten es zweimal.
+vi.setConfig({ testTimeout: 30_000 });
 
 const NAMES = ['Tom', 'Anna', 'Ben', 'Dana'] as const;
 let people: Record<Name, Person>;
