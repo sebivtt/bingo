@@ -106,6 +106,9 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Vorschaubild | Kleines Bild aus einem Video; steht im Verlauf und auf der Karte, bis man das Video abspielt. | `thumbnail` |
 | Foto oder Video entfernen | Der Ersteller nimmt ein fremdes Foto oder Video aus dem Spiel; wer es hochgeladen hat, sieht einen Hinweis. | `remove_photo` |
 | Erinnerung | Mail an alle Mitspieler nach dem Spielende und 7 Tage vor dem Löschen der Fotos und Videos (NAW-06). | `reminder`, `due_reminders`, Tabelle `reminder_mails` |
+| Mitteilung | Kurze Nachricht auf dem Handy, auch wenn die App zu ist (OFF-03). | `notification`, Tabelle `notifications` |
+| Meine Mitteilungen | Welche Mitteilungen jemand aus einem Spiel bekommt; gilt nur für die Person selbst. | `notification_settings` |
+| Zustelladresse | Adresse bei Apple, unter der genau ein Gerät Mitteilungen bekommt; hängt an der Anmeldung. | `endpoint` (Tabelle `push_devices`) |
 | Bestätigung | Ein anderer Mitspieler bestätigt, dass ein Feld erledigt ist. | `confirmation` |
 | Anfrage | Bitte an die Mitspieler, ein Feld zu bestätigen; bis zur Antwort wartet das Feld, nach der Nachfrist verfällt sie. | `confirmation_requests`, `request_confirmation` |
 | Zeuge | Mitspieler, den man bei einer Anfrage als „war dabei“ nennt; bei ihm steht sie oben. | `witness` |

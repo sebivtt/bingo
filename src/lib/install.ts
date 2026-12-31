@@ -1,12 +1,17 @@
 import { inviteLink } from './inviteRules';
 import { loadPendingInvite } from './invites';
-import { installHint } from './installRules';
+import { installHint, type Device } from './installRules';
+
+/** Woran die App erkennt, wo sie gerade läuft. */
+export function thisDevice(): Device {
+  // `standalone` gibt es nur bei Safari; Android und Computer bekommen weder Hinweis noch Mitteilungen.
+  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return { userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints, standalone };
+}
 
 /** Der Hinweis, der auf diesem Gerät passt, siehe `installHint`. */
 export function hintForThisDevice() {
-  // `standalone` gibt es nur bei Safari; Android und Computer bekommen ohnehin keinen Hinweis.
-  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return installHint({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints, standalone });
+  return installHint(thisDevice());
 }
 
 /** Die Adresse für Safari; mit offener Einladung samt Code, denn die Adressleiste zeigt ihn nicht mehr. */

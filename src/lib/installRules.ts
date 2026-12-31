@@ -8,7 +8,7 @@ export type Device = { userAgent: string; maxTouchPoints: number; standalone: bo
 const EMBEDDING_APP = /FBAN|FBAV|Instagram|WhatsApp|\bLine\/|MicroMessenger|Snapchat|Telegram/;
 
 /** iPhone und iPad; ein iPad gibt sich meist als Mac aus, und nur der Bildschirm zum Antippen verrät es (G5). */
-function isAppleMobile({ userAgent, maxTouchPoints }: Device): boolean {
+export function isAppleMobile({ userAgent, maxTouchPoints }: Device): boolean {
   return /iPhone|iPad|iPod/.test(userAgent) || (userAgent.includes('Macintosh') && maxTouchPoints > 1);
 }
 

@@ -47,6 +47,8 @@ async function useIphone(page: Page, { standalone = true, answer = 'granted' }: 
           return get('permission') ?? 'default';
         }
         static async requestPermission() {
+          // Wer schon geantwortet hat, wird nicht noch einmal gefragt.
+          if (get('permission')) return get('permission');
           set('asked', String(Number(get('asked')) + 1));
           set('permission', answer);
           return answer;

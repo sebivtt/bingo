@@ -87,6 +87,7 @@ Ist etwas dringend, das hier nicht steht: Screenshot ohne Namen und Fotos andere
 | Nachsehen, ob die Erinnerungsmails liefen | GitHub, `.github/workflows/erinnerungen.yml` | jeden Tag gegen 13:30 Uhr (Winter) bzw. 14:30 Uhr (Sommer), manchmal später |
 | Spielstände sichern | Supabase, Projekt `bingo`: Programm `create-backup` in Frankfurt, gestartet von der Datenbank; abgelegt bei Cloudflare (Speicher „R2“, auf die EU festgelegt) | jede Nacht um 2:47 Uhr (Winter) bzw. 3:47 Uhr (Sommer), sobald Schritt F erledigt ist |
 | Nachsehen, ob die Sicherung gelang | GitHub, `.github/workflows/sicherung.yml` | jeden Morgen gegen 6:30 Uhr (Winter) bzw. 7:30 Uhr (Sommer), manchmal später |
+| Mitteilungen aufs Handy verschicken | Supabase, Projekt `bingo` (und `bingo-test` für Vorschauen): Programm `send-notifications` in Frankfurt, gestartet von der Datenbank; zugestellt von Apple | sobald ein Spiel startet, nach Schritt G |
 
 Die Hauptadresse `scpisteundprosecco.de` bleibt frei für die Vereinsseite (#24).
 
@@ -111,9 +112,11 @@ GitHub hat zwei **Umgebungen** (Sammlungen von Geheimnissen): `preview` für Vor
 | `VITE_SUPABASE_URL` | je Umgebung | Supabase, Schritt B5 | Adresse der Datenbank für die App; öffentlich |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | je Umgebung | Supabase, Schritt B5 | öffentlicher Schlüssel für die App (früher „anon key“); die Rechte prüft die Datenbank selbst |
 
-Der geheime Supabase-Schlüssel (`secret` bzw. früher `service_role`) wird nirgends eingetragen. Die Programme für die Erinnerungsmails und die Sicherung bekommen ihn von Supabase selbst.
+Der geheime Supabase-Schlüssel (`secret` bzw. früher `service_role`) wird nirgends eingetragen. Die Programme für Erinnerungsmails, Sicherung und Mitteilungen bekommen ihn von Supabase selbst.
 
 Für den Speicher der Sicherungen gibt es einen eigenen Cloudflare-Schlüssel, der nur für diesen einen Speicher gilt. Er steht nur bei den Geheimnissen der Programme im Projekt `bingo` (Schritt F), nie bei GitHub.
+
+Für Mitteilungen aufs Handy gibt es je Supabase-Projekt ein Schlüsselpaar, das Sebastian selbst erzeugt (Schritt G). Der geheime Teil steht nur bei den Geheimnissen der Programme, der öffentliche in der Datenbank; ihn bekommt jede App.
 
 Für den Mailversand gibt es drei Resend-Schlüssel. `bingo` und `bingo-test` stehen nur in den Mail-Einstellungen des jeweiligen Supabase-Projekts, `bingo-erinnerungen` nur bei den Geheimnissen der Programme im Projekt `bingo` (Schritt E). Keiner steht bei GitHub. Alle dürfen nur Mails von `scpisteundprosecco.de` verschicken („Sending access“).
 
@@ -269,6 +272,43 @@ Ab Schritt 10 entstehen echte Sicherungen mit allen Mail-Adressen. Alles nur im 
 12. **Nicht öffentlich?** Bei Cloudflare die Datei anklicken. Zeigt die Seite eine Adresse, die mit `https://` beginnt, sie kopieren und in einem privaten Fenster öffnen: Es erscheint eine Fehlermeldung, keine Datei.
 13. **GitHub nachsehen lassen:** GitHub → „Actions“ → links „Sicherung prüfen“ → „Run workflow“ → „Run workflow“. Nach etwa einer Minute ist der Lauf grün.
 
+**G. Mitteilungen aufs Handy** (mit #117). Zuerst im Projekt `bingo-test`, um es mit der Vorschau auf dem eigenen iPhone auszuprobieren; das geht, sobald der Lauf „Vorschau“ des Pull Requests grün ist. Danach dasselbe im Projekt `bingo`, aber erst, wenn der Pull Request übernommen, „Veröffentlichen“ grün ist **und** der Text aus https://github.com/sebivtt/scpp-homepage/issues/137 in der Datenschutzerklärung steht. Solange G fehlt, zeigt die App den Abschnitt „Meine Mitteilungen“ nicht, und niemand kann etwas einschalten. Es kostet nichts, und ein Konto bei Apple ist nicht nötig. Die Knöpfe bei Supabase hat die KI nur nachgelesen, nicht selbst gesehen; heißt einer anders, der KI ein Bildschirmfoto ohne Schlüssel schicken.
+
+Jedes Projekt bekommt **eigene** Schlüssel; für das zweite alle Schritte neu machen.
+
+1. **In den Ordner des Projekts wechseln.** Auf dem Mac das Terminal öffnen. Danach steht `Bingo` in der Zeile vor dem Cursor:
+   ```bash
+   cd ~/Entwicklung/Bingo
+   ```
+2. **Schlüssel erzeugen.** Zu sehen sind zwei Zeilen, „Öffentlich: …“ und „Geheim: …“. Das Fenster bis Schritt 6 offen lassen und den geheimen Schlüssel nirgends sonst ablegen. Fehlt die Datei, ist der Ordner nicht auf dem neuesten Stand; dann die KI fragen.
+   ```bash
+   node scripts/notification-keys.ts
+   ```
+3. **Programm einsetzen:** https://supabase.com/dashboard → das Projekt → „Edge Functions“ → „Deploy a new function“ → „Via Editor“.
+   1. Als Name genau `send-notifications` eintragen.
+   2. Den Beispieltext ganz löschen und den Inhalt dieser Datei einfügen (oben rechts „Copy raw file“): https://github.com/sebivtt/bingo/blob/main/supabase/functions/send-notifications/index.ts. Vor dem Übernehmen gibt es sie nur im Pull Request: dort „Files changed“ → die Datei `send-notifications/index.ts` → „…“ → „View file“.
+   3. „Deploy function“. Danach steht `send-notifications` in der Liste.
+   4. `send-notifications` öffnen → „Details“ → „Verify JWT …“ **ausschalten** und speichern. Das Programm prüft selbst ein eigenes Geheimnis; der Schalter würde die Datenbank aussperren.
+4. **In der Datenbank hinterlegen:** links „SQL Editor“, diese fünf Zeilen einfügen. Darin `KENNUNG` wie in Schritt E3 durch die Kennung **dieses** Projekts ersetzen und `OEFFENTLICH` durch das, was in Schritt 2 hinter „Öffentlich: “ steht. Dann „Run“; fragt Supabase wegen `delete` nach, bestätigen (gelöscht wird nur ein früherer Versuch).
+
+   ```sql
+   delete from vault.secrets where name in ('notifications_url', 'notifications_secret', 'notifications_public_key');
+   select vault.create_secret('https://KENNUNG.supabase.co/functions/v1/send-notifications', 'notifications_url');
+   select vault.create_secret('OEFFENTLICH', 'notifications_public_key');
+   select vault.create_secret(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'notifications_secret');
+   select decrypted_secret from vault.decrypted_secrets where name = 'notifications_secret';
+   ```
+
+   Zu sehen ist eine lange Folge aus Buchstaben und Ziffern: das Geheimnis. Kopieren.
+5. **Dem Programm beides geben:** „Edge Functions“ → „Secrets“ → zwei Einträge anlegen und speichern: `NOTIFICATION_SECRET` mit dem Geheimnis aus Schritt 4, `VAPID_KEY` mit allem, was in Schritt 2 hinter „Geheim: “ steht (eine lange Folge mit einem Punkt darin).
+6. **Terminal leeren,** damit der geheime Schlüssel nicht stehen bleibt; das Fenster danach schließen:
+   ```bash
+   clear
+   ```
+7. **Ausprobieren** mit zwei Konten: Auf dem iPhone die App (für `bingo-test` die Vorschau) auf den Home-Bildschirm legen, von dort öffnen, anmelden und einem Spiel des zweiten Kontos beitreten. Unten im Spiel „Mitteilungen einschalten“ → im Fenster des iPhones „Erlauben“; danach steht dort „Auf diesem Gerät eingeschaltet.“ App schließen und das Spiel am Computer mit dem zweiten Konto starten. Nach wenigen Sekunden erscheint die Mitteilung; ein Tipp öffnet das Spiel. Kommt nichts: Abschnitt „Wenn etwas schiefgeht“, „Mitteilungen kommen nicht an“.
+
+Die Schlüssel später nicht ohne Grund neu erzeugen: Danach muss jeder die Mitteilungen neu einschalten.
+
 ## Mailversand: Grenzen und Einstellungen
 
 Supabase verschickt die Anmelde-Mails (#3) nicht selbst, sondern über Resend, weil der eingebaute Versand von Supabase nur wenige Mails je Stunde und nur an Mitglieder der Organisation erlaubt. Text der Mail: Schritt D8. Die Erinnerungsmails (#115) schickt ein eigenes Programm bei Supabase direkt an Resend; für sie gelten nur die Grenzen von Resend.
@@ -366,6 +406,17 @@ Jeden Mittag schaut die echte Datenbank nach, wer eine Erinnerung bekommt (#115)
 - **Pause nach 60 Tagen:** Sie betrifft hier nur das Nachsehen auf GitHub (Ablauf „Erinnerungsmails prüfen“, sonst wie bei „Fotos und Videos nach 30 Tagen löschen“), nicht den Versand.
 - **Schläft die echte Datenbank absichtlich** (nach dem Urlaub), geht auch keine Erinnerung hinaus, und das Nachsehen scheitert täglich: unter „Actions“ → „Erinnerungsmails prüfen“ → „…“ → „Disable workflow“. Vor dem nächsten Spiel wieder einschalten.
 
+## Mitteilungen aufs Handy
+
+Startet ein Spiel, bekommen alle Mitspieler außer dem Ersteller eine Mitteilung, wenn sie das auf ihrem iPhone eingeschaltet haben (#117).
+
+- **Einrichten:** Schritt G unter „Einrichten“.
+- **Wer was bekommt:** Supabase (Frankfurt) verschlüsselt jede Mitteilung für das einzelne Gerät und gibt sie an Apple. Apple sieht die Zustelladresse des Geräts, dass Bingo der Absender ist, und den Zeitpunkt, aber nicht den Inhalt. GitHub, Cloudflare und Resend bekommen nichts davon.
+- **Wie lange:** Die Zustelladresse verschwindet mit dem Abmelden, mit dem Konto oder wenn Apple beim nächsten Versuch meldet, dass es das Gerät so nicht mehr gibt. Wartende Mitteilungen sind nach dem Verschicken gelöscht.
+- **Nur iPhone und iPad:** Android würde über Google zugestellt; das ist nicht vereinbart (#117).
+- **Ändert sich das Programm** (`supabase/functions/send-notifications/index.ts`), übernimmt Supabase das nicht von selbst: Schritt G3 mit dem neuen Inhalt wiederholen (`send-notifications` öffnen → „Code“), in beiden Projekten. Die KI sagt es im Pull Request.
+- **Abschalten für alle:** im Projekt unter „SQL Editor“ `delete from vault.secrets where name like 'notifications_%';` ausführen. Danach geht nichts mehr hinaus, und der Abschnitt verschwindet aus der App; gespielt wird normal weiter. Wieder einschalten: Schritt G.
+
 ## Nächtliche Sicherung
 
 Jede Nacht startet die echte Datenbank das Programm `create-backup` bei Supabase (#116). Es sichert alle Konten (Kennung und Mail-Adresse) und Spielstände, ohne Fotos und Videos, legt die Datei bei Cloudflare in der EU ab, liest sie wieder und vergleicht. In der Testdatenbank und in Vorschauen läuft das nicht.
@@ -453,7 +504,7 @@ Gebraucht wird der Mac, einmalig vorbereitet nach `README.md`, „App lokal auf 
    unset SUPABASE_DB_URL
    ```
 13. In der App neu anmelden und nachsehen, ob die Spiele stimmen. Dann der Gruppe Bescheid geben: neu anmelden, und wer seit der Sicherung jemanden aus einem Spiel entfernt hat oder ausgetreten ist, tut das noch einmal. Bis dahin sind diese Personen wieder dabei und sehen das Spiel.
-14. **Konten, die seit der Sicherung gelöscht wurden, sind wieder da.** Jedes davon noch einmal löschen: „Konto auf Wunsch löschen“ unten. Dasselbe gilt für gelöschte Spiele. Fotos und Videos kommen nicht zurück: Was seit der Sicherung gelöscht wurde, fehlt, und der Verlauf zeigt dort nur, dass es nicht verfügbar ist. Erinnerungsmails, die seit der Sicherung hinausgingen, können noch einmal kommen.
+14. **Konten, die seit der Sicherung gelöscht wurden, sind wieder da.** Jedes davon noch einmal löschen: „Konto auf Wunsch löschen“ unten. Dasselbe gilt für gelöschte Spiele. Fotos und Videos kommen nicht zurück: Was seit der Sicherung gelöscht wurde, fehlt, und der Verlauf zeigt dort nur, dass es nicht verfügbar ist. Erinnerungsmails, die seit der Sicherung hinausgingen, können noch einmal kommen. Mitteilungen aufs Handy schaltet jeder nach dem Anmelden neu ein.
 15. Die Datei vom Mac löschen und den Papierkorb leeren.
 
 Lehnt das Programm ab, steht der Grund dabei. Bei Adresse oder Passwort: Schritt 9 mit der Adresse aus Schritt B4 wiederholen. „Keine Verbindung …“: außerdem nachsehen, ob das Projekt schläft. Gibt es das Projekt `bingo` gar nicht mehr, nimmt das Programm die Sicherung nirgends an; dann braucht es ein neues Projekt und eine Änderung durch die KI.
@@ -490,6 +541,11 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 - [ ] Eine volle Reihe schaffen: Das Bingo erscheint bei allen, der Gewinner stimmt.
 - [ ] Am Tag nach dem Enddatum nach 12:00 Uhr: Das Spiel ist beendet, die Rangliste endgültig und bei allen gleich.
 - [ ] Am selben Tag bis etwa 12:15 Uhr: Alle bekommen die Mail „… ist vorbei“ mit dem richtigen Gewinner, nicht im Spam-Ordner. „Zum Spiel“ öffnet das Spiel, wenn nötig nach der Anmeldung (#115). Die Fotos und Videos der Probe erst danach entfernen.
+
+**Mitteilungen** (zwei Personen mit iPhone, vor dem Start des Spiels; #117)
+
+- [ ] In der App vom Home-Bildschirm unten im Spiel „Mitteilungen einschalten“ → „Erlauben“. App schließen, Bildschirm sperren. Sebastian startet das Spiel: Beide bekommen die Mitteilung, Sebastian nicht. Ein Tipp öffnet das Spiel, einmal bei geschlossener und einmal bei offener App.
+- [ ] Eine Person meldet sich ab; Sebastian startet ein zweites Spiel mit beiden: Nur die andere bekommt die Mitteilung.
 
 **Ohne Netz** (zwei Personen, während das Spiel läuft)
 
@@ -538,7 +594,7 @@ Bis es das Löschen in der App gibt (#27), löscht Sebastian ein Konto von Hand,
 
    Steht dort **0**, ist nichts übrig. Steht dort eine andere Zahl: eine Minute warten, die App ganz schließen, neu öffnen und noch einmal nachsehen. Das lässt sich beliebig oft wiederholen; je Öffnen gehen höchstens 1000 Dateien. Bleibt die Zahl nach drei Versuchen gleich: der KI Bescheid geben und nichts unter „Storage“ von Hand löschen.
 
-Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gelöscht, außerdem die Teilnahme an fremden Spielen, Einträge unter „Entfernt“ (#37), der Zeitpunkt des letzten Besuchs (#8) und **alle Spiele, die die Person angelegt hat, samt ihren Aufgaben, auch für ihre Mitspieler** (#32, #33). Felder, die sie anderen bestätigt hat, bleiben erledigt, dort steht dann nur „Bestätigt“; Gründe, mit denen sie abgelehnt hat, bleiben ohne ihren Namen stehen, bis neu gefragt wird (#8). Aus dem Speicher verschwinden ihre eigenen Fotos (#9) und Videos samt Vorschaubildern (#10) in allen Spielen und alle Fotos und Videos aller Mitspieler in den Spielen, die sie angelegt hat. In den nächtlichen Sicherungen steht das Konto noch höchstens 30 Tage; dann ist auch die letzte davon gelöscht (#116).
+Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gelöscht, außerdem die Teilnahme an fremden Spielen, Einträge unter „Entfernt“ (#37), der Zeitpunkt des letzten Besuchs (#8), die Zustelladressen und Schalter für Mitteilungen (#117) und **alle Spiele, die die Person angelegt hat, samt ihren Aufgaben, auch für ihre Mitspieler** (#32, #33). Felder, die sie anderen bestätigt hat, bleiben erledigt, dort steht dann nur „Bestätigt“; Gründe, mit denen sie abgelehnt hat, bleiben ohne ihren Namen stehen, bis neu gefragt wird (#8). Aus dem Speicher verschwinden ihre eigenen Fotos (#9) und Videos samt Vorschaubildern (#10) in allen Spielen und alle Fotos und Videos aller Mitspieler in den Spielen, die sie angelegt hat. In den nächtlichen Sicherungen steht das Konto noch höchstens 30 Tage; dann ist auch die letzte davon gelöscht (#116).
 
 ## Wenn etwas schiefgeht
 
@@ -556,6 +612,9 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
   - „Die Datenbank antwortet nicht“: meist schläft das Projekt (oben).
 
   Danach mit Schritt F11 gleich eine neue Sicherung anlegen, nicht erst in der nächsten Nacht. Hilft das nicht, der KI den Link geben, nie eine Sicherung. Ist ein späterer Lauf grün, das Issue schließen.
+- **Mitteilungen kommen nicht an** (#117): Das Spiel selbst ist davon nie betroffen.
+  - Nur bei einer Person: In der App vom Home-Bildschirm unten im Spiel nachsehen, was unter „Meine Mitteilungen“ steht, und ob der Schalter „Spielstart“ an ist. Auf dem iPhone außerdem „Einstellungen“ → „Mitteilungen“ → „Pisten-Bingo“ und den Fokus („Nicht stören“) prüfen. Der Ersteller bekommt zu seinem eigenen Start nie eine.
+  - Bei allen: Supabase → Projekt → „Edge Functions“ → `send-notifications` → „Logs“. Steht dort nichts: Schritt G3 und G4 prüfen (Name, `KENNUNG`, Schalter). „401“: `NOTIFICATION_SECRET` ist nicht das Geheimnis aus Schritt G4. „VAPID_KEY fehlt“ oder „unbrauchbar“: Schritt G5. „403 …“ oder „400 VapidPkHashMismatch“: Öffentlicher und geheimer Schlüssel gehören nicht zusammen; Schritt G2, G4 und G5 neu machen, danach schaltet jeder neu ein. „keine Antwort“ oder eine Zahl ab 500: Störung bei Apple. Sonst den Text der KI geben.
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet. Cloudflare → „Workers und Pages“ → `bingo` → „Einstellungen“ → „Domains und Routen“ → „Vorschau-URLs“ einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert beim Datenbankschritt:** meist schläft das Projekt (oben). Steht in der Meldung etwas von unbekannten Migrationen, hat ein nicht übernommener Pull Request die Testdatenbank verändert. Dann schreibt die KI eine SQL-Anweisung, die diese Änderung zurücknimmt, und Sebastian führt sie in Supabase im Projekt `bingo-test` unter „SQL Editor“ aus (nie in `bingo`).
 - **Regel für Migrationen:** Eine Migration, die schon in einem Pull Request hochgeladen wurde, wird nicht mehr geändert, auch nicht im selben Pull Request; Korrekturen kommen als neue Migration dazu. Sonst hat die Testdatenbank den alten Stand, weil sie die Migration schon kennt, und die Vorschau zeigt etwas anderes als später die echte App.

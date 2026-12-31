@@ -383,6 +383,11 @@ input[type='date']::-webkit-date-and-time-value {
   font-weight: 400;
 }
 
+/* „Meine Mitteilungen“ (Issue 117): Der Schalter folgt direkt auf den Knopf und braucht Abstand zu ihm. */
+button + .switch {
+  margin-top: var(--space-m);
+}
+
 .switch input {
   flex: none;
   width: 1.5rem;

@@ -13,6 +13,7 @@ import { loadPendingInvite, storePendingInvite, takeInviteFromAddress } from './
 import { loadPendingGame, storePendingGame, takeGameFromAddress } from './lib/gameLink';
 import { connectionSlow, onReconnect, useConnectionWatch } from './lib/connection';
 import { clearQueue, startQueue } from './lib/queue';
+import { forgetDevice, onNotificationTap, refreshDevice } from './lib/notifications';
 import { SAVED, forgetSaved, loadOrSaved, rememberFor, save, savedOwner } from './lib/saved';
 import { PATIENCE_MS } from './lib/savedRules';
 import { supabase } from './lib/supabase';
@@ -33,10 +34,16 @@ import { SignInPage } from './pages/SignInPage';
  */
 type SessionState = { userId: string } | null | undefined | 'offline';
 
-/** Merkt sich, wessen Stand ab jetzt gespeichert wird; ohne Anmeldung verschwindet alles Gespeicherte (#40, V45). */
+/**
+ * Merkt sich, wessen Stand ab jetzt gespeichert wird; ohne Anmeldung verschwindet alles Gespeicherte (#40, V45), und auf
+ * diesem Gerät kommen keine Mitteilungen mehr an (Issue 117, V59).
+ */
 function stateOf(session: Session | null): SessionState {
   if (session) rememberFor(session.user.id);
-  else forgetSaved();
+  else {
+    forgetSaved();
+    void forgetDevice();
+  }
   return session && { userId: session.user.id };
 }
 
@@ -160,7 +167,7 @@ type View =
   | { page: 'home' }
   | { page: 'name'; returnTo: View }
   | { page: 'new-game' }
-  | { page: 'game'; gameId: string; justCopied?: boolean }
+  | { page: 'game'; gameId: string; justCopied?: boolean; tap?: number }
   | { page: 'join'; code: string }
   | { page: 'invite'; code: string; from: 'link' | 'join' };
 
@@ -184,6 +191,8 @@ function useView() {
     if (next.page !== 'invite' && next.page !== 'name') storePendingInvite(null);
     setView(next);
   };
+  // Tipp auf eine Mitteilung bei offener App (Issue 117). Die Zahl lädt das Spiel auch dann neu, wenn es schon offen ist.
+  useEffect(() => onNotificationTap((gameId) => go({ page: 'game', gameId, tap: Date.now() })), []);
   return { view, go };
 }
 
@@ -273,6 +282,7 @@ function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void
   const { view, go } = useView();
   const visit = useVisitMemory();
   useEffect(() => startQueue(userId), [userId]);
+  useEffect(() => void refreshDevice(userId), [userId]);
 
   if (state.status === 'loading') return <BrandScreen busy />;
   if (state.status === 'error') {
@@ -300,7 +310,7 @@ function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void
       return (
         <GamePage
           // Von einem Spiel direkt zu seiner Kopie (#13): Die Seite beginnt neu.
-          key={view.gameId}
+          key={`${view.gameId}-${view.tap ?? ''}`}
           gameId={view.gameId}
           userId={userId}
           justCopied={view.justCopied ?? false}

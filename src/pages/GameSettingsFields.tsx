@@ -52,7 +52,8 @@ export function BoardPreview({ size, freeCell }: { size: number; freeCell: boole
   );
 }
 
-function Switch(props: { label: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
+/** Ein Schalter mit Beschriftung daneben. */
+export function Switch(props: { label: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="switch">
       <input
