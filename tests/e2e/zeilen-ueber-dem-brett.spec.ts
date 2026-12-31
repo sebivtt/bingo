@@ -248,15 +248,18 @@ test('S114 ein Tipp auf den Hinweis zeigt die Schritte; nach „Verstanden“ is
 
 test.describe('beide Zeilen', () => {
   // 17 Punkte ist die Grundschrift eines iPhones ohne geänderte Textgröße.
-  for (const size of ['16px', '17px']) {
-    test(`G104 mit zwei Anfragen, Gewinner und Hinweis ist das 5×5-Brett beim Öffnen ganz zu sehen, Schrift ${size}`, async ({ page }) => {
+  // Auch mit einem längeren Vornamen (Prüfung zu Issue 136, Befund M1).
+  for (const [size, winner] of [['16px', 'Tom'], ['17px', 'Tom'], ['16px', 'Johannes'], ['17px', 'Johannes']] as const) {
+    test(`G104 mit zwei Anfragen, Gewinner ${winner} und Hinweis ist das 5×5-Brett beim Öffnen ganz zu sehen, Schrift ${size}`, async ({ page }) => {
       const game = await runningGame(page, 'Carla');
       await ask(game, 'Anna', 1);
       await ask(game, 'Ben', 2);
       await bingoFor(game, 'Tom');
+      const { error } = await adminClient().from('profiles').update({ display_name: winner }).eq('id', game.people.Tom.id);
+      expect(error).toBeNull();
       await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
       await openGame(page);
-      await expect(page.getByText('Tom hat das erste Bingo! Das Spiel läuft weiter.')).toBeVisible();
+      await expect(page.getByText(`${winner} hat das erste Bingo! Das Spiel läuft weiter.`)).toBeVisible();
       // Beide sind wirklich nur eine Zeile hoch.
       for (const line of [installLine(page), requestsLine(page)]) {
         const rows = await line.locator('span').evaluate((text) => {

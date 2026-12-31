@@ -127,6 +127,12 @@ test.describe('Karte eines Felds', () => {
     await card(page).getByRole('button', { name: 'Schließen' }).click();
     await cell(page, 8).click();
     await expect(card(page).getByText('Nachweis: Foto', { exact: true })).toBeVisible();
+    await card(page).getByRole('button', { name: 'Schließen' }).click();
+    // Auf fremden Brettern hakt man nichts ab; dort steht wie bisher nie, was verlangt ist (Prüfung zu Issue 136, G1).
+    await openBoardOf(page, 'Ben');
+    await cell(page, 8).click();
+    await expect(card(page).getByRole('heading', { name: 'Aufgabe 8', exact: true })).toBeVisible();
+    await expect(card(page)).not.toContainText('Nachweis');
   });
 
   test('S116, G112 auch vor dem Start: Mitspieler lesen groß die Aufgabe, ohne „Nachweis: keiner“', async ({ page }) => {
