@@ -14,6 +14,7 @@ import {
 } from '../support/local-supabase';
 import { withoutSavedState } from '../support/saved-state';
 import { closeSettings, openSettings } from '../support/settings';
+import { closeProfile, openProfile } from '../support/profile';
 
 const EMPTY = 'Noch keine Spiele. Leg eins an oder lass dich einladen.';
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
@@ -402,10 +403,12 @@ test.describe('Grenzfälle', () => {
   test('ohne Netz „Meine Spiele“ öffnen: Meldung mit „Nochmal versuchen“', async ({ page, context }) => {
     const tomId = await signIn(page, 'Tom');
     await createGameFor(tomId);
+    await openProfile(page);
     await page.getByRole('button', { name: 'Name ändern' }).click();
     await withoutSavedState(page);
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Abbrechen' }).click();
+    await closeProfile(page);
     await expect(page.getByRole('alert')).toHaveText(OFFLINE);
     await page.getByRole('button', { name: 'Nochmal versuchen' }).click();
     await expect(page.getByRole('alert')).toHaveText(OFFLINE);

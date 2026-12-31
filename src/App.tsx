@@ -26,6 +26,7 @@ import { JoinPage } from './pages/JoinPage';
 import { BrandScreen } from './pages/Layout';
 import { NamePage } from './pages/NamePage';
 import { NewGamePage } from './pages/NewGamePage';
+import { ProfilePage } from './pages/ProfilePage';
 import { SignInPage } from './pages/SignInPage';
 
 /**
@@ -165,6 +166,7 @@ type NameState = { status: 'loading' } | { status: 'error'; message: string } | 
 type View =
   | { page: 'home' }
   | { page: 'name'; returnTo: View }
+  | { page: 'profile' }
   | { page: 'new-game' }
   | { page: 'game'; gameId: string; justCopied?: boolean; requestId?: string | null; tap?: number }
   | { page: 'join'; code: string }
@@ -215,6 +217,58 @@ function InviteViews({ view, name, go }: { view: Extract<View, { page: 'join' | 
       onOpenGame={(gameId) => go({ page: 'game', gameId })}
       onChangeName={() => go({ page: 'name', returnTo: view })}
       onBack={() => go(view.from === 'join' ? { page: 'join', code: view.code } : { page: 'home' })}
+    />
+  );
+}
+
+/** Ein Spiel; von dort geht es zurück zur Startseite oder direkt zu einer Kopie (#13). */
+function GameView({ view, userId, go }: { view: Extract<View, { page: 'game' }>; userId: string; go: (next: View) => void }) {
+  const home = () => go({ page: 'home' });
+  return (
+    <GamePage
+      // Von einem Spiel direkt zu seiner Kopie (#13): Die Seite beginnt neu.
+      key={`${view.gameId}-${view.tap ?? ''}`}
+      gameId={view.gameId}
+      userId={userId}
+      justCopied={view.justCopied ?? false}
+      tappedRequest={view.requestId ?? null}
+      onBack={home}
+      onDeleted={home}
+      onCopied={(gameId) => go({ page: 'game', gameId, justCopied: true })}
+    />
+  );
+}
+
+type ProfileViewsProps = {
+  view: Extract<View, { page: 'name' | 'profile' }>;
+  name: string;
+  userId: string;
+  go: (next: View) => void;
+  onNamed: (name: string) => void;
+  onSignOut: () => void;
+};
+
+/** Das Profil (Issue 134) und „Name ändern“; das führt danach dorthin zurück, woher man kam: ins Profil oder zur Einladung. */
+function ProfileViews({ view, name, userId, go, onNamed, onSignOut }: ProfileViewsProps) {
+  if (view.page === 'profile') {
+    return (
+      <ProfilePage
+        name={name}
+        onChangeName={() => go({ page: 'name', returnTo: view })}
+        onSignOut={onSignOut}
+        onBack={() => go({ page: 'home' })}
+      />
+    );
+  }
+  return (
+    <NamePage
+      userId={userId}
+      initialName={name}
+      onSaved={(next) => {
+        onNamed(next);
+        go(view.returnTo);
+      }}
+      onCancel={() => go(view.returnTo)}
     />
   );
 }
@@ -293,33 +347,12 @@ function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void
   if (state.name === null) return <NamePage userId={userId} initialName="" onSaved={named} />;
   switch (view.page) {
     case 'name':
-      return (
-        <NamePage
-          userId={userId}
-          initialName={state.name}
-          onSaved={(name) => {
-            named(name);
-            go(view.returnTo);
-          }}
-          onCancel={() => go(view.returnTo)}
-        />
-      );
+    case 'profile':
+      return <ProfileViews view={view} name={state.name} userId={userId} go={go} onNamed={named} onSignOut={onSignOut} />;
     case 'new-game':
       return <NewGamePage onBack={home} onCreated={(game) => go({ page: 'game', gameId: game.id })} />;
     case 'game':
-      return (
-        <GamePage
-          // Von einem Spiel direkt zu seiner Kopie (#13): Die Seite beginnt neu.
-          key={`${view.gameId}-${view.tap ?? ''}`}
-          gameId={view.gameId}
-          userId={userId}
-          justCopied={view.justCopied ?? false}
-          tappedRequest={view.requestId ?? null}
-          onBack={home}
-          onDeleted={home}
-          onCopied={(gameId) => go({ page: 'game', gameId, justCopied: true })}
-        />
-      );
+      return <GameView view={view} userId={userId} go={go} />;
     case 'join':
     case 'invite':
       return <InviteViews view={view} name={state.name} go={go} />;
@@ -332,8 +365,7 @@ function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void
           onNewGame={() => go({ page: 'new-game' })}
           onJoinGame={() => go({ page: 'join', code: '' })}
           onOpenGame={(gameId) => go({ page: 'game', gameId })}
-          onChangeName={() => go({ page: 'name', returnTo: { page: 'home' } })}
-          onSignOut={onSignOut}
+          onOpenProfile={() => go({ page: 'profile' })}
         />
       );
   }

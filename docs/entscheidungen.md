@@ -750,3 +750,20 @@ Für BRT-05, BRT-07, EIN-01, EIN-02, SPL-05 und OFF-03; die Anforderungen selbst
 7. **Die Spielseite beginnt beim Öffnen immer oben,** auch nach Start und Ende. Sonst stünde nach „Spiel beenden“ das Ergebnis außerhalb des Bilds.
 8. **Solange die App vor „Zurück“ oder vor dem Kopieren speichert, nimmt die Einstellungsseite keinen Tipp an.** Sonst öffnete sich bei langsamem Netz eine Rückfrage auf der schon verlassenen Seite und sperrte unsichtbar die ganze App.
 9. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): der Fall aus Nr. 8. M2 (mittel): Ein Leerzeichen am Ende des Titels hielt einen später ohne Netz in den Einstellungen fest, obwohl alles gespeichert war. G1 (gering): Dazu fehlten Tests. G2 (gering): Die Beschreibung des Pull Requests war noch ein Entwurf. Alle behoben.
+
+## 2026-12-31 Startseite: Spiele zuerst, Name und Abmelden in ein Profil (#134)
+
+Für ANM-02 und OFF-02; die Anforderungen selbst ändern sich nicht. Klärung und Szenarien im Issue #134.
+
+### Von Sebastian entschieden
+
+1. **Die Spiele stehen zuerst, was man selten braucht, steht in einem Profil** (31.12.2026, im Text des Issues zitiert).
+
+### Von der KI entschieden
+
+1. **Das Profil ist eine eigene Seite, kein kleines Menü.** Dort ist Platz für das, was später dazukommt (#135, vielleicht #27 und #28).
+2. **Der Profilknopf steht nur auf der Startseite.** Im Spiel steht an der Stelle das Zahnrad (#133); zwei ähnliche Zeichen nebeneinander verwirren.
+3. **Das Profil zeigt keine Mail-Adresse,** weil das Issue sie nicht verlangt.
+4. **„Name ändern“ und „Abmelden“ sind umrandete Knöpfe** statt bloßer Schrift, damit man sie als Knöpfe erkennt. „Abmelden“ ist nicht rot: Man kann sich jederzeit wieder anmelden, und geht dabei etwas verloren, fragt die App nach (#41).
+5. **„Neues Spiel“ und „Spiel beitreten“ beginnen immer oben,** auch wenn man auf der Startseite weit nach unten gerollt ist.
+6. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): „Neues Spiel“ öffnete mitten im Formular, wenn man auf der Startseite erst zum Knopf rollen musste; bei großer Schrift galt das auch für „Spiel beitreten“. Behoben.

@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ownersOf, signIn, stored, useIphone } from '../support/iphone';
 import { addPlayer, addTasks, adminClient, createAccount, createGameFor, endGame, fullBoard, signedInClient, startGame, uniqueEmail } from '../support/local-supabase';
 import { closeSettings, openSettings } from '../support/settings';
+import { openProfile } from '../support/profile';
 
 const QUESTION = 'Mitteilungen aufs Handy, wenn dich jemand um Bestätigung bittet oder jemand ein Bingo hat?';
 const ON = 'Auf diesem Gerät eingeschaltet.';
@@ -118,6 +119,7 @@ test.describe('Frage auf der Startseite', () => {
     const { ben, carla } = await runningGame();
     await openApp(page, carla, 'Carla');
     await button(page, 'Später').click();
+    await openProfile(page);
     await page.getByRole('button', { name: 'Abmelden' }).click();
     await signIn(page, ben.email, 'Ben');
     await button(page, 'Später').click();

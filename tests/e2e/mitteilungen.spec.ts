@@ -7,6 +7,7 @@ import { addPlayer, adminClient, createAccount, createGameFor, uniqueEmail } fro
 import { PUBLIC_KEY } from '../support/notification-key';
 import { fakePhone } from '../support/push';
 import { closeSettings, openSettings } from '../support/settings';
+import { openProfile } from '../support/profile';
 
 const NOT_INSTALLED = 'Mitteilungen gibt es nur, wenn die App auf dem Home-Bildschirm liegt.';
 const DENIED = 'Mitteilungen sind ausgeschaltet. Du kannst sie in den iPhone-Einstellungen unter Mitteilungen → Pisten-Bingo einschalten.';
@@ -104,6 +105,7 @@ test('V59, G63 Abmelden löscht die Zustelladresse; wer sich danach anmeldet, sc
   await turnOn(page).click();
   await expect(section(page).getByText(ON)).toBeVisible();
   await backHome(page);
+  await openProfile(page);
   await page.getByRole('button', { name: 'Abmelden' }).click();
   await expect.poll(() => ownersOf(phone.endpoint)).toEqual([]);
   await expect.poll(() => stored(page, 'subscribed')).toBeNull();
@@ -123,6 +125,7 @@ test('G62 beim Abmelden ohne Netz löst das iPhone seine Zustelladresse selbst a
   await expect(section(page).getByText(ON)).toBeVisible();
   await backHome(page);
   await context.setOffline(true);
+  await openProfile(page);
   await page.getByRole('button', { name: 'Abmelden' }).click();
   await expect(page.getByLabel('Deine Mail-Adresse')).toBeVisible();
   await expect.poll(() => stored(page, 'subscribed')).toBeNull();
@@ -239,6 +242,7 @@ test.describe('ohne Service Worker, damit der Test Antworten austauschen kann', 
     await annaInGame(page);
     await page.evaluate(() => localStorage.setItem('iphone.subscribed', 'yes'));
     await backHome(page);
+    await openProfile(page);
     await page.getByRole('button', { name: 'Abmelden' }).click();
     await expect.poll(() => stored(page, 'subscribed')).toBeNull();
   });

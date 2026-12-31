@@ -96,7 +96,7 @@ test.describe('erlaubt', () => {
     }
   });
 
-  test('S8 Anna findet die Links nach der Anmeldung unter „Abmelden“', async ({ page, context }) => {
+  test('S8 Anna findet die Links nach der Anmeldung unter „Spiel beitreten“', async ({ page, context }) => {
     await fakeClubSite(context);
     const email = uniqueEmail('anna');
     await createAccount(email, 'Anna');
@@ -107,7 +107,7 @@ test.describe('erlaubt', () => {
     await page.getByRole('button', { name: 'Anmelden' }).click();
     await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
 
-    await expectLegalLinks(page, page.getByRole('button', { name: 'Abmelden' }));
+    await expectLegalLinks(page, page.getByRole('button', { name: 'Spiel beitreten' }));
     for (const { name, url } of LINKS) {
       await openInNewWindow(page, name, url);
       await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { INVITE_MESSAGES, isCodeFormat, normalizeCode } from '../lib/inviteRules';
 import { WorkScreen } from './Layout';
+import { useStartAtTop } from './useStartAtTop';
 
 type Props = { initialCode: string; onFound: (code: string) => void; onBack: () => void };
 
@@ -11,6 +12,7 @@ type Props = { initialCode: string; onFound: (code: string) => void; onBack: () 
 export function JoinPage({ initialCode, onFound, onBack }: Props) {
   const [code, setCode] = useState(initialCode);
   const [message, setMessage] = useState<string | null>(null);
+  useStartAtTop();
 
   function submit(event: FormEvent) {
     event.preventDefault();

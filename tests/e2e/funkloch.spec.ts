@@ -15,6 +15,7 @@ import {
 } from '../support/local-supabase';
 import { withoutSavedState } from '../support/saved-state';
 import { openSettings } from '../support/settings';
+import { closeProfile, openProfile } from '../support/profile';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const FAILED = 'Das hat nicht geklappt. Versuch es gleich noch einmal.';
@@ -298,6 +299,7 @@ test.describe('Funde der unabhängigen Prüfung', () => {
 
   test('Befund 4: Name speichern im Funkloch: „Keine Verbindung“, das Eingetippte bleibt, danach klappt es', async ({ page }) => {
     await signIn(page, 'Anna');
+    await openProfile(page);
     await page.getByRole('button', { name: 'Name ändern' }).click();
     await page.getByRole('textbox').fill('Annika');
     await loseConnection(page);
@@ -306,11 +308,13 @@ test.describe('Funde der unabhängigen Prüfung', () => {
     await expect(page.getByRole('textbox')).toHaveValue('Annika');
     await page.unrouteAll();
     await page.getByRole('button', { name: 'Speichern' }).click();
+    await closeProfile(page);
     await expect(page.getByRole('heading', { name: 'Hallo Annika', exact: true })).toBeVisible();
   });
 
   test('Name speichern im Flugmodus mit abgelaufener Anmeldung: Meldung ohne Wartezeit (S2)', async ({ page, context }) => {
     await signIn(page, 'Anna');
+    await openProfile(page);
     await page.getByRole('button', { name: 'Name ändern' }).click();
     await page.getByRole('textbox').fill('Annika');
     await expireSession(page);

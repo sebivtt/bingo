@@ -11,14 +11,12 @@ import { loadHome, saveGames, type GameTitle, type HomeState } from '../lib/last
 import { newerVersionReady } from '../registerServiceWorker';
 import { deleteLeftovers } from '../lib/photos';
 import { sortGames, summaryLine, type Game } from '../lib/gameRules';
-import { useQueue } from '../lib/queue';
 import { SAVED, keepOnlyGames, loadOrSaved } from '../lib/saved';
-import { signOutQuestion } from '../lib/waitingRules';
 import { ConfirmationRequests } from './ConfirmationRequests';
-import { ConfirmDialog } from './ConfirmDialog';
 import { InstallCard } from './InstallHints';
 import { Eyebrow, WorkScreen } from './Layout';
 import { NotificationQuestion } from './NotificationQuestion';
+import { ProfileButton } from './ProfilePage';
 
 /**
  * Seit wann „Neu seit deinem letzten Besuch“ zählt, solange die App offen ist (S28): `since` ist der Besuch davor oder
@@ -34,8 +32,7 @@ type Props = {
   onNewGame: () => void;
   onJoinGame: () => void;
   onOpenGame: (id: string) => void;
-  onChangeName: () => void;
-  onSignOut: () => void;
+  onOpenProfile: () => void;
 };
 
 type GamesState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'loaded'; home: HomeState };
@@ -183,41 +180,21 @@ function RemovedFrom({ games }: { games: GameTitle[] }) {
   ));
 }
 
-/** „Abmelden“; wartet noch etwas auf Netz, erst nach einer Rückfrage, denn es ginge verloren (#41, G39). */
-function SignOut({ onSignOut }: { onSignOut: () => void }) {
-  const question = signOutQuestion(useQueue().all);
-  const [asking, setAsking] = useState(false);
-  return (
-    <>
-      <button type="button" className="secondary" onClick={() => (question ? setAsking(true) : onSignOut())}>
-        Abmelden
-      </button>
-      {asking && question && (
-        <ConfirmDialog
-          lines={[question]}
-          confirmLabel="Abmelden"
-          busy={false}
-          message={null}
-          onConfirm={onSignOut}
-          onCancel={() => setAsking(false)}
-        />
-      )}
-    </>
-  );
-}
-
 /**
  * Startseite nach der Anmeldung (Issue #3, Bildschirm 4) mit „Meine Spiele“ (Issue #32), als Arbeitsbildschirm (#38);
- * „Spiel beitreten“ neben „Neues Spiel“ (Issue #36). Ganz oben der Hinweis zum Home-Bildschirm, sobald man in einem Spiel
- * ist (#73), oder dort die Frage nach Mitteilungen (Issue 118), darunter offene Anfragen und neue Bingos, falls es welche
- * gibt (#8).
+ * die Spiele zuerst, darunter „Neues Spiel“ und „Spiel beitreten“ (Issue #36), oben rechts das Profil (Issue 134). Ganz oben
+ * der Hinweis zum Home-Bildschirm, sobald man in einem Spiel ist (#73), oder dort die Frage nach Mitteilungen (Issue 118),
+ * darunter offene Anfragen und neue Bingos, falls es welche gibt (#8).
  */
 export function HomePage(props: Props) {
-  const { name, userId, visit, onNewGame, onJoinGame, onOpenGame, onChangeName, onSignOut } = props;
+  const { name, userId, visit, onNewGame, onJoinGame, onOpenGame, onOpenProfile } = props;
   const { state, removedFrom, retry } = useMyGames(userId, visit);
   return (
     <WorkScreen>
-      <h1>Hallo {name}</h1>
+      <div className="home-head">
+        <h1>Hallo {name}</h1>
+        <ProfileButton onClick={onOpenProfile} />
+      </div>
       <RemovedFrom games={removedFrom} />
       {state.status === 'loaded' && (
         <>
@@ -228,14 +205,6 @@ export function HomePage(props: Props) {
         </>
       )}
       <Eyebrow>Meine Spiele</Eyebrow>
-      <div className="home-actions">
-        <button type="button" onClick={onNewGame}>
-          Neues Spiel
-        </button>
-        <button type="button" className="outline" onClick={onJoinGame}>
-          Spiel beitreten
-        </button>
-      </div>
       {state.status === 'loading' && <div className="card" aria-busy="true" />}
       {state.status === 'error' && (
         <section className="card">
@@ -256,10 +225,14 @@ export function HomePage(props: Props) {
           onOpenGame={onOpenGame}
         />
       )}
-      <button type="button" className="secondary" onClick={onChangeName}>
-        Name ändern
-      </button>
-      <SignOut onSignOut={onSignOut} />
+      <div className="home-actions">
+        <button type="button" onClick={onNewGame}>
+          Neues Spiel
+        </button>
+        <button type="button" className="outline" onClick={onJoinGame}>
+          Spiel beitreten
+        </button>
+      </div>
     </WorkScreen>
   );
 }
