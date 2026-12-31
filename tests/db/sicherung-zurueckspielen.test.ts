@@ -1,0 +1,212 @@
+// Probelauf (Issue #23, Szenarien S2, G2, G6): Eine Sicherung aus der lokalen Datenbank, nur mit erfundenen Konten, kommt in
+// eine eigene, leere Datenbank auf demselben Rechner; danach meldet sich Anna dort an und sieht dieselben Spiele.
+// Startet dafür eine zweite Supabase (tests/support/empty-supabase.ts), das dauert je nach Rechner bis zu ein paar Minuten.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { backupFile, type Backup } from '../support/backup';
+import { startEmptySupabase, type EmptySupabase } from '../support/empty-supabase';
+import {
+  addPlayer,
+  addTasks,
+  anonymousClient,
+  createAccount,
+  createGameFor,
+  fullBoard,
+  localSupabase,
+  signedInClient,
+  startGame,
+  uniqueEmail,
+} from '../support/local-supabase';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 600_000 });
+
+const folder = mkdtempSync(join(tmpdir(), 'bingo-sicherung-'));
+const file = join(folder, 'sicherung.json.gz');
+let backup: Backup;
+let empty: EmptySupabase;
+let target: pg.Client;
+let anna: { id: string; email: string; before: unknown; session: { access_token: string; refresh_token: string } };
+let gameId: string;
+
+/** Was Anna in der App von ihren Spielen sieht: Spiele, Mitspieler, ihr Brett mit Haken, Rangliste und Verlauf. */
+async function whatSheSees(client: SupabaseClient, userId: string) {
+  const answers = await Promise.all([
+    client.from('games').select('*').order('id'),
+    client.from('players').select('*').order('user_id'),
+    client.from('tasks').select('*').order('id'),
+    client.from('board_cells').select('*').eq('user_id', userId).order('task_id'),
+    client.rpc('leaderboard', { game: gameId }),
+    client.rpc('game_feed', { game: gameId }),
+  ]);
+  for (const { error } of answers) expect(error).toBeNull();
+  return answers.map(({ data }) => data as unknown[]);
+}
+
+const clientFor = (secret = false) =>
+  createClient(empty.API_URL, secret ? empty.SECRET_KEY : empty.PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+
+/** Fordert wie die App einen Code an und meldet sich damit in der zurückgespielten Datenbank an. */
+async function signInThere(email: string) {
+  const { data, error } = await clientFor(true).auth.admin.generateLink({ type: 'magiclink', email });
+  if (error) throw error;
+  const client = clientFor();
+  const result = await client.auth.verifyOtp({ email, token: data.properties.email_otp, type: 'email' });
+  expect(result.error).toBeNull();
+  return { client, userId: result.data.user!.id };
+}
+
+/** Führt das Zurückspielen aus wie Sebastian im Terminal. */
+function restore(args: string[], databaseUrl = empty.DB_URL) {
+  const result = spawnSync(process.execPath, ['scripts/restore-backup.ts', ...args], { encoding: 'utf8', env: { ...process.env, SUPABASE_DB_URL: databaseUrl } });
+  return { exitCode: result.status, output: result.stdout + result.stderr };
+}
+
+/** Eine veränderte Fassung der Sicherung als Datei. */
+function variant(name: string, change: Partial<Backup>) {
+  const path = join(folder, name);
+  writeFileSync(path, gzipSync(JSON.stringify({ ...backup, ...change })));
+  return path;
+}
+
+const counts = async () =>
+  (await target.query('select (select count(*)::int from auth.users) as accounts, (select count(*)::int from public.games) as games')).rows[0] as { accounts: number; games: number };
+
+beforeAll(async () => {
+  const [annaEmail, tomEmail] = [uniqueEmail('anna'), uniqueEmail('tom')];
+  const tomId = await createAccount(tomEmail, 'Tom');
+  const annaId = await createAccount(annaEmail, 'Anna');
+  gameId = await createGameFor(tomId, { size: 3, title: 'Skiurlaub 2027' });
+  await addTasks(gameId, fullBoard(3));
+  await addPlayer(gameId, annaId);
+  await startGame(gameId);
+  const client = await signedInClient(annaEmail);
+  const { data: tasks } = await client.from('board_cells').select('task_id').eq('user_id', annaId).eq('row_index', 0);
+  for (const { task_id } of tasks as { task_id: string }[]) {
+    const { error } = await client.rpc('check_cell', { task: task_id });
+    if (error) throw error;
+  }
+  const { data } = await client.auth.getSession();
+  anna = { id: annaId, email: annaEmail, before: await whatSheSees(client, annaId), session: data.session! };
+  const made = await backupFile();
+  backup = made.backup;
+  writeFileSync(file, made.file);
+  empty = await startEmptySupabase();
+  target = new pg.Client({ connectionString: empty.DB_URL });
+  await target.connect();
+});
+afterAll(async () => {
+  await target?.end();
+  await empty?.stop();
+  rmSync(folder, { recursive: true, force: true });
+});
+
+describe('abgelehnt, ohne etwas zu ändern', () => {
+  it('G2 eine halbe, eine fremde oder gar keine Datei', async () => {
+    const half = join(folder, 'halb.json.gz');
+    writeFileSync(half, gzipSync(JSON.stringify(backup)).subarray(0, 500));
+    for (const args of [[half], [variant('fremd.json.gz', { format: 99 })], [join(folder, 'fehlt.json.gz')], []]) expect(restore(args).exitCode).toBe(1);
+    expect(await counts()).toEqual({ accounts: 0, games: 0 });
+  });
+
+  it('eine Sicherung aus einem echten Projekt kommt nicht in eine andere Datenbank', async () => {
+    const run = restore([variant('echt.json.gz', { project: 'echteechteechteechte' })]);
+    expect(run.exitCode).toBe(1);
+    expect(run.output).toContain('gehört nicht');
+    expect(await counts()).toEqual({ accounts: 0, games: 0 });
+  });
+
+  it('eine Sicherung, die neuer ist als der Stand der Datenbank', async () => {
+    expect(restore([variant('neuer.json.gz', { migration: '29990101000000' })]).exitCode).toBe(1);
+    expect(await counts()).toEqual({ accounts: 0, games: 0 });
+  });
+
+  it('scheitert ein Teil, bleibt die Datenbank ganz, wie sie war', async () => {
+    const orphan = { ...backup.tables.players![0], user_id: '00000000-0000-4000-8000-000000000000' };
+    const broken = variant('kaputt.json.gz', { tables: { ...backup.tables, players: [...backup.tables.players!, orphan] } });
+    const run = restore([broken]);
+    expect(run.exitCode).toBe(1);
+    expect(run.output).toContain('nichts geändert');
+    expect(await counts()).toEqual({ accounts: 0, games: 0 });
+  });
+});
+
+describe('zurückgespielt', () => {
+  it('S2 Anna meldet sich mit derselben Adresse an und sieht ihre Spiele, ihr Brett und ihre Haken wie vorher', async () => {
+    const run = restore([file]);
+    expect(run.output).toContain(`${backup.accounts.length} Konten`);
+    expect(run.exitCode).toBe(0);
+    expect(run.output).not.toMatch(/@|Skiurlaub|Anna/);
+    const { client, userId } = await signInThere(anna.email);
+    expect(userId).toBe(anna.id);
+    const after = await whatSheSees(client, userId);
+    expect(after).toEqual(anna.before);
+    expect(after[3]!.filter((cell) => (cell as { checked_at: string | null }).checked_at)).toHaveLength(3);
+  });
+
+  it('jede Tabelle ist Zeile für Zeile dieselbe', async () => {
+    const { rows } = await target.query<{ again: Backup }>("select public.create_backup('lokal') as again");
+    const sorted = (entries: unknown[]) => entries.map((entry) => JSON.stringify(entry)).sort();
+    expect(sorted(rows[0]!.again.accounts)).toEqual(sorted(backup.accounts));
+    for (const [name, entries] of Object.entries(backup.tables)) expect(sorted(rows[0]!.again.tables[name]!), name).toEqual(sorted(entries));
+  });
+
+  it('G6 bisherige Anmeldungen gelten nicht mehr', async () => {
+    const { data } = await clientFor().auth.refreshSession({ refresh_token: anna.session.refresh_token });
+    expect(data.session).toBeNull();
+    // Gegenprobe: In der ursprünglichen Datenbank gilt sie noch.
+    expect((await anonymousClient().auth.refreshSession({ refresh_token: anna.session.refresh_token })).data.session).not.toBeNull();
+  });
+
+  it('danach wird normal weitergespielt: neues Spiel, nächster Haken, neues Konto', async () => {
+    const { client, userId } = await signInThere(anna.email);
+    const { data: open } = await client.from('board_cells').select('task_id').eq('user_id', userId).eq('game_id', gameId).is('checked_at', null).limit(1);
+    expect((await client.rpc('check_cell', { task: (open as { task_id: string }[])[0]!.task_id })).error).toBeNull();
+    const { data, error } = await client.from('games').insert({ title: 'Nach dem Zurückspielen', size: 3 }).select('id').single();
+    expect(error).toBeNull();
+    const { rowCount } = await target.query('select 1 from public.players where game_id = $1 and user_id = $2', [(data as { id: string }).id, userId]);
+    expect(rowCount, 'die Datenbank trägt den Ersteller wieder selbst als Mitspieler ein').toBe(1);
+    expect((await clientFor(true).auth.admin.createUser({ email: uniqueEmail('neu'), email_confirm: true })).error).toBeNull();
+  });
+});
+
+describe('eine Datenbank, in der schon etwas steht', () => {
+  it('bleibt ohne ausdrückliches Ersetzen unverändert', async () => {
+    const before = await counts();
+    const run = restore([file]);
+    expect(run.exitCode).toBe(1);
+    expect(run.output).toContain('--ersetzen');
+    expect(await counts()).toEqual(before);
+  });
+
+  it('G6 mit „--ersetzen“ gilt genau der Stand der Sicherung, und alle melden sich neu an', async () => {
+    const { client } = await signInThere(anna.email);
+    const refreshToken = (await client.auth.getSession()).data.session!.refresh_token;
+    expect(restore([file, '--ersetzen']).exitCode).toBe(0);
+    expect(await counts()).toEqual({ accounts: backup.accounts.length, games: backup.tables.games!.length });
+    expect((await clientFor().auth.refreshSession({ refresh_token: refreshToken })).data.session).toBeNull();
+    const again = await signInThere(anna.email);
+    expect(await whatSheSees(again.client, again.userId)).toEqual(anna.before);
+  });
+
+  it('scheitert das Ersetzen, bleibt alles, was da war', async () => {
+    const before = await counts();
+    const twice = variant('doppelt.json.gz', { accounts: [...backup.accounts, backup.accounts[0]!] });
+    expect(restore([twice, '--ersetzen']).exitCode).toBe(1);
+    expect(await counts()).toEqual(before);
+    expect((await signInThere(anna.email)).userId).toBe(anna.id);
+  });
+});
+
+it('der Handgriff auf dem Mac: `npm run db:backup` legt eine Sicherung ab, die sich zurückspielen lässt', async () => {
+  const made = spawnSync(process.execPath, ['scripts/local-backup.ts', folder], { encoding: 'utf8', env: { ...process.env, SUPABASE_DB_URL: localSupabase().DB_URL } });
+  expect(made.stderr + made.stdout).toContain('.json.gz');
+  expect(made.status).toBe(0);
+  const path = /\S+\.json\.gz/.exec(made.stdout)![0];
+  expect(restore([path, '--ersetzen']).exitCode).toBe(0);
+});

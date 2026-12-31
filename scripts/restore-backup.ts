@@ -1,0 +1,3 @@
+// Spielt eine Sicherung zurück (Issue #23). Leeres Gerüst, bis die Tests stehen.
+console.log('Noch nicht gebaut.');
+process.exitCode = 1;
