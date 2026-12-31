@@ -258,7 +258,8 @@ function GameSections(props: SectionsProps) {
   );
   if (!started) return board;
   // Das Brett zeigt die Meldung selbst; sie soll auch sehen, wer beim Zurückkehren einen anderen Reiter offen hat.
-  const failed = error && <ReloadFailed message={error} onRetry={refreshAll} />;
+  // „Nochmal versuchen“ lädt in jedem Reiter alles, auch das Brett.
+  const failed = error && <ReloadFailed message={error} onRetry={reloadOpenPages} />;
   const ranking = (
     <>
       <RankingCard standings={standings} userId={userId} onShowBoard={onShowBoard} />

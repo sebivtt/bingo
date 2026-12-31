@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useOffline } from '../lib/connection';
 import { OFFLINE_EVIDENCE, PHOTO_MESSAGES } from '../lib/photoRules';
 import { forgetLink, photoLinks } from '../lib/photos';
@@ -65,14 +66,17 @@ export function Photo({ link, label, className, missing = PHOTO_MESSAGES.unavail
 
 type FullScreenProps = { title: string; className?: string; onClose: () => void; children: ReactNode };
 
-/** Ein Fenster über den ganzen Bildschirm, als echtes Fenster des Browsers; auch über der Karte eines Felds. */
+/**
+ * Ein Fenster über den ganzen Bildschirm, als echtes Fenster des Browsers; auch über der Karte eines Felds. Es liegt
+ * außerhalb der Reiter: In einem ausgeblendeten wäre es unsichtbar und sperrte trotzdem die ganze App (Issue 132, M1).
+ */
 export function FullScreen({ title, className = '', onClose, children }: FullScreenProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
-  return (
+  return createPortal(
     <dialog
       ref={ref}
       className={`photo-viewer ${className}`}
@@ -83,7 +87,8 @@ export function FullScreen({ title, className = '', onClose, children }: FullScr
       }}
     >
       {children}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 
