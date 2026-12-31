@@ -38,8 +38,12 @@ function storeOwner(userId: string | null) {
 
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
+/**
+ * Die Zustelladresse dieses Geräts, falls es eine hat. Sieht nur in der App auf dem Home-Bildschirm nach, denn nur dort lässt
+ * sie sich einschalten: Safaris Technik blieb am Computer bei dieser Frage stehen, und mit ihr die Anmeldung.
+ */
 async function currentSubscription(): Promise<PushSubscription | null> {
-  if (!supported()) return null;
+  if (!thisDevice().standalone || !supported()) return null;
   return (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()) ?? null;
 }
 
