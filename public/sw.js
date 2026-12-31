@@ -1,4 +1,5 @@
-// Service Worker der App: macht sie installierbar (Issue #1) und öffnet sie auch ohne Netz (Issue #40).
+// Service Worker der App: macht sie installierbar (Issue #1) und öffnet sie auch ohne Netz (Issue #40);
+// zeigt außerdem Mitteilungen (Issue #117).
 // Gespeichert werden nur die Dateien der App selbst, nie Spieldaten, Fotos oder Videos; die Spielstände liegen getrennt
 // davon im Speicher der Seite (src/lib/saved.ts).
 
@@ -84,4 +85,25 @@ self.addEventListener('fetch', (event) => {
   // Anfragen an die Datenbank, Fotos und Videos gehen hier unverändert vorbei.
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith(request.mode === 'navigate' ? page(request) : file(request));
+});
+
+// Mitteilung vom Server (supabase/functions/send-notifications), auch wenn die App geschlossen ist. Jede muss zu sehen sein:
+// Eine stille ließe das iPhone die Zustimmung zurücknehmen.
+self.addEventListener('push', (event) => {
+  const { title, body, path } = event.data.json();
+  event.waitUntil(self.registration.showNotification(title, { body, icon: '/icon-192.png', data: { path } }));
+});
+
+/** Holt die App nach vorn und lässt sie zum Spiel wechseln (src/lib/notifications.ts); ist sie zu, öffnet sie sich dort. */
+async function openFromNotification(path) {
+  const [open] = await self.clients.matchAll({ type: 'window' });
+  if (!open) return self.clients.openWindow(path);
+  // Darf sie nicht nach vorn, soll sie trotzdem schon beim richtigen Spiel stehen.
+  await open.focus().catch(() => undefined);
+  open.postMessage({ open: path });
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(openFromNotification(event.notification.data.path));
 });

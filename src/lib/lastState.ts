@@ -9,6 +9,7 @@ import { loadFeed, type FeedPage } from './feed';
 import type { Game } from './gameRules';
 import { listGames, loadGame, run } from './games';
 import { loadInviteCode } from './invites';
+import { loadNotificationSettings, type NotificationSettings } from './notifications';
 import { loadPlayers, type ListedPlayer } from './players';
 import type { BoardCell } from './playRules';
 import { SAVED, beginLoad, save, savedData, savedGameKeys, savedOwner } from './saved';
@@ -48,6 +49,8 @@ export type GameParts = {
   feed: FeedPage;
   /** Letzter Tag der Fotos und Videos (#43); fehlt in einem Stand, den eine ältere Fassung gespeichert hat. */
   lastDay?: string | null;
+  /** „Meine Mitteilungen“ (Issue 117); fehlt ebenso in einem älteren Stand und wenn nur sie sich nicht laden ließen. */
+  notifications?: NotificationSettings | null;
 };
 
 /** Ein Spiel mit allem, was die Spielseite zeigt. */
@@ -118,7 +121,7 @@ export function loadWholeGame(gameId: string, userId: string): Promise<Result<Wh
 }
 
 async function loadWholeGameOnce(gameId: string, userId: string): Promise<Result<WholeGame>> {
-  const [result, tasks, board, invite, players, ranking, open, feed, expiry] = await Promise.all([
+  const [result, tasks, board, invite, players, ranking, open, feed, expiry, notifications] = await Promise.all([
     loadGame(gameId),
     loadTasks(gameId),
     loadBoard(gameId, userId),
@@ -128,7 +131,9 @@ async function loadWholeGameOnce(gameId: string, userId: string): Promise<Result
     loadOpenRequests(gameId),
     loadFeed(gameId),
     loadDeadline(gameId),
+    loadNotificationSettings(gameId),
   ]);
+  // Ohne `notifications`: Scheitern nur die Mitteilungen, fehlt ihr Abschnitt, aber gespielt wird weiter (Issue 117, M3).
   const failed = firstError([result, tasks, board, invite, players, ranking, open, feed, expiry]);
   if (failed || !result.game) return { data: null, error: failed };
   const parts = {
@@ -140,6 +145,7 @@ async function loadWholeGameOnce(gameId: string, userId: string): Promise<Result
     requests: open.requests,
     feed: feed.page,
     lastDay: expiry.lastDay,
+    notifications: notifications.settings,
   };
   return { data: { game: result.game, parts }, error: null };
 }

@@ -28,6 +28,7 @@ import { InstallCard } from './InstallHints';
 import { InviteCard } from './InviteCard';
 import { Eyebrow, WorkScreen } from './Layout';
 import { OtherBoardScreen, type BoardOwner } from './PlaySection';
+import { NotificationsSection } from './NotificationsSection';
 import { PlayersSection } from './PlayersSection';
 import { SaveOwn } from './Saving';
 import { RankingSection, ResultCard, useStandings } from './Ranking';
@@ -343,6 +344,8 @@ function GameSettingsCard(props: CardProps & Pick<SectionsProps, 'onShowBoard' |
           showBoardPreview={false}
         />
       </form>
+      {/* Aus einem beendeten Spiel kommt nichts mehr. */}
+      {loaded.notifications && !ended && <NotificationsSection gameId={game.id} userId={userId} settings={loaded.notifications} />}
       {canCopy(game, userId) && <CopyGame game={game} beforeAsking={saveTyped} onCopied={props.onCopied} />}
       {canEnd(game, userId, now) && <EndGame game={game} onEnded={onStatusChanged} />}
       {editable.delete && (

@@ -36,6 +36,7 @@ Wo die Farbe nicht aus `src/index.css` kommen kann (`index.html`, `public/manife
 - **Sichern (#42):** Am bildschirmfüllenden Foto oder Video steht unten „Sichern“ (gefüllt), darunter „Schließen“ als Text; Stand und Meldung stehen darüber, auf dem Nachtblau immer in Weiß bzw. hellem Rot. „Meine Fotos und Videos sichern“ ist umrandet und steht oben im Verlauf; aufgeklappt folgen Anzahl und je Paket ein gefüllter Knopf.
 - **Löschen nach 30 Tagen (#43):** „Fotos und Videos sind noch bis … da. …“ steht im beendeten Spiel als eigene Karte unter dem Ergebnis, in „Meine Spiele“ als zweite Zeile beim Spiel. Danach steht in Verlauf und Karte nur ein Satz statt des Bilds, ohne graue Fläche.
 - **Als Vorlage kopieren (#13):** umrandeter Knopf unter den Einstellungen, über „Spiel beenden“ und „Spiel löschen“. In der Kopie steht der Hinweis „Kopie angelegt. …“ als eigene Karte direkt unter dem Titel.
+- **Meine Mitteilungen (#117):** eigener Abschnitt mit Karte unter den Einstellungen des Spiels, bei jedem Mitspieler, bis das Spiel beendet ist. Oben „Gilt nur für dich.“, dann der gefüllte Knopf „Mitteilungen einschalten“ oder ein Satz zum Zustand des Geräts, darunter der Schalter „Spielstart“.
 
 ## Schriften
 
