@@ -9,6 +9,7 @@ import {
   confirmedLabel,
   rejectedLabel,
   requestCountLine,
+  requestDetails,
   requestLine,
   waitingLabel,
 } from '../../src/lib/confirmationRules';
@@ -34,10 +35,16 @@ describe('Wortlaut auf der Karte', () => {
 });
 
 describe('Startseite', () => {
-  it('S21 Anfrage mit Spiel, beim Zeugen zusätzlich „Du warst dabei“; im Spiel selbst ohne dessen Titel', () => {
-    expect(requestLine(request, true)).toBe('Anna: Als Erster am Lift · Skiurlaub 2027');
-    expect(requestLine({ ...request, iAmWitness: true }, true)).toBe('Anna: Als Erster am Lift · Skiurlaub 2027 · Du warst dabei');
-    expect(requestLine({ ...request, iAmWitness: true }, false)).toBe('Anna: Als Erster am Lift · Du warst dabei');
+  it('S21, S117 die Anfrage ist ein ganzer Satz mit Frage', () => {
+    expect(requestLine(request)).toBe('Anna sagt: ‚Als Erster am Lift‘ geschafft. Stimmt das?');
+  });
+
+  it('S21, S117 darunter der Titel, beim Zeugen „Du warst dabei“; im Spiel selbst ohne Titel', () => {
+    const asWitness = { ...request, iAmWitness: true };
+    expect(requestDetails(request, true)).toBe('Skiurlaub 2027');
+    expect(requestDetails(asWitness, true)).toBe('Skiurlaub 2027 · Du warst dabei');
+    expect(requestDetails(asWitness, false)).toBe('Du warst dabei');
+    expect(requestDetails(request, false)).toBeNull();
   });
 
   it('S111, S112 wie viele Anfragen im Spiel warten, in Ein- und Mehrzahl', () => {

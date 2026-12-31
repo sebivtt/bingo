@@ -34,7 +34,7 @@ const button = (page: Page, name: string | RegExp) => page.getByRole('button', {
 const entry = (page: Page) => page.getByRole('button', { name: /^Skiurlaub 2027/ });
 const board = (page: Page) => page.getByTestId('brett');
 const requests = (page: Page) => page.getByRole('region', { name: 'Bitte bestätigen' }).getByRole('listitem');
-const requestFrom = (page: Page, name: Name) => requests(page).filter({ hasText: `${name}: ` });
+const requestFrom = (page: Page, name: Name) => requests(page).filter({ hasText: `${name} sagt: ` });
 const returnToApp = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
 /**
@@ -188,7 +188,7 @@ test.describe('Anfragen im Spiel', () => {
     // Es zählt nur Bens, nicht ihre eigene.
     await expect(requestsLine(page)).toHaveText('1 Anfrage wartet auf dich');
     await unfoldRequests(page);
-    await expect(requests(page)).toHaveText([/^Ben: Aufgabe 2/]);
+    await expect(requests(page)).toHaveText([/^Ben sagt: ‚Aufgabe 2‘ geschafft\. Stimmt das\?/]);
   });
 
   test('G105 Ben war bei der letzten schneller: Die Zeile verschwindet, die Meldung bleibt', async ({ page }) => {
@@ -256,7 +256,7 @@ test.describe('beide Zeilen', () => {
       await bingoFor(game, 'Tom');
       await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
       await openGame(page);
-      await expect(page.getByText('Tom hat gewonnen!')).toBeVisible();
+      await expect(page.getByText('Tom hat das erste Bingo! Das Spiel läuft weiter.')).toBeVisible();
       // Beide sind wirklich nur eine Zeile hoch.
       for (const line of [installLine(page), requestsLine(page)]) {
         const rows = await line.locator('span').evaluate((text) => {
@@ -278,7 +278,7 @@ test.describe('beide Zeilen', () => {
     await openGame(page);
     for (const [line, text] of [
       [installLine(page), STEPS[0]!],
-      [requestsLine(page), 'Anna: Aufgabe 1'],
+      [requestsLine(page), 'Anna sagt: ‚Aufgabe 1‘ geschafft. Stimmt das?'],
     ] as const) {
       const panel = page.locator(`[id="${(await line.getAttribute('aria-controls'))!}"]`);
       await expect(panel).toContainText(text);

@@ -83,18 +83,18 @@ async function endedAt(gameId: string): Promise<string | null> {
 }
 
 test.describe('Bingo und Rangliste', () => {
-  test('S10 Annas Haken schließt eine Reihe: „Bingo!“, Reihe hervorgehoben, „Anna hat gewonnen!“, Platz 1', async ({ page }) => {
+  test('S10 Annas Haken schließt eine Reihe: „Bingo!“, Reihe hervorgehoben, „Anna hat das erste Bingo!“, Platz 1', async ({ page }) => {
     const { gameId, annaId } = await runningGame(page, 'Anna');
     await checkFor(gameId, annaId, [4, 5]);
     await openGame(page);
-    await expect(page.getByText(/hat gewonnen/)).toHaveCount(0);
+    await expect(page.getByText(/hat gewonnen|erste Bingo/)).toHaveCount(0);
     await openTab(page, 'Rangliste');
     await expect(ranking(page)).toHaveText(['1. Anna · 0 Bingos · 2 Felder', '2. Tom · 0 Bingos · 0 Felder', '2. Ben · 0 Bingos · 0 Felder']);
     await openTab(page, 'Brett');
     await cell(page, 6).click();
     await card(page).getByRole('button', { name: 'Erledigt' }).click();
     await expect(page.getByText('Bingo!', { exact: true })).toBeVisible();
-    await expect(page.getByText('Anna hat gewonnen!')).toBeVisible();
+    await expect(page.getByText('Anna hat das erste Bingo! Das Spiel läuft weiter.')).toBeVisible();
     await openTab(page, 'Rangliste');
     await expect(ranking(page).first()).toHaveText('1. Anna · 1 Bingo · 3 Felder');
     await openTab(page, 'Brett');
@@ -103,7 +103,7 @@ test.describe('Bingo und Rangliste', () => {
     // Nur kurz, und nicht noch einmal beim Öffnen.
     await expect(page.getByText('Bingo!', { exact: true })).toHaveCount(0);
     await openGame(page);
-    await expect(page.getByText('Anna hat gewonnen!')).toBeVisible();
+    await expect(page.getByText('Anna hat das erste Bingo! Das Spiel läuft weiter.')).toBeVisible();
     await expect(page.getByText('Bingo!', { exact: true })).toHaveCount(0);
   });
 
@@ -123,11 +123,11 @@ test.describe('Bingo und Rangliste', () => {
     await checkFor(gameId, annaId, [1, 2, 3]);
     await checkFor(gameId, benId, [1, 2, 3]);
     await openGame(page);
-    await expect(page.getByText('Anna hat gewonnen!')).toBeVisible();
+    await expect(page.getByText('Anna hat das erste Bingo! Das Spiel läuft weiter.')).toBeVisible();
     await cell(page, 2).click();
     await card(page).getByRole('button', { name: 'Doch nicht erledigt' }).click();
     await card(page).getByRole('button', { name: 'Zurücknehmen' }).click();
-    await expect(page.getByText('Ben hat gewonnen!')).toBeVisible();
+    await expect(page.getByText('Ben hat das erste Bingo! Das Spiel läuft weiter.')).toBeVisible();
     await expect(cell(page, 1)).not.toHaveAccessibleName(/Bingo/);
   });
 
@@ -136,7 +136,7 @@ test.describe('Bingo und Rangliste', () => {
     await openGame(page);
     await checkFor(gameId, benId, [1, 5, 9]);
     await returnToApp(page);
-    await expect(page.getByText('Ben hat gewonnen!')).toBeVisible();
+    await expect(page.getByText('Ben hat das erste Bingo! Das Spiel läuft weiter.')).toBeVisible();
     await openTab(page, 'Rangliste');
     await expect(ranking(page).filter({ hasText: 'Anna' })).toBeVisible();
     await expect(ranking(page).filter({ hasText: 'Anna' }).getByRole('button')).toHaveCount(0);
@@ -173,13 +173,13 @@ test.describe('Bingo und Rangliste', () => {
     await checkFor(gameId, benId, [1, 2, 3]);
     await checkFor(gameId, annaId, [1, 2, 3]);
     await openGame(page);
-    await expect(page.getByText('Ben hat gewonnen!')).toBeVisible();
+    await expect(page.getByText('Ben hat das erste Bingo! Das Spiel läuft weiter.')).toBeVisible();
     await openSettings(page);
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Ben entfernen' }).click();
     await expect(page.getByRole('button', { name: 'Ben wieder zulassen' })).toBeVisible();
     await closeSettings(page);
-    await expect(page.getByText('Anna hat gewonnen!')).toBeVisible();
+    await expect(page.getByText('Anna hat das erste Bingo! Das Spiel läuft weiter.')).toBeVisible();
     await openTab(page, 'Rangliste');
     await expect(ranking(page)).toHaveText([/Anna/, /Tom/]);
   });

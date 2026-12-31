@@ -291,13 +291,13 @@ test.describe('wartet auf dem Handy und wird später gesendet', () => {
     await check(page, 6);
     await expect(page.getByText('Bingo!', { exact: true })).toBeVisible();
     await expect(cell(page, 6)).toHaveAccessibleName(/, erledigt, wartet auf Netz, Bingo/);
-    await expect(page.getByText('Carla hat gewonnen!')).toHaveCount(0);
+    await expect(page.getByText('Carla hat das erste Bingo! Das Spiel läuft weiter.')).toHaveCount(0);
     await openTab(page, 'Rangliste');
     await expect(ranking).toContainText('0 Bingos · 2 Felder');
     await context.setOffline(false);
     await expect(ranking).toContainText('1 Bingo · 3 Felder');
     await openTab(page, 'Brett');
-    await expect(page.getByText('Carla hat gewonnen!').first()).toBeVisible();
+    await expect(page.getByText('Carla hat das erste Bingo! Das Spiel läuft weiter.').first()).toBeVisible();
   });
 
   test('mehrere Einträge: „3 Einträge warten auf Netz“, das Älteste zuerst, „Wird gesendet … 2 von 3“', async ({ page, context }) => {

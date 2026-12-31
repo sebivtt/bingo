@@ -252,7 +252,7 @@ test.describe('Tipp auf eine Bestätigungsanfrage', () => {
     const { path } = await benAsked(page);
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Skiurlaub 2027', exact: true })).toBeVisible();
-    await expect(toConfirm(page).getByText('Anna: Als Erster am Lift')).toBeInViewport();
+    await expect(toConfirm(page).getByText('Anna sagt: ‚Als Erster am Lift‘ geschafft. Stimmt das?')).toBeInViewport();
     await expect(toConfirm(page).getByRole('alert')).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Hallo Ben' })).toBeVisible();
@@ -264,7 +264,7 @@ test.describe('Tipp auf eine Bestätigungsanfrage', () => {
     await page.goto(path);
     await page.getByLabel('Deine Mail-Adresse').waitFor();
     await openAppAt(page, ben);
-    await expect(toConfirm(page).getByText('Anna: Als Erster am Lift')).toBeVisible();
+    await expect(toConfirm(page).getByText('Anna sagt: ‚Als Erster am Lift‘ geschafft. Stimmt das?')).toBeVisible();
   });
 
   test('G58 bei offener App: zurückgezogen steht im selben Abschnitt', async ({ page }) => {
@@ -298,10 +298,10 @@ test.describe('Tipp auf eine Bestätigungsanfrage', () => {
     const { anna, request, path } = await benAsked(page);
     await openGame(page);
     await unfoldRequests(page);
-    await expect(toConfirm(page).getByText('Anna: Als Erster am Lift')).toBeVisible();
+    await expect(toConfirm(page).getByText('Anna sagt: ‚Als Erster am Lift‘ geschafft. Stimmt das?')).toBeVisible();
     await context.setOffline(true);
     await tapWhileOpen(page, path);
-    await expect(toConfirm(page).getByText('Anna: Als Erster am Lift')).toBeVisible();
+    await expect(toConfirm(page).getByText('Anna sagt: ‚Als Erster am Lift‘ geschafft. Stimmt das?')).toBeVisible();
     expect((await (await anna.client()).rpc('withdraw_request', { request })).error).toBeNull();
     await context.setOffline(false);
     await expect(toConfirm(page).getByRole('alert')).toHaveText('Die Anfrage wurde zurückgezogen.', { timeout: 20_000 });
@@ -318,7 +318,7 @@ test.describe('Tipp auf eine Bestätigungsanfrage', () => {
     await expect(page.getByTestId('brett')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await context.setOffline(false);
-    await expect(toConfirm(page).getByText('Anna: Als Erster am Lift')).toBeInViewport({ timeout: 20_000 });
+    await expect(toConfirm(page).getByText('Anna sagt: ‚Als Erster am Lift‘ geschafft. Stimmt das?')).toBeInViewport({ timeout: 20_000 });
   });
 
   /** Wie `openApp`, aber danach steht das Spiel da statt der Startseite. */
