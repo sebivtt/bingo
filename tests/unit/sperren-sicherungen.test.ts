@@ -66,6 +66,7 @@ describe('gesperrt: was den Inhalt einer Sicherung ausgibt', () => {
     'timeout 5 cat lokal/sicherungen/bingo-1.json',
     "bash -c 'cat lokal/sicherungen/bingo-1.json'",
     'ls lokal/sicherungen/* | xargs cat',
+    'ls -la lokal/sicherungen',
     'find lokal -type f -exec cat {} +',
     `python3 -c "import json; print(json.load(open('lokal/sicherungen/bingo-1.json')))"`,
     `node -e "console.log(require('fs').readFileSync('lokal/sicherungen/bingo-1.json', 'utf8'))"`,
@@ -85,6 +86,23 @@ describe('gesperrt: was den Inhalt einer Sicherung ausgibt', () => {
     expectBlocked('cat *', 'lokal/sicherungen');
   });
 
+  // Befunde M2 bis M4 der unabhängigen Prüfung.
+  it.each([
+    'cat "$(git rev-parse --show-toplevel)/lokal/sicherungen/bingo-1.json"',
+    'D="$(git rev-parse --show-toplevel)/lokal/sicherungen"; cat "$D/bingo-1.json"',
+    "timeout 5 bash -c 'cat lokal/sicherungen/bingo-1.json'",
+    `timeout 60 python3 -c "import json; print(json.load(open('lokal/sicherungen/bingo-1.json')))"`,
+    'cat lokal/sicherungen/bingo\\ *.json',
+    "node --input-type=module <<'EOF'\nconsole.log(readFileSync('lokal/sicherungen/bingo-1.json', 'utf8'))\nEOF",
+    "python3 -u - <<'EOF'\nprint(open('lokal/sicherungen/bingo-1.json').read())\nEOF",
+    "timeout 60 python3 - <<'EOF'\nprint(open('lokal/sicherungen/bingo-1.json').read())\nEOF",
+    'cat lokal/{sicherungen,x}/bingo-1.json',
+    'cat {lokal,docs}/sicherungen/bingo-1.json',
+    'cat **/*.json',
+  ])('auch so geschrieben: %s', (command) => {
+    expectBlocked(command);
+  });
+
   it('auch wenn sich der Befehl nicht sicher zerlegen lässt', () => {
     expect(run('zcat "lokal/sicherungen/bingo-1.json.gz').stderr).toContain('nicht sicher zerlegbar');
   });
@@ -100,6 +118,27 @@ describe('gesperrt: was den Inhalt einer Sicherung ausgibt', () => {
     expectBlocked('grep -rn example.org .');
     expectBlocked('grep -R example.org');
     expectBlocked('grep --recursive example.org docs lokal');
+  });
+
+  // Befund M1 der unabhängigen Prüfung.
+  it.each([
+    'grep -rn example.org *',
+    'grep -rn example.org lok*',
+    'grep -rn example.org {docs,lokal}',
+    'grep -rn example.org "$PWD"',
+    'grep -rn example.org $(pwd)',
+    'grep -rn -A 3 example.org',
+    "grep -rn --include '*.json' example.org",
+    "grep -rn --include='bingo-2*' example.org .",
+    'grep -rn --exclude-dir node_modules example.org',
+    'grep -d recurse example.org .',
+    'timeout 20 grep -rn example.org .',
+    'echo example.org | xargs -I{} grep -rn {} .',
+    'rg -uu example.org',
+    'rg --no-ignore example.org .',
+    'git grep --no-index example.org',
+  ])('auch so gesucht: %s', (command) => {
+    expectBlocked(command);
   });
 });
 
@@ -124,7 +163,8 @@ describe('erlaubt: Sichern, Zurückspielen und Löschen nach docs/betrieb.md', (
     'rm lokal/sicherungen/bingo-1.json',
     'rm -f lokal/sicherungen/*',
     'rm -rf lokal/sicherungen && echo weg',
-    'ls -la lokal/sicherungen',
+    'gunzip lokal/sicherungen/bingo-1.json.gz',
+    'test -d lokal/sicherungen || mkdir -p lokal/sicherungen',
     'test -f lokal/sicherungen/bingo-1.json.gz',
     'git check-ignore lokal/sicherungen/bingo-1.json',
   ])('%s', (command) => {
@@ -136,6 +176,12 @@ describe('erlaubt: Alltag, der keine Sicherung liest', () => {
   it.each([
     'grep -rn lokal/sicherungen docs',
     'git grep -n "lokal/sicherungen"',
+    'grep -A 3 lokal/sicherungen docs/betrieb.md',
+    'grep -n -e lokal/sicherungen docs/betrieb.md',
+    'rg example.org',
+    'grep -rn example.org docs/*',
+    'wc -l tests/**/*.ts',
+    `gh api repos/sebivtt/bingo/pulls -f body="$(cat <<'EOF'\nDer Ordner lokal/sicherungen ist zu.\nEOF\n)"`,
     'grep -rn example.org docs',
     "grep -rn --include='*.ts' example.org .",
     'grep -rn --exclude-dir=lokal example.org .',
