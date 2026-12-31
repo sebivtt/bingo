@@ -3,7 +3,7 @@
 // Verschlüsselt wird hier, für jedes Gerät einzeln (Web Push, RFC 8291 und 8292): Apple stellt zu, kann aber nichts lesen.
 //
 // Eine einzelne Datei ohne Importe, weil Sebastian sie im Dashboard von Supabase einsetzt (docs/betrieb.md, Schritt G).
-// Nach jeder Änderung hier muss er das wiederholen. Protokoll und Antwort nennen nur Anzahlen und Arten von Fehlern,
+// Nach jeder Änderung hier muss er den Inhalt dort neu einfügen (docs/betrieb.md, „Ändert sich das Programm“). Protokoll und Antwort nennen nur Anzahlen und Arten von Fehlern,
 // nie Namen, Titel, Zustelladressen oder Kennungen.
 
 /** Was die Umgebung bei Supabase bereitstellt; nur das, was hier gebraucht wird. */

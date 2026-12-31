@@ -835,3 +835,4 @@ Für OFF-03; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 1. **Derselbe Satz gilt, wenn der Gewinner wechselt, und auch in der Nachfrist.** Gemeint ist das erste noch bestehende Bingo (SPL-03); wer gewonnen hat, steht erst nach der Nachfrist fest.
 2. **Die Erinnerungsmail sagt weiter „hat gewonnen!“,** weil sie erst nach dem Ende kommt.
 3. **Nur das Programm ändert sich, nicht die Datenbank.** So ist egal, ob Sebastian es vor oder nach dem Übernehmen einsetzt: Bis dahin kommt der alte Satz, und nichts geht verloren.
+4. **Befunde der unabhängigen Prüfung,** nur drei „gering“, alle behoben: G1: Die Fehlerhilfe schickte beim Einsetzen eines neuen Programms noch zur Anleitung fürs Neuanlegen. G2: Der Kommentar im Programm ebenso. G3: „Zuletzt geändert mit #139“ stand doppelt.
