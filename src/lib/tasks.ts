@@ -1,7 +1,7 @@
 import { MESSAGES, type ActionResult } from './auth';
 import type { Cell, Task } from './boardRules';
 import type { ProofType } from './gameRules';
-import { run, runChange } from './games';
+import { run, runChange, unlessGone } from './games';
 import { supabase } from './supabase';
 
 // Zugang der App zu den Aufgaben (Issue #33). Wer sie sehen und ändern darf und was nach dem Start gesperrt ist,
@@ -73,12 +73,15 @@ export async function correctTask(id: string, input: Omit<TaskInput, 'proofTypes
   return { task: data ? fromRow(data as TaskRow) : null, error };
 }
 
-/** „Feld leeren“: löscht die Aufgabe; die Datenbank erlaubt das nur dem Ersteller und nur vor dem Start. */
-export async function deleteTask(id: string): Promise<ActionResult> {
-  const { data, error } = await runChange(() => supabase.from('tasks').delete().eq('id', id).select('id'));
-  if (error) return error;
-  // Nichts gelöscht heißt: Die Datenbank hat es nicht erlaubt, etwa weil das Spiel inzwischen gestartet ist.
-  return data && data.length > 0 ? null : MESSAGES.failed;
+/**
+ * „Feld leeren“: löscht die Aufgabe; die Datenbank erlaubt das nur dem Ersteller und nur vor dem Start. `alreadyGone`: Sie
+ * war schon weg, etwa auf einem anderen Gerät geleert; das ist kein Fehler, nur ist das Brett hier dann veraltet (Issue 60).
+ */
+export async function deleteTask(id: string): Promise<{ error: ActionResult; alreadyGone: boolean }> {
+  const { data, error: failed } = await runChange(() => supabase.from('tasks').delete().eq('id', id).select('id'));
+  if (failed || data?.length) return { error: failed, alreadyGone: false };
+  const error = await unlessGone(MESSAGES.failed, () => supabase.from('tasks').select('id').eq('id', id).maybeSingle());
+  return { error, alreadyGone: !error };
 }
 
 /** „Tauschen“: zwei Felder wechseln in einem Schritt den Platz, samt Stichwort und Nachweis (B4). */

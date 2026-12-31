@@ -77,14 +77,21 @@ function useTasks(game: Game, initial: Task[]) {
   return { tasks, setTasks, error, setError, reload: () => setAttempt((count) => count + 1) };
 }
 
-type Board = { tasks: Task[]; setTasks: (change: (tasks: Task[]) => Task[]) => void; size: number; freeCell: boolean };
+type Board = {
+  tasks: Task[];
+  setTasks: (change: (tasks: Task[]) => Task[]) => void;
+  /** Lädt die Aufgaben neu; nur vor dem Start nötig, danach leert niemand mehr ein Feld. */
+  reload?: () => void;
+  size: number;
+  freeCell: boolean;
+};
 
 /**
  * Welches Feld gerade im Fenster offen ist; „Speichern und weiter“ öffnet das nächste (B1). Nach dem Start lassen sich
  * nur gefüllte Felder korrigieren, deshalb springt es dann zum nächsten gefüllten. Nach dem Start (#6) bekommt es die
  * Aufgaben so, wie sie auf dem eigenen Brett liegen.
  */
-export function useOpenCell({ tasks, setTasks, size, freeCell }: Board, onlyFilled: boolean) {
+export function useOpenCell({ tasks, setTasks, reload, size, freeCell }: Board, onlyFilled: boolean) {
   const [open, setOpen] = useState<Cell | null>(null);
 
   function following(cell: Cell): Cell | null {
@@ -100,9 +107,11 @@ export function useOpenCell({ tasks, setTasks, size, freeCell }: Board, onlyFill
       setTasks((current) => [...current.filter((entry) => entry.id !== task.id), task]);
       setOpen(next && open ? following(open) : null);
     },
-    cleared: (id: string) => {
+    cleared: (id: string, outdated: boolean) => {
       setTasks((current) => current.filter((entry) => entry.id !== id));
       setOpen(null);
+      // Auf dem anderen Gerät kann inzwischen eine neue Aufgabe auf dem Feld stehen (Issue 60).
+      if (outdated) reload?.();
     },
   };
 }
@@ -145,7 +154,7 @@ export function BoardSection(props: Props) {
 function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, witnesses }: Props) {
   const { tasks, setTasks, error, setError, reload } = useTasks(game, initial.tasks);
   const mode = modeOf(game, userId);
-  const { open, setOpen, saved, cleared } = useOpenCell({ tasks, setTasks, size, freeCell }, mode !== 'fill');
+  const { open, setOpen, saved, cleared } = useOpenCell({ tasks, setTasks, reload, size, freeCell }, mode !== 'fill');
   const swap = useSwap(game.id, (failed) => {
     setError(failed);
     reload();

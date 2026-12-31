@@ -111,7 +111,7 @@ test.describe('schon erledigt: der neue Stand ohne Fehlermeldung', () => {
     await expect(cell(page, 3)).toHaveAccessibleName(/leer/);
 
     await cell(page, 3).click();
-    await page.getByLabel('Aufgabe').fill('Kopfstand mit Skiern');
+    await card(page).getByLabel('Aufgabe', { exact: true }).fill('Kopfstand mit Skiern');
     await button(page, 'Speichern').click();
     await expect(cell(page, 3)).toContainText('Kopfstand mit Skiern');
     expect(await taskTexts(gameId)).toHaveLength(9);

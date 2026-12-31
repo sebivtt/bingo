@@ -2,6 +2,7 @@ import { MESSAGES, messageFor, type ActionResult } from './auth';
 import { connectionLost } from './connection';
 import { copyTitle } from './copyRules';
 import { GAME_MESSAGES, type Game, type GameSettings, type ProofType } from './gameRules';
+import { INVITE_MESSAGES } from './inviteRules';
 import { sessionReady } from './session';
 import { supabase } from './supabase';
 
@@ -55,11 +56,14 @@ function toRow(settings: Partial<GameSettings>): Partial<GameRow> {
   return row;
 }
 
-/** Meldung zu einem Fehler der Datenbank; ein abgelehntes Enddatum (z. B. kurz nach Mitternacht) bekommt seinen Satz. */
+/**
+ * Meldung zu einem Fehler der Datenbank. Einen eigenen Satz bekommen ein abgelehntes Enddatum (z. B. kurz nach Mitternacht)
+ * und ein Spiel, das inzwischen vorbei ist, etwa auf einer über Mitternacht offenen Seite (Issue 60, G115).
+ */
 function gameMessage(error: unknown): string {
-  if (typeof error === 'object' && error !== null && (error as { message?: unknown }).message === 'ends_on_not_in_future') {
-    return GAME_MESSAGES.endDateNotFuture;
-  }
+  const { message } = (error ?? {}) as { message?: unknown };
+  if (message === 'ends_on_not_in_future') return GAME_MESSAGES.endDateNotFuture;
+  if (message === 'game_ended') return INVITE_MESSAGES.ended;
   return messageFor(error, MESSAGES.failed);
 }
 
@@ -150,10 +154,26 @@ export async function updateGame(id: string, change: Partial<GameSettings>): Pro
   return { game: data ? fromRow(data as GameRow) : null, error };
 }
 
-/** Löscht ein Spiel; die Datenbank erlaubt das nur dem Ersteller und nur vor dem Start. */
+/**
+ * Sieht nach einer Ablehnung nach, ob schon erledigt ist, was jemand wollte (Issue 60): Die Datenbank antwortet auf „schon
+ * weg“ und „nicht erlaubt“ gleich. `query` sucht, was weg sein soll. Ist es noch da, bleibt es bei der Meldung `refused`;
+ * lässt es sich nicht nachsehen, kommt die Meldung dazu.
+ */
+export async function unlessGone(refused: string, query: Query<unknown>): Promise<ActionResult> {
+  const { data, error } = await run(query);
+  if (error) return error;
+  return data ? refused : null;
+}
+
+/** Sucht ein Spiel; findet es nicht, wenn es weg ist oder die angemeldete Person nicht mehr mitspielt. */
+export const findGame = (id: string) => supabase.from('games').select('id').eq('id', id).maybeSingle();
+
+/**
+ * Löscht ein Spiel; die Datenbank erlaubt das nur dem Ersteller und nur vor dem Start. War es schon gelöscht, etwa auf
+ * einem anderen Gerät, ist das kein Fehler (Issue 60, S121).
+ */
 export async function deleteGame(id: string): Promise<ActionResult> {
   const { data, error } = await runChange(() => supabase.from('games').delete().eq('id', id).select('id'));
-  if (error) return error;
-  // Nichts gelöscht heißt: Die Datenbank hat es nicht erlaubt, etwa weil das Spiel inzwischen gestartet ist.
-  return data && data.length > 0 ? null : MESSAGES.failed;
+  if (error || data?.length) return error;
+  return unlessGone(MESSAGES.failed, () => findGame(id));
 }
