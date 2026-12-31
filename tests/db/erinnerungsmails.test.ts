@@ -1,0 +1,263 @@
+// Wer nach dem Spielende wann welche Erinnerungsmail bekommt (Issue #115, Szenarien S65, S66, V52, G47, G48, G50, G51).
+// Läuft gegen die lokale Supabase (`npm run db:start`) und startet das echte Programm (scripts/send-reminders.ts), das die
+// Mails hier an ein nachgestelltes Resend gibt. Tom (Ersteller), Anna, Ben und alle Adressen sind erfunden. 3×3 ohne eigene
+// Anordnung: „Aufgabe 1“ bis „Aufgabe 3“ sind die erste Zeile.
+import { randomUUID } from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import pg from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  addPlayer,
+  addTasks,
+  adminClient,
+  anonymousClient,
+  berlinDate,
+  createAccount,
+  createGameFor,
+  endGame,
+  fullBoard,
+  localSupabase,
+  signedInClient,
+  uniqueEmail,
+} from '../support/local-supabase';
+import { sendReminders, type SentMail } from '../support/reminders';
+import { runSql } from '../support/sign-in';
+
+type Name = 'Tom' | 'Anna' | 'Ben';
+type Person = { client: SupabaseClient; id: string; email: string };
+
+// Das Programm braucht je Mail ein, zwei Sekunden.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 30_000 });
+
+const NAMES = ['Tom', 'Anna', 'Ben'] as const;
+let people: Record<Name, Person>;
+const db = new pg.Client({ connectionString: localSupabase().DB_URL });
+
+beforeAll(async () => {
+  await db.connect();
+  const entries = await Promise.all(
+    NAMES.map(async (name) => {
+      const email = uniqueEmail(name.toLowerCase());
+      const id = await createAccount(email, name);
+      return [name, { client: await signedInClient(email), id, email }] as const;
+    }),
+  );
+  people = Object.fromEntries(entries) as Record<Name, Person>;
+});
+afterAll(() => db.end());
+
+// Was andere Tests und frühere Läufe hinterlassen haben, gilt als vorgestern erledigt; sonst zählte es zur Tagesgrenze.
+beforeEach(async () => {
+  await db.query(`insert into public.reminder_mails (game_id, user_id, kind)
+    select game_id, user_id, kind from public.due_reminders(1000000) on conflict do nothing`);
+  await db.query("update public.reminder_mails set sent_at = now() - interval '2 days'");
+});
+
+/** Trägt als Verwaltung Haken und auf Wunsch ein Foto ein (nur den Eintrag, ohne Datei). */
+async function checked(gameId: string, name: Name, cells: number[], photo = false) {
+  for (const cell of cells) {
+    const own = [gameId, people[name].id, `Aufgabe ${cell}`];
+    await runSql(
+      `update public.board_cells b set checked_at = g.started_at + interval '1 hour', arrived_at = g.started_at + interval '1 hour'
+       from public.tasks t, public.games g where t.id = b.task_id and g.id = b.game_id and b.game_id = $1 and b.user_id = $2 and t.text = $3`,
+      own,
+      { skipTriggers: true },
+    );
+    if (!photo) continue;
+    await runSql(
+      `insert into public.evidence (game_id, user_id, task_id, path)
+       select t.game_id, $2::uuid, t.id, t.game_id || '/' || $2::text || '/' || t.id || '/' || $4::text || '.jpg' from public.tasks t where t.game_id = $1 and t.text = $3`,
+      [...own, randomUUID()],
+      { skipTriggers: true },
+    );
+  }
+}
+
+type EndOptions = { bingo?: boolean; photo?: boolean; beforeEnd?: (gameId: string) => Promise<void> };
+
+/** Beendetes Spiel, das vor `daysAgo` Tagen am Enddatum zu Ende ging; Anna hat ein Foto und, mit `bingo`, die erste Zeile. */
+async function endedGame(daysAgo: number, { bingo = true, photo = true, beforeEnd }: EndOptions = {}) {
+  const title = `Urlaub ${randomUUID().slice(0, 8)}`;
+  const gameId = await createGameFor(people.Tom.id, { size: 3, shuffle_per_player: false, title });
+  await addTasks(gameId, fullBoard(3).map((task) => ({ ...task, proof_types: ['photo'] })));
+  for (const name of ['Anna', 'Ben'] as const) await addPlayer(gameId, people[name].id);
+  const started = new Date(Date.now() - (daysAgo + 5) * 86_400_000).toISOString();
+  const { error } = await adminClient().from('games').update({ started_at: started }).eq('id', gameId);
+  if (error) throw error;
+  await checked(gameId, 'Anna', [1], photo);
+  if (bingo) await checked(gameId, 'Anna', [2, 3]);
+  await beforeEnd?.(gameId);
+  await endGame(gameId, daysAgo);
+  return { gameId, title };
+}
+
+const about = (mails: SentMail[], title: string) => mails.filter((mail) => mail.subject.includes(`‚${title}‘`));
+const recipients = (mails: SentMail[]) => mails.map((mail) => mail.to.join()).sort();
+const emails = (...names: Name[]) => names.map((name) => people[name].email).sort();
+const germanDate = (days: number) => berlinDate(days).split('-').reverse().join('.');
+
+describe('erlaubt', () => {
+  it('S65, G51 nach der Nachfrist bekommen alle Mitspieler Mail 1, jeder eine eigene und nur einmal', async () => {
+    const { title, gameId } = await endedGame(2);
+    const first = await sendReminders();
+    expect(first.exitCode).toBe(0);
+    const mails = about(first.mails, title);
+    expect(recipients(mails)).toEqual(emails('Tom', 'Anna', 'Ben'));
+    for (const mail of mails) {
+      expect(mail.from).toBe('Bingo <bingo@scpisteundprosecco.de>');
+      expect(mail.subject).toBe(`‚${title}‘ ist vorbei`);
+      expect(mail.text).toContain(`Anna hat gewonnen! Fotos und Videos sind noch bis ${germanDate(28)} da.`);
+      expect(mail.text).toContain(`/spiel/${gameId}`);
+      // Niemand erfährt die Adresse der anderen.
+      expect(mail.html + mail.text + mail.subject).not.toContain('@');
+    }
+    expect(new Set(mails.map((mail) => mail.key)).size).toBe(3);
+    expect(about((await sendReminders()).mails, title)).toEqual([]);
+  });
+
+  it('S66 sieben Tage vor dem Löschen kommt Mail 2, auch wenn Mail 1 schon da war, und nur einmal', async () => {
+    const { title, gameId } = await endedGame(22);
+    expect(about((await sendReminders()).mails, title).map((mail) => mail.subject)).toEqual(Array(3).fill(`‚${title}‘ ist vorbei`));
+    await endGame(gameId, 23);
+    const mails = about((await sendReminders()).mails, title);
+    expect(recipients(mails)).toEqual(emails('Tom', 'Anna', 'Ben'));
+    for (const mail of mails) {
+      expect(mail.subject).toBe(`Noch 7 Tage: Fotos aus ‚${title}‘`);
+      expect(mail.text).toContain(`Am ${germanDate(7)} werden alle Fotos und Videos aus ‚${title}‘ gelöscht.`);
+    }
+    expect(about((await sendReminders()).mails, title)).toEqual([]);
+  });
+
+  it('S65 von Hand beendet gilt dieselbe Frist; am Tag nach dem Ende kommt Mail 1 erst ab 12:00 Uhr', async () => {
+    const [byHand, yesterday, today] = [await endedGame(2), await endedGame(1), await endedGame(2)];
+    const endByHand = (gameId: string, day: string) =>
+      runSql("update public.games set ends_on = null, ended_at = ($2 || ' 00:01')::timestamp at time zone 'Europe/Berlin' where id = $1", [gameId, day], { skipTriggers: true });
+    await endByHand(byHand.gameId, berlinDate(-2));
+    await endByHand(today.gameId, berlinDate());
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit' }).format(new Date()));
+    const { mails } = await sendReminders();
+    expect(about(mails, byHand.title)[0]?.text).toContain(`noch bis ${germanDate(28)} da`);
+    expect(about(mails, yesterday.title)).toHaveLength(hour >= 12 ? 3 : 0);
+    expect(about(mails, today.title)).toEqual([]);
+  });
+});
+
+describe('verboten', () => {
+  it('V52 Entfernte und Ausgetretene bekommen keine Mails', async () => {
+    const { Tom, Ben } = people;
+    const removed = await endedGame(2, {
+      beforeEnd: async (game) => expect((await Tom.client.rpc('remove_player', { game, player: Ben.id })).error).toBeNull(),
+    });
+    const left = await endedGame(23, {
+      beforeEnd: async (game) => expect((await Ben.client.rpc('leave_game', { game })).error).toBeNull(),
+    });
+    const { mails } = await sendReminders();
+    expect(recipients(about(mails, removed.title))).toEqual(emails('Tom', 'Anna'));
+    expect(recipients(about(mails, left.title))).toEqual(emails('Tom', 'Anna'));
+  });
+
+  it('niemand kommt über die Schnittstelle an die Liste der Adressen oder an das Verzeichnis der Mails', async () => {
+    const { gameId } = await endedGame(2);
+    const mark = { game: gameId, player: people.Tom.id, reminder: 'ended' };
+    for (const client of [anonymousClient(), people.Tom.client]) {
+      expect((await client.rpc('due_reminders', { daily_limit: 60 })).error?.code).toBe('42501');
+      expect((await client.rpc('mark_reminder_sent', mark)).error?.code).toBe('42501');
+      expect((await client.rpc('game_standings', { game: gameId })).error?.code).toBe('42501');
+      expect((await client.from('reminder_mails').select('*')).error?.code).toBe('42501');
+      expect((await client.from('reminder_mails').insert({ game_id: gameId, user_id: people.Tom.id, kind: 'ended' })).error?.code).toBe('42501');
+      expect((await client.from('reminder_mails').delete().eq('game_id', gameId)).error?.code).toBe('42501');
+    }
+  });
+
+  it('das öffentliche Protokoll nennt weder Adressen noch Titel, Namen oder Kennungen, auch nicht bei einem Fehler', async () => {
+    const { title, gameId } = await endedGame(2);
+    const runs = [
+      await sendReminders({ answer: (mail) => (mail.to[0] === people.Ben.email ? { status: 422, name: 'validation_error' } : null) }),
+      await sendReminders(),
+    ];
+    expect(runs.map((run) => run.exitCode)).toEqual([1, 0]);
+    expect(runs[0]!.output).toContain('::error::');
+    for (const { output } of runs) {
+      for (const secret of ['@', title, gameId, people.Ben.id, 'Anna', 'erfundener-schluessel']) expect(output).not.toContain(secret);
+    }
+  });
+});
+
+describe('Grenzfälle', () => {
+  it('G47 ohne Fotos und Videos gibt es keine Mail, auch wenn das einzige gelöscht ist', async () => {
+    const [never, gone] = [await endedGame(2, { photo: false }), await endedGame(23)];
+    await runSql('update public.evidence set path = null where game_id = $1', [gone.gameId], { skipTriggers: true });
+    const { mails } = await sendReminders();
+    expect([...about(mails, never.title), ...about(mails, gone.title)]).toEqual([]);
+  });
+
+  it('G48 ein Spiel ohne Enddatum, das nie beendet wird, löst keine Mails aus', async () => {
+    const { title, gameId } = await endedGame(2);
+    await runSql("update public.games set ends_on = null, started_at = now() - interval '400 days' where id = $1", [gameId], { skipTriggers: true });
+    expect(about((await sendReminders()).mails, title)).toEqual([]);
+  });
+
+  it('G50 ohne Bingo nennt Mail 1 den Sieger nach Punkten', async () => {
+    const { title } = await endedGame(2, { bingo: false });
+    const mails = about((await sendReminders()).mails, title);
+    expect(mails).toHaveLength(3);
+    for (const mail of mails) expect(mail.text).toContain('Kein Bingo – Sieger nach Punkten: Anna. Fotos und Videos');
+  });
+
+  it('am letzten Tag und danach kommt keine Mail mehr; nach einem Ausfall nur noch Mail 2 mit den richtigen Tagen', async () => {
+    const [late, lastDay, over] = [await endedGame(27), await endedGame(30), await endedGame(31)];
+    const { mails } = await sendReminders();
+    expect(about(mails, late.title).map((mail) => mail.subject)).toEqual(Array(3).fill(`Noch 3 Tage: Fotos aus ‚${late.title}‘`));
+    expect([...about(mails, lastDay.title), ...about(mails, over.title)]).toEqual([]);
+  });
+});
+
+describe('Ausfälle', () => {
+  it('scheitert eine Mail, kommen die anderen an; der nächste Lauf holt nur die fehlende nach, mit demselben Kennzeichen', async () => {
+    const { title } = await endedGame(2);
+    const failed = await sendReminders({ answer: (mail) => (mail.to[0] === people.Anna.email ? { status: 500, name: 'internal_server_error' } : null) });
+    expect(failed.exitCode).toBe(1);
+    expect(recipients(about(failed.mails, title))).toEqual(emails('Tom', 'Anna', 'Ben'));
+    const retry = await sendReminders();
+    expect(retry.exitCode).toBe(0);
+    expect(recipients(about(retry.mails, title))).toEqual(emails('Anna'));
+    const keyOf = (mails: SentMail[]) => about(mails, title).find((mail) => mail.to[0] === people.Anna.email)?.key;
+    expect(keyOf(retry.mails)).toBe(keyOf(failed.mails));
+  });
+
+  it('ist die Tagesmenge bei Resend erreicht oder der Schlüssel falsch, hört das Programm sofort auf und endet rot', async () => {
+    await endedGame(2);
+    for (const refusal of [{ status: 429, name: 'daily_quota_exceeded' }, { status: 403, name: 'invalid_api_key' }]) {
+      const run = await sendReminders({ answer: () => refusal });
+      expect(run.exitCode).toBe(1);
+      expect(run.mails).toHaveLength(1);
+      expect(run.output).toContain(refusal.name);
+    }
+  });
+
+  it('ohne Schlüssel, ohne Datenbank oder ohne Resend endet das Programm rot, ohne ein Geheimnis zu zeigen', async () => {
+    const { title } = await endedGame(2);
+    const runs = await Promise.all([
+      sendReminders({ env: { RESEND_API_KEY: '' } }),
+      sendReminders({ env: { SUPABASE_DB_URL: 'postgresql://postgres:streng-geheim@127.0.0.1:9/postgres' } }),
+      sendReminders({ env: { RESEND_API_URL: 'http://127.0.0.1:9' } }),
+    ]);
+    for (const run of runs) {
+      expect(run.exitCode).toBe(1);
+      expect(run.output).toContain('::error::');
+      expect(run.output).not.toMatch(/streng-geheim|erfundener-schluessel|@example/);
+    }
+    // Nichts davon gilt als verschickt.
+    expect(about((await sendReminders()).mails, title)).toHaveLength(3);
+  });
+
+  it('am Tag gehen höchstens so viele Erinnerungen hinaus, dass für Anmelde-Mails genug übrig bleibt', async () => {
+    await endedGame(2);
+    const due = async (limit: number) => (await db.query('select * from public.due_reminders($1)', [limit])).rowCount;
+    expect(await due(2)).toBe(2);
+    const { rows } = await db.query<{ game_id: string; user_id: string; kind: string }>('select * from public.due_reminders(1)');
+    await db.query('select public.mark_reminder_sent($1, $2, $3)', [rows[0]!.game_id, rows[0]!.user_id, rows[0]!.kind]);
+    expect(await due(2)).toBe(1);
+    expect(await due(1)).toBe(0);
+  });
+});

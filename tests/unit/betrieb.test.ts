@@ -194,6 +194,25 @@ describe('Wächter vor dem Veröffentlichen (Issue #62)', () => {
   });
 });
 
+/** Führt die Meldung eines Ablaufs mit einem nachgestellten `gh` aus; liefert dessen Aufrufe, je Zeile einen. */
+function report(openIssue: string, workflow = 'loeschen.yml') {
+  const lines = read(`.github/workflows/${workflow}`).split('\n');
+  const script = lines.slice(lines.lastIndexOf('        run: |') + 1).map((line) => line.slice(10)).join('\n');
+  const dir = mkdtempSync(join(tmpdir(), 'bingo-meldung-'));
+  try {
+    writeFileSync(join(dir, 'gh'), '#!/bin/sh\necho "$*" >> "$CALLS"\n[ "$2" = list ] && printf "%s" "$OPEN_ISSUE"\nexit 0\n');
+    chmodSync(join(dir, 'gh'), 0o755);
+    const result = spawnSync('bash', ['-e', '-c', script], {
+      encoding: 'utf8',
+      env: { PATH: `${dir}:${process.env.PATH}`, CALLS: join(dir, 'calls'), OPEN_ISSUE: openIssue, OWNER: 'sebivtt', RUN_URL: 'https://example.org/lauf' },
+    });
+    expect(result.status).toBe(0);
+    return readFileSync(join(dir, 'calls'), 'utf8');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 describe('Nächtliches Löschen der Fotos und Videos (Issue #43)', () => {
   const cleanUp = () => withoutComments(read('.github/workflows/loeschen.yml'));
 
@@ -228,25 +247,6 @@ describe('Nächtliches Löschen der Fotos und Videos (Issue #43)', () => {
     expect(report).not.toMatch(/secrets\.|environment:/);
   });
 
-  /** Führt die Meldung mit einem nachgestellten `gh` aus; liefert dessen Aufrufe, je Zeile einen. */
-  function report(openIssue: string) {
-    const lines = read('.github/workflows/loeschen.yml').split('\n');
-    const script = lines.slice(lines.lastIndexOf('        run: |') + 1).map((line) => line.slice(10)).join('\n');
-    const dir = mkdtempSync(join(tmpdir(), 'bingo-meldung-'));
-    try {
-      writeFileSync(join(dir, 'gh'), '#!/bin/sh\necho "$*" >> "$CALLS"\n[ "$2" = list ] && printf "%s" "$OPEN_ISSUE"\nexit 0\n');
-      chmodSync(join(dir, 'gh'), 0o755);
-      const result = spawnSync('bash', ['-e', '-c', script], {
-        encoding: 'utf8',
-        env: { PATH: `${dir}:${process.env.PATH}`, CALLS: join(dir, 'calls'), OPEN_ISSUE: openIssue, OWNER: 'sebivtt', RUN_URL: 'https://example.org/lauf' },
-      });
-      expect(result.status).toBe(0);
-      return readFileSync(join(dir, 'calls'), 'utf8');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }
-
   it('G49 Sebastian bekommt ein Issue zugewiesen, dazu schickt GitHub eine Mail', () => {
     const calls = report('');
     expect(calls).toMatch(/^issue create .*--assignee sebivtt/m);
@@ -257,6 +257,44 @@ describe('Nächtliches Löschen der Fotos und Videos (Issue #43)', () => {
     const calls = report('123');
     expect(calls).toMatch(/^issue comment 123 /m);
     expect(calls).not.toContain('issue create');
+  });
+});
+
+describe('Erinnerungsmails (Issue #115)', () => {
+  const remind = () => withoutComments(read('.github/workflows/erinnern.yml'));
+
+  it('S65 läuft im Winter wie im Sommer kurz nach 12:00 Uhr deutscher Zeit', () => {
+    // GitHub rechnet in Weltzeit: 12 Uhr hier ist dort 11 Uhr (Winter) bzw. 10 Uhr (Sommer).
+    const times = [...remind().matchAll(/cron: '(\d+) (\d+) \* \* \*'/g)].map(([, minute, hour]) => [Number(hour), Number(minute)]);
+    expect(times.map(([hour]) => hour).sort()).toEqual([10, 11]);
+    // Zur vollen Stunde ist GitHub oft überlastet und lässt Läufe aus.
+    for (const [, minute] of times) expect(minute).toBeGreaterThan(0);
+  });
+
+  it('verschickt aus der echten Datenbank, mit dem Programm, das die Tests prüfen, und nie zweimal zugleich', () => {
+    expect(remind()).toContain('environment: production');
+    expect(remind()).toContain('run: node scripts/send-reminders.ts');
+    expect(remind()).toMatch(/concurrency:\s*\n\s+group: erinnern\s*\n\s+cancel-in-progress: false/);
+    expect(remind()).not.toMatch(/continue-on-error|\|\| true|RESEND_API_URL/);
+  });
+
+  it('bekommt nur die Datenbank und den eigenen Schlüssel für Resend', () => {
+    const names = [...remind().matchAll(/secrets\.(\w+)/g)].map((match) => match[1]);
+    expect(names.sort()).toEqual(['RESEND_API_KEY', 'SUPABASE_DB_URL']);
+  });
+
+  it('kein anderer Ablauf bekommt den Schlüssel, so verschicken Vorschau und Prüfungen nie Mails', () => {
+    for (const name of readdirSync(new URL('.github/workflows', root)).filter((file) => file !== 'erinnern.yml')) {
+      expect(read(`.github/workflows/${name}`), name).not.toContain('RESEND_API_KEY');
+    }
+  });
+
+  it('scheitert es, bekommt Sebastian ein Issue zugewiesen, ab dem zweiten Mal einen Kommentar', () => {
+    const job = remind().split('\n  melden:')[1] ?? '';
+    expect(job).toContain("if: always() && needs.erinnern.result != 'success'");
+    expect(job).not.toMatch(/secrets\.|environment:/);
+    expect(report('', 'erinnern.yml')).toMatch(/^issue create .*Erinnerungsmails.*--assignee sebivtt/m);
+    expect(report('123', 'erinnern.yml')).toMatch(/^issue comment 123 /m);
   });
 });
 
