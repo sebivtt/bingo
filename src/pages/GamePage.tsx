@@ -160,7 +160,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
   const now = new Date();
   const editable = editableParts(game, userId, now);
   const ended = gameStatus(game, now) === 'ended';
-  const autoSave = useAutoSave(game, editable, props.onSaved);
+  const autoSave = useAutoSave(game, props.onSaved);
   const { tab, selectTab } = useGameTab(ended);
   const sections = useSections(game, loaded, props.otherChanges);
   const settings = useSettingsPage(autoSave.saveTyped);
@@ -198,6 +198,8 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
           ended={ended}
           editable={editable}
           autoSave={autoSave}
+          saving={settings.saving}
+          onSave={settings.save}
           players={sections.players}
           onPlayers={sections.setPlayers}
           onRemoved={sections.refreshAll}

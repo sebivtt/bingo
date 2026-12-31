@@ -62,7 +62,7 @@ function useShowMessage() {
  * Speichern, bleibt Eingetipptes (Titel, Enddatum) stehen, Schalter und Auswahl springen auf den zuletzt
  * gespeicherten Stand zurück, damit nichts gespeichert aussieht, was es nicht ist.
  */
-export function useAutoSave(game: Game, editable: Editable, onSaved: (game: Game) => void) {
+export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
   const [draft, setDraft] = useState<GameSettings>(game);
   const [message, setMessage] = useState<FieldMessage>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -94,6 +94,8 @@ export function useAutoSave(game: Game, editable: Editable, onSaved: (game: Game
       if (stored) {
         saved.current = stored;
         onSaved(stored);
+        // Gespeichert wird ohne Leerzeichen am Rand; sonst sähe der Titel weiter ungespeichert aus (Prüfung M2).
+        setDraft((current) => (current.title === change.title ? { ...current, title: stored.title } : current));
         setMessage((current) => (current?.field === field ? null : current));
         return true;
       }
@@ -114,23 +116,21 @@ export function useAutoSave(game: Game, editable: Editable, onSaved: (game: Game
   }
 
   function titleDone() {
-    if (draft.title !== saved.current.title) void save({ title: draft.title });
+    if (draft.title.trim() !== saved.current.title) void save({ title: draft.title });
   }
 
   /**
    * Wartet, bis alles gespeichert ist, und speichert Titel und Enddatum noch einmal, falls sie vom gespeicherten
    * Stand abweichen: etwa nach einem Funkloch oder wenn das Titelfeld beim Antippen von „Zurück“ nicht verlassen
    * wurde (Prüfung B1, V1). Ein Schalter, der schon zurückgesprungen ist, hält nichts auf; scheitert er erst jetzt, soll
-   * man die Meldung noch sehen (Issue 133). Bei `false` rückt sie ins Bild. Ist das Spiel inzwischen vorbei, gibt es
-   * nichts mehr zu speichern.
+   * man die Meldung noch sehen (Issue 133). Bei `false` rückt sie ins Bild.
    */
   async function saveTyped(): Promise<boolean> {
     const before = rejected.current;
     await queue.current;
     if (rejected.current > before) return orShowMessage(false);
-    if (!editable.titleAndEndDate) return true;
     const results = [
-      draft.title !== saved.current.title ? save({ title: draft.title }) : true,
+      draft.title.trim() !== saved.current.title ? save({ title: draft.title }) : true,
       draft.endsOn !== saved.current.endsOn ? save({ endsOn: draft.endsOn }) : true,
     ];
     return orShowMessage((await Promise.all(results)).every(Boolean));
@@ -161,13 +161,25 @@ export function useSettingsPage(saveTyped: () => Promise<boolean>) {
   const [isOpen, setOpen] = useState(false);
   const scroll = useRef(0);
   const next = useRef<(() => void) | null>(null);
+  const [saving, setSaving] = useState(false);
   // Auch beim Aufbau der Seite, damit nach „Spiel beenden“ das Ergebnis zu sehen ist (G95).
   useLayoutEffect(() => {
     window.scrollTo(0, isOpen ? 0 : scroll.current);
   }, [isOpen]);
 
+  /**
+   * Speichert Eingetipptes, etwa vor „Zurück“ und vor dem Kopieren. So lange nimmt die Seite keinen Tipp an: Sonst öffnete
+   * sich bei langsamem Netz eine Rückfrage auf der schon verlassenen Seite und sperrte unsichtbar die App (Prüfung M1).
+   */
+  async function save(): Promise<boolean> {
+    setSaving(true);
+    const done = await saveTyped();
+    setSaving(false);
+    return done;
+  }
+
   async function close() {
-    if (!(await saveTyped())) return;
+    if (!(await save())) return;
     if (next.current) next.current();
     else setOpen(false);
   }
@@ -182,6 +194,8 @@ export function useSettingsPage(saveTyped: () => Promise<boolean>) {
 
   return {
     isOpen,
+    saving,
+    save,
     open() {
       scroll.current = window.scrollY;
       setOpen(true);
@@ -256,6 +270,10 @@ type PageProps = {
   ended: boolean;
   editable: Editable;
   autoSave: ReturnType<typeof useAutoSave>;
+  /** Wartet gerade aufs Speichern. */
+  saving: boolean;
+  /** Speichert Eingetipptes, bevor kopiert wird. */
+  onSave: () => Promise<boolean>;
   players: ListedPlayer[];
   onPlayers: ChangePlayers;
   onRemoved: () => void;
@@ -292,11 +310,11 @@ function CreatorSections({ game, loaded, ended, editable, autoSave, players, onP
 
 /** Die Einstellungsseite: für den Ersteller alles zum Verwalten, für Mitspieler statt der Einstellungen eine kurze Zeile (S100). */
 export function SettingsPage(props: PageProps) {
-  const { game, loaded, userId, ended, autoSave } = props;
+  const { game, loaded, userId, ended } = props;
   // Bis zum Ende der Nachfrist können noch Bestätigungen und Bingos kommen (Issue 118, G70), danach nichts mehr.
   const notifying = !ended || isProvisional(game, new Date());
   return (
-    <div className="settings">
+    <div className="settings" inert={props.saving}>
       <button type="button" className="back" onClick={props.onBack}>
         Zurück
       </button>
@@ -305,7 +323,7 @@ export function SettingsPage(props: PageProps) {
       {notifying && loaded.notifications && (
         <NotificationsSection gameId={game.id} userId={userId} settings={loaded.notifications} />
       )}
-      {canCopy(game, userId) && <CopyGame game={game} beforeAsking={autoSave.saveTyped} onCopied={props.onCopied} />}
+      {canCopy(game, userId) && <CopyGame game={game} beforeAsking={props.onSave} onCopied={props.onCopied} />}
       <FinalAction {...props} />
     </div>
   );
