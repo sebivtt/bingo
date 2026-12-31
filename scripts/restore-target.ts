@@ -6,7 +6,7 @@ export function isLocal(url: string): boolean {
 }
 
 /** Kennung des Supabase-Projekts in einer Verbindungsadresse, direkt oder über den „Session pooler“; sonst `null`. */
-function projectOf(url: string): string | null {
+export function projectOf(url: string): string | null {
   if (!URL.canParse(url)) return null;
   const { hostname, username } = new URL(url);
   if (hostname.endsWith('.pooler.supabase.com')) return /^postgres\.([a-z0-9]+)$/.exec(username)?.[1] ?? null;

@@ -308,7 +308,7 @@ Jeden Mittag schaut die echte Datenbank nach, wer eine Erinnerung bekommt (#115)
 
 ## Sicherung zurückspielen
 
-Eine Sicherung ist eine Datei mit allen Konten (Kennung und Mail-Adresse) und Spielständen, ohne Fotos und Videos (#23). Wer sie öffnet, sieht alle Mail-Adressen: nie weitergeben, nie ins Repo, nie in einen Chat, auch nicht der KI. Nach dem Zurückspielen melden sich alle mit derselben Mail-Adresse neu an und sehen ihre Spiele wieder. Das Programm schreibt alles oder nichts; steht am Ende „Nicht zurückgespielt“, ist nichts geändert.
+Eine Sicherung ist eine Datei mit allen Konten (Kennung und Mail-Adresse) und Spielständen, ohne Fotos und Videos (#23). Wer sie öffnet, sieht alle Mail-Adressen: nie weitergeben, nie ins Repo, nie in einen Chat, auch nicht der KI. Nach dem Zurückspielen melden sich alle mit derselben Mail-Adresse neu an und sehen ihre Spiele wieder. Das Programm schreibt alles oder nichts; steht am Ende „Nicht zurückgespielt“, ist nichts geändert. Steht dort „Unklar“, denselben Befehl noch einmal ausführen; das schadet nicht. Lehnt es dann ab, weil schon etwas in der Datenbank steht, und nennt auf beiden Seiten gleich viele Konten und Spiele, hatte es schon geklappt.
 
 Gebraucht wird der Mac, einmalig vorbereitet nach `README.md`, „App lokal auf dem Mac starten“. Jeder Schritt ist ein Befehl im Terminal, im Ordner des Projekts.
 
@@ -332,27 +332,39 @@ Gebraucht wird der Mac, einmalig vorbereitet nach `README.md`, „App lokal auf 
 **Im Ernstfall in die echte Datenbank.** Erst möglich, wenn #116 echte Sicherungen anlegt. **Alles, was nach der Sicherung gespielt wurde, ist danach weg.** Deshalb nur, wenn wirklich viel fehlt; fehlt nur ein einzelnes Spiel, zuerst die KI fragen. Vorher der Gruppe Bescheid geben, dass gerade niemand spielt.
 
 1. Den jetzigen Stand noch einmal sichern und die gewünschte Sicherung von Cloudflare laden (Anleitung kommt mit #116). Die Datei in den Ordner `lokal/sicherungen` legen; er kommt nie ins Repo.
-2. Den neuesten Stand des Projekts holen. Am Ende steht „Already up to date.“ oder eine Liste geänderter Dateien:
+2. Den Ordner von Time Machine ausnehmen (der Datensicherung des Macs), sonst bliebe dort eine Kopie mit allen Mail-Adressen. Zu sehen ist nichts:
+   ```bash
+   tmutil addexclusion lokal/sicherungen
+   ```
+3. Den neuesten Stand des Projekts holen. Am Ende steht „Already up to date.“ oder eine Liste geänderter Dateien:
    ```bash
    git pull origin main
    ```
-3. Dem Terminal die Adresse der echten Datenbank geben. Nach dem Befehl passiert scheinbar nichts: Jetzt die Adresse aus Schritt B4 (Projekt `bingo`, mit Passwort) einfügen und die Eingabetaste drücken. Sie bleibt unsichtbar:
+4. Die Pakete dazu laden. Am Ende steht „found 0 vulnerabilities“:
+   ```bash
+   npm install
+   ```
+5. Dem Terminal die Adresse der echten Datenbank geben. Nach dem Befehl passiert scheinbar nichts: Jetzt die Adresse aus Schritt B4 (Projekt `bingo`, mit Passwort) einfügen und die Eingabetaste drücken. Sie bleibt unsichtbar:
    ```bash
    read -rs SUPABASE_DB_URL && export SUPABASE_DB_URL
    ```
-4. Zurückspielen, mit dem richtigen Dateinamen. `--ersetzen` löscht dabei alles, was jetzt an Konten und Spielständen in der Datenbank steht. Zu sehen ist „Zurückgespielt: Stand vom …“. Eine echte Sicherung nimmt das Programm nur für das Projekt an, aus dem sie stammt, also nie für `bingo-test`:
+6. Erst nur nachsehen, mit dem richtigen Dateinamen. Zu sehen ist „Nicht zurückgespielt …“ und dahinter, wie viele Konten und Spiele jetzt in der Datenbank stehen und wie viele in der Sicherung, mit deren Zeitpunkt. Passt das nicht, ist es die falsche Datei. (Ist die Datenbank ganz leer, wird schon hier zurückgespielt; dann weiter mit Schritt 8.) Eine echte Sicherung nimmt das Programm nur für das Projekt an, aus dem sie stammt, also nie für `bingo-test`:
+   ```bash
+   npm run db:restore -- lokal/sicherungen/bingo-….json.gz
+   ```
+7. Zurückspielen. `--ersetzen` löscht dabei alles, was jetzt an Konten und Spielständen in der Datenbank steht. Zu sehen ist „Zurückgespielt: Stand vom …“:
    ```bash
    npm run db:restore -- lokal/sicherungen/bingo-….json.gz --ersetzen
    ```
-5. Die Adresse wieder vergessen lassen; zu sehen ist nichts:
+8. Die Adresse wieder vergessen lassen; zu sehen ist nichts:
    ```bash
    unset SUPABASE_DB_URL
    ```
-6. In der App neu anmelden und nachsehen, ob die Spiele stimmen. Dann der Gruppe Bescheid geben: neu anmelden.
-7. **Konten, die seit der Sicherung gelöscht wurden, sind wieder da.** Jedes davon noch einmal löschen: „Konto auf Wunsch löschen“ unten. Dasselbe gilt für gelöschte Spiele. Fotos und Videos kommen nicht zurück: Was seit der Sicherung gelöscht wurde, fehlt, und der Verlauf zeigt dort nur, dass es sich nicht laden lässt.
-8. Die Datei vom Mac löschen und den Papierkorb leeren.
+9. In der App neu anmelden und nachsehen, ob die Spiele stimmen. Dann der Gruppe Bescheid geben: neu anmelden, und wer seit der Sicherung jemanden aus einem Spiel entfernt hat oder ausgetreten ist, tut das noch einmal. Bis dahin sind diese Personen wieder dabei und sehen das Spiel.
+10. **Konten, die seit der Sicherung gelöscht wurden, sind wieder da.** Jedes davon noch einmal löschen: „Konto auf Wunsch löschen“ unten. Dasselbe gilt für gelöschte Spiele. Fotos und Videos kommen nicht zurück: Was seit der Sicherung gelöscht wurde, fehlt, und der Verlauf zeigt dort nur, dass es nicht verfügbar ist. Erinnerungsmails, die seit der Sicherung hinausgingen, können noch einmal kommen.
+11. Die Datei vom Mac löschen und den Papierkorb leeren.
 
-Lehnt das Programm ab, steht der Grund dabei. „Keine Verbindung …“: Adresse aus Schritt 3 prüfen, und ob das Projekt schläft. Gibt es das Projekt `bingo` gar nicht mehr, nimmt das Programm die Sicherung nirgends an; dann braucht es ein neues Projekt und eine Änderung durch die KI.
+Lehnt das Programm ab, steht der Grund dabei. Bei Adresse oder Passwort: Schritt 5 mit der Adresse aus Schritt B4 wiederholen. „Keine Verbindung …“: außerdem nachsehen, ob das Projekt schläft. Gibt es das Projekt `bingo` gar nicht mehr, nimmt das Programm die Sicherung nirgends an; dann braucht es ein neues Projekt und eine Änderung durch die KI.
 
 ## Ruhephase im Urlaub
 

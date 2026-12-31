@@ -184,7 +184,7 @@ describe('abgelehnt, ohne etwas zu ändern', () => {
   it('reißt die Verbindung mittendrin ab, ist nichts geändert, und das steht verständlich da (Prüfung, Befund 1)', async () => {
     const run = await restoreCutAt('insert into auth.identities', [file]);
     expect(run.exitCode).toBe(1);
-    expect(run.output).toContain('nichts geändert');
+    expect(run.output).toContain('nichts geändert. Die Verbindung');
     expect(run.output).not.toContain('Unhandled');
     expect(await counts()).toEqual({ accounts: 0, games: 0 });
   });

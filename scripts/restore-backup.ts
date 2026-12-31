@@ -6,13 +6,24 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import pg from 'pg';
-import { isAllowedTarget, isLocal } from './restore-target.ts';
+import { isAllowedTarget, isLocal, projectOf } from './restore-target.ts';
 
 type Row = Record<string, unknown>;
 type Backup = { format: number; project: string; created_at: string; migration: string; accounts: Row[]; tables: Record<string, Row[]> };
 
 /** Adresse der lokalen Datenbank; für alle gleich und kein Geheimnis. */
 const LOCAL_DB_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+
+/** Beim Abschließen riss die Verbindung ab: Ob die Datenbank fertig wurde, weiß hier niemand. */
+class UnclearOutcome extends Error {}
+
+const amount = (accounts: number, games: number) => `${accounts} Konten, ${games} Spiele`;
+
+/** Was in der Sicherung steckt, für die Anzeige: Zeitpunkt und Anzahlen. */
+function describe(backup: Backup): string {
+  const made = new Date(backup.created_at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });
+  return `Stand vom ${made} Uhr, ${amount(backup.accounts.length, backup.tables.games?.length ?? 0)}`;
+}
 
 /** Öffnet die Datei; eine halbe oder fremde lehnt schon das Auspacken oder Lesen ab. */
 function readBackup(path: string): Backup {
@@ -26,6 +37,8 @@ function readBackup(path: string): Backup {
   return backup;
 }
 
+const qualified = (table: string) => `public.${pg.escapeIdentifier(table)}`;
+
 /** Eine Sicherung passt zu demselben oder einem neueren Stand der Datenbank; neue Spalten bekommen dann ihre Voreinstellung. */
 async function checkVersion(client: pg.Client, backup: Backup): Promise<void> {
   const { rows } = await client.query<{ version: string }>('select max(version) as version from supabase_migrations.schema_migrations');
@@ -34,12 +47,19 @@ async function checkVersion(client: pg.Client, backup: Backup): Promise<void> {
   }
 }
 
-/** Leert die Datenbank, wenn das erlaubt ist; mit den Konten enden auch alle Anmeldungen. */
-async function makeRoom(client: pg.Client, tables: string, replace: boolean): Promise<void> {
-  const { rows } = await client.query<{ used: boolean }>('select exists (select 1 from auth.users) or exists (select 1 from public.games) as used');
-  if (rows[0]!.used && !replace) {
-    throw new Error('In der Datenbank steht schon etwas. Nur mit „--ersetzen“ wird es gelöscht und durch die Sicherung ersetzt.');
+/** Leert die Datenbank, wenn das erlaubt ist, und nennt sonst beide Seiten; mit den Konten enden auch alle Anmeldungen. */
+async function makeRoom(client: pg.Client, backup: Backup, replace: boolean): Promise<void> {
+  const { rows } = await client.query<{ accounts: number; games: number }>(
+    'select (select count(*) from auth.users)::int as accounts, (select count(*) from public.games)::int as games',
+  );
+  const { accounts, games } = rows[0]!;
+  if (accounts + games > 0 && !replace) {
+    throw new Error(
+      `In der Datenbank steht schon etwas: ${amount(accounts, games)}. In der Sicherung: ${describe(backup)}. ` +
+        'Nur mit dem Zusatz --ersetzen wird das eine gelöscht und durch das andere ersetzt.',
+    );
   }
+  const tables = Object.keys(backup.tables).map(qualified).join(', ');
   await client.query(`truncate ${tables} cascade`);
   await client.query('delete from auth.users');
 }
@@ -79,24 +99,29 @@ async function restoreTable(client: pg.Client, table: string, rows: Row[]): Prom
 
 /** Welche Art von Fehler, ohne Inhalte: Die Meldungen der Datenbank können Werte enthalten. */
 function reasonOf(error: unknown): string {
+  if (error instanceof pg.DatabaseError && error.code === '28P01') return 'Das Passwort in der Adresse der Datenbank stimmt nicht.';
   if (error instanceof pg.DatabaseError) return `Die Datenbank meldet ${error.code ?? 'einen Fehler'}${error.table ? ` bei ${error.table}` : ''}.`;
   if (error instanceof Error && 'code' in error) return `Keine Verbindung zur Datenbank (${String(error.code)}).`;
+  // So meldet das Paket `pg` einen Abbruch.
+  if (error instanceof Error && error.message.startsWith('Connection terminated')) return 'Die Verbindung zur Datenbank riss ab.';
   return error instanceof Error ? error.message : 'Unbekannter Fehler.';
 }
 
 async function restore(client: pg.Client, backup: Backup, replace: boolean): Promise<void> {
-  const tables = Object.entries(backup.tables).map(([name, rows]) => [`public.${pg.escapeIdentifier(name)}`, rows] as const);
   await client.query('begin');
   try {
     await checkVersion(client, backup);
-    await makeRoom(client, tables.map(([table]) => table).join(', '), replace);
+    await makeRoom(client, backup, replace);
     await restoreAccounts(client, backup.accounts);
-    for (const [table, rows] of tables) await restoreTable(client, table, rows);
-    await client.query('commit');
+    for (const [table, rows] of Object.entries(backup.tables)) await restoreTable(client, qualified(table), rows);
   } catch (error) {
     await client.query('rollback').catch(() => undefined);
     throw error;
   }
+  await client.query('commit').catch((error: unknown) => {
+    // Hat die Datenbank selbst abgelehnt, ist alles beim Alten; ohne Antwort ist es offen.
+    throw error instanceof pg.DatabaseError ? error : new UnclearOutcome();
+  });
 }
 
 async function main(): Promise<void> {
@@ -105,22 +130,29 @@ async function main(): Promise<void> {
   if (!path) throw new Error('Es fehlt die Datei: npm run db:restore -- <Datei>');
   const backup = readBackup(path);
   const url = process.env.SUPABASE_DB_URL || LOCAL_DB_URL;
+  if (!isLocal(url) && !projectOf(url)) throw new Error('Die Adresse der Datenbank ist unvollständig oder nicht lesbar.');
   if (!isAllowedTarget(backup.project, url)) throw new Error('Diese Sicherung gehört nicht in diese Datenbank.');
   const ca = readFileSync(new URL('supabase-root-ca.crt', import.meta.url), 'utf8');
-  const client = new pg.Client({ connectionString: url, ssl: isLocal(url) ? false : { ca } });
+  // Zusätze hinter „?“ würden die Prüfung des Zertifikats verstellen.
+  const client = new pg.Client({ connectionString: url.split('?')[0], ssl: isLocal(url) ? false : { ca } });
+  // Reißt die Verbindung ab, scheitert der laufende Befehl; ohne diese Zeile stürzte das Programm ohne Auskunft ab.
+  client.on('error', () => undefined);
   await client.connect();
   try {
     await restore(client, backup, args.includes('--ersetzen'));
   } finally {
     await client.end();
   }
-  const made = new Date(backup.created_at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });
-  console.log(`Zurückgespielt: Stand vom ${made} Uhr, ${backup.accounts.length} Konten, ${backup.tables.games?.length ?? 0} Spiele.`);
+  console.log(`Zurückgespielt: ${describe(backup)}.`);
 }
 
 try {
   await main();
 } catch (error) {
-  console.log(`Nicht zurückgespielt, an der Datenbank ist nichts geändert. ${reasonOf(error)}`);
+  console.log(
+    error instanceof UnclearOutcome
+      ? 'Unklar, ob zurückgespielt ist: Die Verbindung riss ganz am Ende ab. Denselben Befehl noch einmal ausführen.'
+      : `Nicht zurückgespielt, an der Datenbank ist nichts geändert. ${reasonOf(error)}`,
+  );
   process.exitCode = 1;
 }
