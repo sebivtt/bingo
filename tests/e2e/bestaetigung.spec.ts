@@ -15,6 +15,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { openTab } from '../support/tabs';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const LIFT = 'Als Erster am Lift';
@@ -379,8 +380,9 @@ test.describe('Bitte bestätigen', () => {
     await returnToApp(page);
     await expect(toConfirm(page).getByRole('listitem')).toHaveCount(2);
     await toConfirm(page).getByRole('listitem').filter({ hasText: 'Anna' }).getByRole('button', { name: 'Bestätigen' }).click();
-    await expect(page.getByRole('list', { name: 'Rangliste' }).getByRole('listitem').first()).toHaveText('1. Anna · 0 Bingos · 1 Feld');
     await expect(toConfirm(page).getByRole('listitem')).toHaveCount(1);
+    await openTab(page, 'Rangliste');
+    await expect(page.getByRole('list', { name: 'Rangliste' }).getByRole('listitem').first()).toHaveText('1. Anna · 0 Bingos · 1 Feld');
   });
 });
 

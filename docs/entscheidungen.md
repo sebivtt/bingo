@@ -712,3 +712,21 @@ Für NFA-03, vor der ersten echten Sicherung. Führt den Punkt „Sperre für `l
 3. **Eine Suche mit `grep`, `rg` oder `git grep`, die auch den Ordner der Sicherungen erfasst, ist gesperrt, solange dort eine liegt,** weil sie den Inhalt nebenbei ausgeben würde. Ohne Sicherung geht sie wie immer.
 4. **Es ist ein Schutz vor Versehen, nicht vor jedem Weg.** Nicht erkannt werden eine Kopie außerhalb des Ordners, ein eigenes Programm, das die Datei öffnet, und Befehle, die das ganze Projekt durchgehen, ohne den Ordner zu nennen: mit `find` jede Datei ausgeben, alles kopieren, packen oder vergleichen. Nicht gewählt: Sperren im Betriebssystem oder Verschlüsselung (im Issue ausgeschlossen).
 5. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Viele übliche Schreibweisen einer Suche durch das ganze Projekt gingen durch. M2 bis M4 (mittel): ebenso einige Schreibweisen des Pfads, etwa mit Leerzeichen oder geschweiften Klammern, und Programmtext, der die Datei öffnet, wenn Optionen oder `timeout` davorstanden. Alle vier behoben. G1 (gering): Harmlose Befehle wurden abgewiesen; die häufigsten gehen jetzt, die übrigen bleiben gesperrt, weil die Liste lieber zu eng ist. G2 (gering): Die Liste der Lücken (Nr. 4) war unvollständig; ergänzt. G3 (gering): Zwei kaum vorkommende Sonderzeichen lassen den Prüfschritt scheitern; er weist den Befehl dann ab, deshalb bleibt es so.
+
+## 2026-12-31 Drei Reiter im Spiel: Brett, Rangliste, Verlauf (#132)
+
+Für SPL-02, SPL-04 und NAW-05. Klärung und Szenarien im Issue #132. Ersetzt aus „Spiel starten und Felder ohne Nachweis abhaken (#6)“, dass man die Bretter der anderen über die Mitspielerliste öffnet: Nach dem Start geht das über die Rangliste.
+
+### Von Sebastian entschieden
+
+1. **Drei Reiter, und nach dem Start kein eigener Abschnitt „Mitspieler“ mehr** (31.12.2026, im Text des Issues zitiert).
+
+### Von der KI entschieden
+
+1. **Die nicht gewählten Reiter sind nur ausgeblendet,** nicht abgebaut. So läuft Hochladen weiter, und Eingetipptes und Meldungen bleiben.
+2. **„Bingo!“ erscheint in jedem Reiter,** weil ein Foto fertig hochladen kann, während man den Verlauf ansieht.
+3. **Lässt sich der Stand nicht neu laden, steht die Meldung in jedem Reiter,** mit „Nochmal versuchen“. Sonst sähe jemand im Verlauf nicht, dass er veraltet ist.
+4. **Lässt sich beim Tippen auf „Zurück“ der Titel oder das Enddatum nicht speichern, wechselt die App zu „Brett“,** weil dort Eingabe und Meldung stehen.
+5. **Auch wenn nur das Enddatum verstreicht, beginnt die Seite wieder bei „Brett“,** wie nach „Spiel beenden“.
+6. **„Mitspieler verwalten“ zeigt nur Personen, bei denen der Ersteller etwas tun kann,** also nicht ihn selbst. Nach dem Spielende fehlt der Abschnitt; wer entfernt wurde, steht dann nirgends mehr.
+7. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Verstrich das Enddatum, während im Verlauf ein Foto groß offen war, sperrte das unsichtbar gewordene Fenster die ganze App. M2 (mittel): „Nochmal versuchen“ in Rangliste und Verlauf lud das Brett nicht mit. M3 (mittel): Bei der größten Schrift ließ sich „Brett“ auf dem iPhone SE zur Seite schieben, weil eine Überschrift der Einstellungen nicht umbrach; das war schon vorher so. Alle drei behoben. G1 (gering): Beim Ersteller ragen bei der größten Schrift weiter die Knöpfe „Entfernen“ über; das ist #85. G2 (gering): Die Beschreibung des Pull Requests war noch ein Entwurf. G3 (gering): Test ergänzt.

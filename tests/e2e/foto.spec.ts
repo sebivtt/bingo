@@ -18,6 +18,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { LOCATION_MARK, cameraPhoto, heicPhoto, shortVideo } from '../support/photo';
+import { openTab } from '../support/tabs';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
 const test = base.extend({ serviceWorkers: 'block' });
@@ -106,7 +107,7 @@ async function openGame(page: Page) {
 const cell = (page: Page, text = KOPFSTAND) => page.getByTestId('brett').getByRole('button', { name: new RegExp(text) });
 const card = (page: Page) => page.getByRole('dialog');
 const cardPhoto = (page: Page) => card(page).getByRole('img', { name: `Foto zu ‚${KOPFSTAND}‘` });
-const feed = (page: Page) => page.getByRole('region', { name: 'Verlauf' });
+const feed = (page: Page) => page.getByRole('tabpanel', { name: 'Verlauf' });
 const entries = (page: Page) => feed(page).getByRole('listitem');
 
 /** Wählt eine Datei über den Knopf, wie das iPhone nach „Foto aufnehmen“ oder „Fotomediathek“. */
@@ -129,16 +130,20 @@ test.describe('Anna und ihr Foto', () => {
   test('S30, S38 hinzufügen: verkleinert, aufrecht, ohne Ortsangaben; Feld erledigt, im Verlauf mit Foto @chromium', async ({ page }) => {
     const { gameId, people } = await runningGame(page, 'Anna');
     await openGame(page);
+    await openTab(page, 'Verlauf');
     await expect(feed(page).getByText('Noch nichts geschafft. Los geht’s!')).toBeVisible();
+    await openTab(page, 'Brett');
     await cell(page).click();
     await expect(card(page).getByText('Nachweis: Foto', { exact: true })).toBeVisible();
     await choose(page, 'Foto hinzufügen', await jpeg(page));
     await expect(card(page)).toHaveCount(0);
     await expect(cell(page)).toHaveAccessibleName(/erledigt/);
     await expect(page.getByText('1 von 9 erledigt')).toBeVisible();
+    await openTab(page, 'Verlauf');
     await expect(entries(page)).toHaveCount(1);
     await expect(entries(page).first()).toContainText(`Anna hat ‚${KOPFSTAND}‘ geschafft`);
     await expect(entries(page).first()).toContainText(/heute \d\d:\d\d/);
+    await openTab(page, 'Brett');
 
     const [path] = await filesOf(gameId);
     expect(path).toContain(`${gameId}/${people.Anna.id}/`);
@@ -215,13 +220,14 @@ test.describe('Anna und ihr Foto', () => {
     await openGame(page);
     await cell(page).click();
     await choose(page, 'Foto hinzufügen', await jpeg(page));
-    await expect(entries(page)).toHaveCount(1);
+    await expect(cell(page)).toHaveAccessibleName(/erledigt/);
     await cell(page).click();
     await card(page).getByRole('button', { name: 'Doch nicht erledigt' }).click();
     await expect(card(page).getByText(`Foto löschen und Haken bei ‚${KOPFSTAND}‘ zurücknehmen?`)).toBeVisible();
     await card(page).getByRole('button', { name: 'Löschen' }).click();
     await expect(card(page)).toHaveCount(0);
     await expect(page.getByText('0 von 9 erledigt')).toBeVisible();
+    await openTab(page, 'Verlauf');
     await expect(feed(page).getByText('Noch nichts geschafft. Los geht’s!')).toBeVisible();
     expect(await checkedAt(gameId, people.Anna)).toBeNull();
     await expect.poll(() => filesOf(gameId)).toEqual([]);
@@ -264,6 +270,7 @@ test.describe('Anna und ihr Foto', () => {
     await expect(cell(page)).toHaveAccessibleName(/erledigt/);
     expect(await checkedAt(gameId, people.Anna)).not.toBeNull();
     await expect.poll(() => filesOf(gameId)).toEqual([]);
+    await openTab(page, 'Verlauf');
     await expect(entries(page)).toHaveCount(1);
     await expect(feed(page).getByRole('img')).toHaveCount(0);
   });
@@ -335,6 +342,7 @@ test.describe('die anderen', () => {
     const { gameId, people } = await runningGame(page, 'Ben');
     await photoFrom(page, people.Anna, gameId);
     await openGame(page);
+    await openTab(page, 'Rangliste');
     await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: 'Anna' }).click();
     await expect(page.getByRole('heading', { name: 'Brett von Anna' })).toBeVisible();
     await cell(page).click();
@@ -349,6 +357,7 @@ test.describe('die anderen', () => {
       await photoFrom(page, people.Anna, gameId);
       if (ended) await endGame(gameId);
       await openGame(page);
+      await openTab(page, 'Rangliste');
       await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: 'Anna' }).click();
       await cell(page).click();
       await card(page).getByRole('button', { name: 'Foto entfernen' }).click();
@@ -360,6 +369,8 @@ test.describe('die anderen', () => {
       else await expect(cell(page)).not.toHaveAccessibleName(/erledigt/);
       await expect.poll(() => filesOf(gameId)).toEqual([]);
       await page.getByRole('button', { name: 'Zurück' }).click();
+      await openTab(page, 'Verlauf');
+      await expect(feed(page)).toBeVisible();
       await expect(entries(page)).toHaveCount(ended ? 1 : 0);
       await expect(feed(page).getByRole('img')).toHaveCount(0);
     });
@@ -369,9 +380,13 @@ test.describe('die anderen', () => {
     const { gameId, people } = await runningGame(page, 'Tom');
     await photoFrom(page, people.Anna, gameId);
     await openGame(page);
+    await openTab(page, 'Verlauf');
     await expect(entries(page)).toHaveCount(1);
+    await openTab(page, 'Brett');
     page.on('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Anna entfernen' }).click();
+    await openTab(page, 'Verlauf');
+    await expect(feed(page)).toBeVisible();
     await expect(entries(page)).toHaveCount(0);
     await expect.poll(() => filesOf(gameId)).toEqual([]);
   });
@@ -395,6 +410,7 @@ test.describe('Verlauf', () => {
     await people.Carla.client.rpc('answer_request', { request: data as string, confirm: true });
     for (const number of [7, 8, 9]) await people.Ben.client.rpc('check_cell', { task: await taskId(gameId, `Aufgabe ${number}`) });
     await openGame(page);
+    await openTab(page, 'Verlauf');
     await expect(entries(page)).toHaveCount(6);
     await expect(entries(page).nth(0)).toContainText('Ben hat ein Bingo!');
     await expect(entries(page).nth(1)).toContainText('Ben hat ‚Aufgabe 9‘ geschafft');
@@ -417,6 +433,7 @@ test.describe('Verlauf', () => {
       await adminClient().from('board_cells').update({ checked_at: now, arrived_at: now }).eq('game_id', gameId).eq('user_id', people[name].id);
     }
     await openGame(page);
+    await openTab(page, 'Verlauf');
     await expect(entries(page)).toHaveCount(20);
     const more = feed(page).getByRole('button', { name: 'Mehr laden' });
     await context.setOffline(true);
@@ -440,7 +457,7 @@ test.describe('Verlauf', () => {
       await photoFrom(page, people.Anna, gameId);
       await page.route(address, (route) => route.abort());
       await openGame(page);
-      await feed(page).scrollIntoViewIfNeeded();
+      await openTab(page, 'Verlauf');
       await expect(entries(page).first()).toContainText(message);
       await page.unrouteAll();
       await nextSecond(page);
@@ -453,6 +470,7 @@ test.describe('Verlauf', () => {
     const { gameId, people } = await runningGame(page, 'Tom');
     await photoFrom(page, people.Anna, gameId);
     await openGame(page);
+    await openTab(page, 'Verlauf');
     const image = feed(page).getByRole('img');
     const old = (await image.getAttribute('src'))!;
     await nextSecond(page);
@@ -472,7 +490,9 @@ test.describe('Verlauf', () => {
         await adminClient().from('board_cells').update({ checked_at: now, arrived_at: now }).eq('game_id', gameId).eq('user_id', people[name].id);
       }
       await openGame(page);
+      await openTab(page, 'Verlauf');
       await expect(entries(page)).toHaveCount(20);
+      await openTab(page, 'Brett');
       const held = { Neuladen: () => {}, 'Mehr laden': () => {} };
       const waiting = { Neuladen: new Promise<void>((go) => (held.Neuladen = go)), 'Mehr laden': new Promise<void>((go) => (held['Mehr laden'] = go)) };
       const answered: string[] = [];
@@ -485,6 +505,7 @@ test.describe('Verlauf', () => {
       await cell(page, 'Aufgabe 9').click();
       await card(page).getByRole('button', { name: 'Erledigt' }).click();
       await expect(card(page)).toHaveCount(0);
+      await openTab(page, 'Verlauf');
       await feed(page).getByRole('button', { name: 'Mehr laden' }).click();
       held[first]();
       await expect.poll(() => answered).toContain(first);
@@ -502,8 +523,10 @@ test.describe('Verlauf', () => {
     await photoFrom(page, people.Anna, gameId);
     await page.route(/\/storage\/v1\/object\/sign\//, (route) => route.fulfill({ status: 500, json: { message: 'kaputt' } }));
     await openGame(page);
+    await openTab(page, 'Verlauf');
     await expect(entries(page).first()).toContainText(`Anna hat ‚${KOPFSTAND}‘ geschafft`);
     await expect(entries(page).first()).toContainText('Das Foto lädt gerade nicht.');
+    await openTab(page, 'Brett');
     await cell(page, 'Aufgabe 9').click();
     await card(page).getByRole('button', { name: 'Erledigt' }).click();
     await expect(page.getByText('1 von 9 erledigt')).toBeVisible();

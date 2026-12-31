@@ -15,13 +15,13 @@ type Props = {
   initialPlayers: ListedPlayer[];
   userId: string;
   creatorId: string;
+  /** Nach dem Start stehen alle Namen in der Rangliste; hier bleibt nur das Verwalten (Issue 132). */
+  started: boolean;
   /** Nach dem Spielende kann niemand mehr entfernt werden oder austreten (V12). */
   ended: boolean;
   onLeft: () => void;
   /** Jemand ist nicht mehr dabei; die Rangliste lädt dann neu (#7, S19). */
   onRemoved: () => void;
-  /** Nach dem Start öffnet ein Tipp auf einen anderen Namen dessen Brett (#6, S7); davor `null`. */
-  onShowBoard: ((player: ListedPlayer) => void) | null;
 };
 
 /**
@@ -85,29 +85,21 @@ function usePlayerActions({ gameId, initialPlayers, onLeft, onRemoved }: Props) 
 }
 
 type ListProps = {
-  label: 'Mitspieler' | 'Entfernt';
+  label: 'Mitspieler' | 'Mitspieler verwalten' | 'Entfernt';
   players: ListedPlayer[];
   /** Knopf je Person, z. B. „Entfernen“; ohne `action` nur die Namen. */
   action?: { text: string; spoken: (name: string) => string; allowed: (player: ListedPlayer) => boolean };
   busy: boolean;
   onAction: (player: ListedPlayer) => void;
-  /** Wessen Name sich antippen lässt, um sein Brett zu sehen (#6, S7); ohne nur Text. */
-  onName?: { allowed: (player: ListedPlayer) => boolean; open: (player: ListedPlayer) => void };
 };
 
 /** Eine Liste mit Namen und, wo erlaubt, einem Knopf je Person; vorgelesen z. B. „Ben entfernen“. */
-function PlayerList({ label, players, action, busy, onAction, onName }: ListProps) {
+function PlayerList({ label, players, action, busy, onAction }: ListProps) {
   return (
     <ul className="player-list" aria-label={label}>
       {players.map((player) => (
         <li key={player.userId}>
-          {onName?.allowed(player) ? (
-            <button type="button" className="player-name player-board-link" onClick={() => onName.open(player)}>
-              {player.name}
-            </button>
-          ) : (
-            <span className="player-name">{player.name}</span>
-          )}
+          <span className="player-name">{player.name}</span>
           {action?.allowed(player) && (
             <button
               type="button"
@@ -125,16 +117,25 @@ function PlayerList({ label, players, action, busy, onAction, onName }: ListProp
   );
 }
 
+/** Wen der Abschnitt zeigt: vor dem Start alle, danach nur dem Ersteller die, bei denen er etwas tun kann. */
+function shownPlayers(players: ListedPlayer[], creatorId: string, started: boolean, manage: boolean) {
+  const removed = players.filter((player) => player.removed);
+  const listed = players.filter((player) => !player.removed && !(started && player.userId === creatorId));
+  return { listed, removed, showList: !started || (manage && listed.length + removed.length > 0) };
+}
+
 /**
  * Abschnitt „Mitspieler“ (Issue #37): Alle sehen die Anzeigenamen; der Ersteller entfernt mit Rückfrage und lässt unter
- * „Entfernt“ wieder zu, die übrigen treten mit Rückfrage aus. Nach dem Spielende nur noch die Namen. Nach dem Start
- * öffnet ein Tipp auf einen anderen Namen dessen Brett (#6).
+ * „Entfernt“ wieder zu, die übrigen treten mit Rückfrage aus. Nach dem Start (Issue 132) stehen die Namen in der
+ * Rangliste; dann sieht nur noch der Ersteller den Abschnitt, als „Mitspieler verwalten“ und nur mit denen, bei denen er
+ * etwas tun kann. Nach dem Spielende fehlt er ganz.
  */
 export function PlayersSection(props: Props) {
-  const { userId, creatorId, ended, onShowBoard } = props;
+  const { userId, creatorId, started, ended } = props;
   const { players, message, busy, remove, readmit, leave } = usePlayerActions(props);
   const manage = userId === creatorId && !ended;
-  const removed = players.filter((player) => player.removed);
+  const { listed, removed, showList } = shownPlayers(players, creatorId, started, manage);
+  const label = started ? 'Mitspieler verwalten' : 'Mitspieler';
   const removeAction = {
     text: 'Entfernen',
     spoken: (name: string) => `${name} entfernen`,
@@ -146,36 +147,29 @@ export function PlayersSection(props: Props) {
     spoken: (name: string) => `${name} wieder zulassen`,
     allowed: () => true,
   };
+  const error = message && (
+    <p className="message" role="alert">
+      {message}
+    </p>
+  );
   return (
     <>
-      <Eyebrow>Mitspieler</Eyebrow>
-      <section className="card">
-        <PlayerList
-          label="Mitspieler"
-          players={players.filter((player) => !player.removed)}
-          action={manage ? removeAction : undefined}
-          busy={busy}
-          onAction={remove}
-          onName={onShowBoard ? { allowed: (player) => player.userId !== userId, open: onShowBoard } : undefined}
-        />
-        {removed.length > 0 && (
-          <>
-            <h2 className="player-list-heading">Entfernt</h2>
-            <PlayerList
-              label="Entfernt"
-              players={removed}
-              action={manage ? readmitAction : undefined}
-              busy={busy}
-              onAction={readmit}
-            />
-          </>
-        )}
-        {message && (
-          <p className="message" role="alert">
-            {message}
-          </p>
-        )}
-      </section>
+      {showList && (
+        <>
+          <Eyebrow>{label}</Eyebrow>
+          <section className="card">
+            <PlayerList label={label} players={listed} action={manage ? removeAction : undefined} busy={busy} onAction={remove} />
+            {removed.length > 0 && (
+              <>
+                <h2 className="player-list-heading">Entfernt</h2>
+                <PlayerList label="Entfernt" players={removed} action={manage ? readmitAction : undefined} busy={busy} onAction={readmit} />
+              </>
+            )}
+            {error}
+          </section>
+        </>
+      )}
+      {!showList && error}
       {userId !== creatorId && !ended && (
         <button type="button" className="danger leave" disabled={busy} onClick={leave}>
           Austreten

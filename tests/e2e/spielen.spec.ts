@@ -18,6 +18,7 @@ import {
   uniqueEmail,
   type TaskRow,
 } from '../support/local-supabase';
+import { openTab } from '../support/tabs';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const GLÜHWEIN = 'Glühwein getrunken';
@@ -265,13 +266,14 @@ test.describe('abhaken', () => {
 });
 
 test.describe('Bretter der anderen und Korrekturen', () => {
-  test('S7 Anna tippt in der Mitspielerliste auf Ben: „Brett von Ben“ mit seinen Haken, nur lesend', { tag: '@chromium' }, async ({ page }) => {
+  test('S7 Anna tippt in der Rangliste auf Ben: „Brett von Ben“ mit seinen Haken, nur lesend', { tag: '@chromium' }, async ({ page }) => {
     const { gameId } = await annaInRunningGame(page);
     const benId = await createAccount(uniqueEmail('ben'), 'Ben');
     await addPlayer(gameId, benId);
     await checkFor(gameId, benId, GLÜHWEIN);
     await openGame(page);
-    await page.getByRole('list', { name: 'Mitspieler' }).getByRole('button', { name: 'Ben' }).click();
+    await openTab(page, 'Rangliste');
+    await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: 'Ben' }).click();
     await expect(page.getByRole('heading', { name: 'Brett von Ben' })).toBeVisible();
     await expect(page.getByText('1 von 25 erledigt')).toBeVisible();
     await cellWith(page, GLÜHWEIN).click();
@@ -283,6 +285,7 @@ test.describe('Bretter der anderen und Korrekturen', () => {
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(page.getByText('2 von 25 erledigt')).toBeVisible();
     await page.getByRole('button', { name: 'Zurück' }).click();
+    await openTab(page, 'Brett');
     await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
   });
 

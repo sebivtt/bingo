@@ -9,7 +9,6 @@ import {
 } from '../lib/bingoRules';
 import { gameStatus, type Game } from '../lib/gameRules';
 import { loadStandings } from '../lib/standings';
-import { Eyebrow } from './Layout';
 
 /**
  * Hält die Rangliste; `refresh` lädt sie neu (nach einem eigenen Haken, nach dem Entfernen und beim Zurückkehren in die
@@ -55,33 +54,28 @@ export function ResultCard({ game, standings }: { game: Game; standings: Standin
 
 type RankingProps = { standings: Standing[]; userId: string; onShowBoard: (player: Standing) => void };
 
-/** Abschnitt „Rangliste“ (SPL-04): eigene Zeile hervorgehoben; ein Tipp auf einen anderen Namen öffnet dessen Brett. */
-export function RankingSection({ standings, userId, onShowBoard }: RankingProps) {
+/** Der Reiter „Rangliste“ (SPL-04) mit allen Mitspielern: eigene Zeile hervorgehoben; ein Tipp auf einen anderen Namen öffnet dessen Brett. */
+export function RankingCard({ standings, userId, onShowBoard }: RankingProps) {
   return (
-    <>
-      <Eyebrow>
-        <span id="ranking-title">Rangliste</span>
-      </Eyebrow>
-      <section className="card">
-        {/* Die Plätze stehen im Text, weil bei Gleichstand zwei Personen denselben haben. */}
-        <ul className="ranking" aria-labelledby="ranking-title">
-          {standings.map((standing) => (
-            <li key={standing.userId} className={standing.userId === userId ? 'own' : undefined}>
-              <span className="ranking-place">{standing.place}. </span>
-              <span className="ranking-player">
-                {standing.userId === userId ? (
-                  <span className="player-name">{standing.name}</span>
-                ) : (
-                  <button type="button" className="player-name player-board-link" onClick={() => onShowBoard(standing)}>
-                    {standing.name}
-                  </button>
-                )}
-                <span className="ranking-details"> · {standingDetails(standing)}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
+    <section className="card">
+      {/* Die Plätze stehen im Text, weil bei Gleichstand zwei Personen denselben haben. */}
+      <ul className="ranking" aria-label="Rangliste">
+        {standings.map((standing) => (
+          <li key={standing.userId} className={standing.userId === userId ? 'own' : undefined}>
+            <span className="ranking-place">{standing.place}. </span>
+            <span className="ranking-player">
+              {standing.userId === userId ? (
+                <span className="player-name">{standing.name}</span>
+              ) : (
+                <button type="button" className="player-name player-board-link" onClick={() => onShowBoard(standing)}>
+                  {standing.name}
+                </button>
+              )}
+              <span className="ranking-details"> · {standingDetails(standing)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

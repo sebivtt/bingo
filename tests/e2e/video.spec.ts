@@ -22,6 +22,7 @@ import {
 } from '../support/local-supabase';
 import { LOCATION_MARK, cameraPhoto } from '../support/photo';
 import { needsLibraryVideo, needsRecording } from '../support/video-support';
+import { openTab } from '../support/tabs';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
 const test = base.extend({ serviceWorkers: 'block' });
@@ -114,7 +115,7 @@ const card = (page: Page) => page.getByRole('dialog', { name: 'Feld 1' });
 const recorder = (page: Page) => page.getByRole('dialog', { name: 'Video aufnehmen' });
 const viewer = (page: Page) => page.getByRole('dialog').filter({ has: page.locator('video') });
 const thumb = (page: Page) => card(page).getByRole('button', { name: `Video zu ‚${RUECKWAERTS}‘ abspielen` });
-const feed = (page: Page) => page.getByRole('region', { name: 'Verlauf' });
+const feed = (page: Page) => page.getByRole('tabpanel', { name: 'Verlauf' });
 
 async function choose(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, button = 'Aus Mediathek wählen') {
   const chooser = page.waitForEvent('filechooser');
@@ -164,8 +165,10 @@ test.describe('Ben nimmt in der App auf', () => {
     await recorder(page).getByRole('button', { name: 'Verwenden' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(cell(page)).toHaveAccessibleName(/erledigt/);
+    await openTab(page, 'Verlauf');
     await expect(feed(page).getByRole('listitem').first()).toContainText(`Ben hat ‚${RUECKWAERTS}‘ geschafft`);
     await expect(feed(page).getByRole('listitem').first()).toContainText(/0:0[23]/);
+    await openTab(page, 'Brett');
     expect(await filesOf(gameId)).toHaveLength(2);
     await cell(page).click();
     await expect(card(page).getByText('Erledigt', { exact: true })).toBeVisible();
@@ -208,6 +211,8 @@ test.describe('Ben nimmt in der App auf', () => {
     await expect(recorder(page).getByText('0:02 / 0:30')).toBeVisible();
     await expect(recorder(page).getByRole('button', { name: 'Verwenden' })).toBeVisible({ timeout: 40_000 });
     await recorder(page).getByRole('button', { name: 'Verwenden' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await openTab(page, 'Verlauf');
     await expect(feed(page).getByRole('listitem').first()).toContainText('0:30');
   });
 
@@ -368,6 +373,7 @@ test.describe('Ben wählt aus der Mediathek', () => {
     await expect(card(page).getByText(`Video löschen und Haken bei ‚${RUECKWAERTS}‘ zurücknehmen?`)).toBeVisible();
     await card(page).getByRole('button', { name: 'Löschen' }).click();
     await expect(page.getByText('0 von 9 erledigt')).toBeVisible();
+    await openTab(page, 'Verlauf');
     await expect(feed(page).getByText('Noch nichts geschafft. Los geht’s!')).toBeVisible();
     await expect.poll(() => filesOf(gameId)).toEqual([]);
   });
@@ -498,6 +504,7 @@ test.describe('die anderen', () => {
     const loaded: string[] = [];
     page.on('request', (request) => void (request.url().includes('/object/sign/evidence-videos/') && loaded.push(request.url())));
     await openGame(page);
+    await openTab(page, 'Verlauf');
     const button = feed(page).getByRole('button', { name: `Video zu ‚${RUECKWAERTS}‘ abspielen` });
     await expect(button).toContainText('0:25');
     await expect(page.locator('video')).toHaveCount(0);
@@ -517,6 +524,7 @@ test.describe('die anderen', () => {
     const { gameId, people } = await runningGame(page, 'Carla');
     await videoFrom(page, people.Ben, gameId);
     await openGame(page);
+    await openTab(page, 'Rangliste');
     await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: 'Ben' }).click();
     await cell(page).click();
     await expect(card(page).getByRole('button')).toHaveCount(2);
@@ -532,6 +540,7 @@ test.describe('die anderen', () => {
       await videoFrom(page, people.Ben, gameId);
       if (ended) await endGame(gameId);
       await openGame(page);
+      await openTab(page, 'Rangliste');
       await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: 'Ben' }).click();
       await cell(page).click();
       await card(page).getByRole('button', { name: 'Video entfernen' }).click();
