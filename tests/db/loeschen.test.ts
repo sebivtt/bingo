@@ -305,7 +305,7 @@ describe('Grenzfälle', () => {
     expect((await Anna.client.from('evidence').select('path, expired').eq('game_id', gameId)).data).toEqual([{ path: null, expired: false }]);
   });
 
-  it('gibt es nichts zu löschen, endet der Ablauf grün', () => {
-    expect(deleteExpired()).toMatchObject({ exitCode: 0 });
+  it('gibt es nichts zu löschen, endet der Ablauf grün; das öffentliche Protokoll sagt nur das (Prüfung, Befund 1)', () => {
+    expect(deleteExpired()).toEqual({ exitCode: 0, output: 'Nichts zu löschen.\n' });
   });
 });
