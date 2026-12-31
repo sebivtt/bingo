@@ -77,10 +77,16 @@ export async function correctTask(id: string, input: Omit<TaskInput, 'proofTypes
  * „Feld leeren“: löscht die Aufgabe; die Datenbank erlaubt das nur dem Ersteller und nur vor dem Start. `alreadyGone`: Sie
  * war schon weg, etwa auf einem anderen Gerät geleert; das ist kein Fehler, nur ist das Brett hier dann veraltet (Issue 60).
  */
-export async function deleteTask(id: string): Promise<{ error: ActionResult; alreadyGone: boolean }> {
+export async function deleteTask(gameId: string, id: string): Promise<{ error: ActionResult; alreadyGone: boolean }> {
   const { data, error: failed } = await runChange(() => supabase.from('tasks').delete().eq('id', id).select('id'));
   if (failed || data?.length) return { error: failed, alreadyGone: false };
-  const error = await unlessGone(MESSAGES.failed, () => supabase.from('tasks').select('id').eq('id', id).maybeSingle());
+  const error =
+    (await unlessGone(MESSAGES.failed, () => supabase.from('tasks').select('id').eq('id', id).maybeSingle())) ??
+    // Nach dem Start verbirgt die Datenbank Aufgaben unter „Nicht mehr auf dem Brett“ auch vor dem Ersteller; nicht zu
+    // finden heißt dann nicht geleert (Prüfung zu Issue 60, Befund 1).
+    (await unlessGone(MESSAGES.failed, () =>
+      supabase.from('games').select('id').eq('id', gameId).not('started_at', 'is', null).maybeSingle(),
+    ));
   return { error, alreadyGone: !error };
 }
 

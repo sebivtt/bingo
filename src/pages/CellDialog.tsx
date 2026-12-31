@@ -129,7 +129,7 @@ function useTaskForm(props: Props) {
 
   async function clear() {
     setBusy(true);
-    const { error, alreadyGone } = await deleteTask(id);
+    const { error, alreadyGone } = await deleteTask(props.gameId, id);
     setBusy(false);
     if (error) setMessage({ field: 'form', text: error });
     else props.onCleared(id, alreadyGone);
