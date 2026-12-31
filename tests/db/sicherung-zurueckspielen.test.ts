@@ -1,8 +1,10 @@
 // Probelauf (Issue #23, Szenarien S2, G2, G6): Eine Sicherung aus der lokalen Datenbank, nur mit erfundenen Konten, kommt in
 // eine eigene, leere Datenbank auf demselben Rechner; danach meldet sich Anna dort an und sieht dieselben Spiele.
 // Startet dafür eine zweite Supabase (tests/support/empty-supabase.ts), das dauert je nach Rechner bis zu ein paar Minuten.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { connect, createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -23,6 +25,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { runSql } from '../support/sign-in';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 600_000 });
 
@@ -67,6 +70,34 @@ function restore(args: string[], databaseUrl = empty.DB_URL) {
   return { exitCode: result.status, output: result.stdout + result.stderr };
 }
 
+/** Dasselbe, aber die Verbindung zur Datenbank reißt ab, sobald `command` dort angekommen ist. */
+async function restoreCutAt(command: string, args: string[]) {
+  const relay = createServer((phone) => {
+    const database = connect(Number(new URL(empty.DB_URL).port), '127.0.0.1');
+    for (const socket of [phone, database]) socket.on('error', () => undefined);
+    database.pipe(phone);
+    phone.on('data', (chunk: Buffer) => {
+      const last = chunk.includes(command);
+      if (last) database.unpipe(phone);
+      database.write(chunk);
+      // Die Datenbank führt den Befehl noch aus, nur die Antwort kommt nicht mehr an.
+      if (last) phone.destroy();
+      if (last) setTimeout(() => database.destroy(), 500);
+    });
+  });
+  relay.listen(0, '127.0.0.1');
+  await once(relay, 'listening');
+  const url = new URL(empty.DB_URL);
+  url.port = String((relay.address() as AddressInfo).port);
+  const child = spawn(process.execPath, ['scripts/restore-backup.ts', ...args], { env: { ...process.env, SUPABASE_DB_URL: url.href } });
+  let output = '';
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  const [exitCode] = (await once(child, 'close')) as [number];
+  relay.close();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  return { exitCode, output };
+}
+
 /** Eine veränderte Fassung der Sicherung als Datei. */
 function variant(name: string, change: Partial<Backup>) {
   const path = join(folder, name);
@@ -76,6 +107,18 @@ function variant(name: string, change: Partial<Backup>) {
 
 const counts = async () =>
   (await target.query('select (select count(*)::int from auth.users) as accounts, (select count(*)::int from public.games) as games')).rows[0] as { accounts: number; games: number };
+
+/** Was sonst fehlte: ein Foto, eine offene Anfrage, jemand Entferntes und eine verschickte Erinnerung. */
+async function addRareRows(annaId: string, tomId: string) {
+  const cell = (row: number) => `select b.game_id, b.user_id, b.task_id from public.board_cells b where b.game_id = $1 and b.user_id = $2 and b.row_index = ${row} order by b.column_index limit 1`;
+  const add = (sql: string, values: unknown[]) => runSql(sql, values, { skipTriggers: true });
+  await add(`insert into public.evidence (game_id, user_id, task_id, path)
+    select c.game_id, c.user_id, c.task_id, concat_ws('/', c.game_id, c.user_id, c.task_id, gen_random_uuid()) || '.jpg' from (${cell(0)}) c`, [gameId, annaId]);
+  await add(`insert into public.confirmation_requests (id, game_id, user_id, task_id, witness_id, requested_at, arrived_at, status)
+    select gen_random_uuid(), c.game_id, c.user_id, c.task_id, $3, now(), now(), 'open' from (${cell(1)}) c`, [gameId, annaId, tomId]);
+  await add('insert into public.removed_players (game_id, user_id) values ($1, $2)', [gameId, await createAccount(uniqueEmail('ben'), 'Ben')]);
+  await add("insert into public.reminder_mails (game_id, user_id, kind) values ($1, $2, 'ended')", [gameId, annaId]);
+}
 
 beforeAll(async () => {
   const [annaEmail, tomEmail] = [uniqueEmail('anna'), uniqueEmail('tom')];
@@ -91,6 +134,7 @@ beforeAll(async () => {
     const { error } = await client.rpc('check_cell', { task: task_id });
     if (error) throw error;
   }
+  await addRareRows(annaId, tomId);
   const { data } = await client.auth.getSession();
   anna = { id: annaId, email: annaEmail, before: await whatSheSees(client, annaId), session: data.session! };
   const made = await backupFile();
@@ -126,6 +170,25 @@ describe('abgelehnt, ohne etwas zu ändern', () => {
     expect(await counts()).toEqual({ accounts: 0, games: 0 });
   });
 
+  it('bei einer unlesbaren Adresse oder einem falschen Passwort, und sagt, woran es liegt (Prüfung, Befund 3)', () => {
+    const real = variant('echt2.json.gz', { project: 'echteechteechteechte' });
+    const special = restore([real], 'postgresql://postgres.echteechteechteechte:a#b/c@aws-0-eu-central-1.pooler.supabase.com:5432/postgres');
+    expect(special.exitCode).toBe(1);
+    expect(special.output).toContain('Adresse');
+    expect(special.output).not.toContain('gehört nicht');
+    const password = restore([file], empty.DB_URL.replace(':postgres@', ':falsch@'));
+    expect(password.exitCode).toBe(1);
+    expect(password.output).toContain('Passwort');
+  });
+
+  it('reißt die Verbindung mittendrin ab, ist nichts geändert, und das steht verständlich da (Prüfung, Befund 1)', async () => {
+    const run = await restoreCutAt('insert into auth.identities', [file]);
+    expect(run.exitCode).toBe(1);
+    expect(run.output).toContain('nichts geändert');
+    expect(run.output).not.toContain('Unhandled');
+    expect(await counts()).toEqual({ accounts: 0, games: 0 });
+  });
+
   it('scheitert ein Teil, bleibt die Datenbank ganz, wie sie war', async () => {
     const orphan = { ...backup.tables.players![0], user_id: '00000000-0000-4000-8000-000000000000' };
     const broken = variant('kaputt.json.gz', { tables: { ...backup.tables, players: [...backup.tables.players!, orphan] } });
@@ -153,7 +216,10 @@ describe('zurückgespielt', () => {
     const { rows } = await target.query<{ again: Backup }>("select public.create_backup('lokal') as again");
     const sorted = (entries: unknown[]) => entries.map((entry) => JSON.stringify(entry)).sort();
     expect(sorted(rows[0]!.again.accounts)).toEqual(sorted(backup.accounts));
-    for (const [name, entries] of Object.entries(backup.tables)) expect(sorted(rows[0]!.again.tables[name]!), name).toEqual(sorted(entries));
+    for (const [name, entries] of Object.entries(backup.tables)) {
+      expect(entries.length, `${name} ist nicht leer`).toBeGreaterThan(0);
+      expect(sorted(rows[0]!.again.tables[name]!), name).toEqual(sorted(entries));
+    }
   });
 
   it('G6 bisherige Anmeldungen gelten nicht mehr', async () => {
@@ -181,6 +247,9 @@ describe('eine Datenbank, in der schon etwas steht', () => {
     const run = restore([file]);
     expect(run.exitCode).toBe(1);
     expect(run.output).toContain('--ersetzen');
+    // Damit vorher auffällt, wenn es die falsche Datei ist (Prüfung, Befund 4).
+    expect(run.output).toContain(`${backup.accounts.length} Konten, ${backup.tables.games!.length} Spiele`);
+    expect(run.output).toContain(`${before.accounts} Konten, ${before.games} Spiele`);
     expect(await counts()).toEqual(before);
   });
 
@@ -192,6 +261,15 @@ describe('eine Datenbank, in der schon etwas steht', () => {
     expect((await clientFor().auth.refreshSession({ refresh_token: refreshToken })).data.session).toBeNull();
     const again = await signInThere(anna.email);
     expect(await whatSheSees(again.client, again.userId)).toEqual(anna.before);
+  });
+
+  it('reißt die Verbindung ganz am Ende ab, behauptet das Programm nicht, es sei nichts geändert (Prüfung, Befund 1)', async () => {
+    await target.query('delete from public.games');
+    const run = await restoreCutAt('commit', [file, '--ersetzen']);
+    expect(run.exitCode).toBe(1);
+    expect(run.output).toContain('Unklar');
+    expect(run.output).not.toMatch(/nichts geändert|Unhandled/);
+    expect((await counts()).games).toBe(backup.tables.games!.length);
   });
 
   it('scheitert das Ersetzen, bleibt alles, was da war', async () => {
