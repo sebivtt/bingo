@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { checkReason, requestLine, type OpenRequest } from '../lib/confirmationRules';
 import { confirmRequest, loadOpenRequests, rejectRequest, whyRequestIsGone, type ConfirmationResult } from '../lib/confirmations';
+import { onReconnect } from '../lib/connection';
 import { ActionMessage, useAction } from './CardActions';
 import { Eyebrow } from './Layout';
 
@@ -48,19 +49,23 @@ export function ConfirmationRequests({ requests, showGame, onDone, tapped = null
   const [done, setDone] = useState<string[]>([]);
   const titleId = useId();
   const section = useRef<HTMLElement>(null);
-  const [waitedAtFirst] = useState(() => requests.some((request) => request.id === tapped));
+  const waiting = requests.some((request) => request.id === tapped);
   const open = requests.filter((request) => !done.includes(request.id));
   useEffect(() => {
-    if (tapped === null || waitedAtFirst) return undefined;
+    if (tapped === null || waiting) return undefined;
     let active = true;
-    void whyRequestIsGone(tapped).then((reason) => active && reason && setNotice(reason));
+    const ask = () => void whyRequestIsGone(tapped).then((reason) => active && reason && setNotice(reason));
+    ask();
+    // Ohne Netz getippt: Die Antwort kommt erst, wenn es zurück ist (Prüfung zu #118, Befund M1).
+    const unsubscribe = onReconnect(ask);
     return () => {
       active = false;
+      unsubscribe();
     };
-  }, [tapped, waitedAtFirst]);
+  }, [tapped, waiting]);
   useEffect(() => {
     if (tapped !== null) section.current?.scrollIntoView({ block: 'nearest' });
-  }, [tapped, notice]);
+  }, [tapped, notice, waiting]);
   if (open.length === 0 && !notice) return null;
   return (
     <section ref={section} aria-labelledby={titleId}>

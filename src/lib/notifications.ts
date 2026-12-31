@@ -134,17 +134,17 @@ export async function saveSwitch(gameId: string, userId: string, name: keyof Not
   return (await runChange(() => supabase.from('notification_settings').upsert(row))).error;
 }
 
-/** Wer die Frage auf der Startseite auf diesem Gerät zuletzt beantwortet hat. */
-const ANSWERED_KEY = 'bingo.notifications-question-answered-by';
+/** Dass eine Person die Frage auf der Startseite auf diesem Gerät beantwortet hat; je Person ein Eintrag. */
+const answeredKey = (userId: string) => `bingo.notifications-question-answered.${userId}`;
 
 /** Gilt, solange die App offen ist, auch wenn der Speicher des Geräts gesperrt ist. */
-let answeredWhileOpen: string | null = null;
+const answeredWhileOpen = new Set<string>();
 
 /** Ob diese Person die Frage auf diesem Gerät schon beantwortet hat (G74). */
 export function questionAnswered(userId: string): boolean {
-  if (answeredWhileOpen === userId) return true;
+  if (answeredWhileOpen.has(userId)) return true;
   try {
-    return localStorage.getItem(ANSWERED_KEY) === userId;
+    return localStorage.getItem(answeredKey(userId)) !== null;
   } catch {
     // Speicher gesperrt: Dann kommt die Frage beim nächsten Öffnen eben noch einmal.
     return false;
@@ -153,24 +153,35 @@ export function questionAnswered(userId: string): boolean {
 
 /** Merkt sich, dass die Frage beantwortet ist, mit „Später“ oder im Fenster des iPhones. */
 export function rememberAnswer(userId: string) {
-  answeredWhileOpen = userId;
+  answeredWhileOpen.add(userId);
   try {
-    localStorage.setItem(ANSWERED_KEY, userId);
+    localStorage.setItem(answeredKey(userId), 'yes');
   } catch {
     // Ohne Speicher bleibt sie weg, bis die App neu geöffnet wird.
   }
 }
 
+/** So lange wartet die Startseite höchstens auf die Frage; sonst kommt sie beim nächsten Mal. */
+const QUESTION_PATIENCE_MS = 1000;
+
 /**
  * Der öffentliche Schlüssel, falls die Startseite fragen soll, sonst `null` (G74). Die Datenbank fragt sie nur, solange die
- * Antwort auf diesem Gerät noch aussteht. Eine Störung hier kostet nur die Frage, nie die Startseite.
+ * Antwort auf diesem Gerät noch aussteht. Lädt mit der Startseite statt danach, damit beim Antippen nichts verrutscht; eine
+ * Störung oder langsames Netz kostet aber nur die Frage, nie die Startseite.
  */
-export async function keyForQuestion(userId: string, games: Game[]): Promise<string | null> {
+export function keyForQuestion(userId: string, games: Game[]): Promise<string | null> {
   const game = gameForQuestion(games, new Date());
-  if (!game || !thisDevice().standalone || questionAnswered(userId)) return null;
-  const publicKey = (await loadNotificationSettings(game.id)).settings?.publicKey;
+  if (!game || !thisDevice().standalone || questionAnswered(userId)) return Promise.resolve(null);
+  const tooLate = new Promise<null>((resolve) => setTimeout(() => resolve(null), QUESTION_PATIENCE_MS));
+  return Promise.race([openQuestion(userId, game.id).catch(() => null), tooLate]);
+}
+
+async function openQuestion(userId: string, gameId: string): Promise<string | null> {
+  const publicKey = (await loadNotificationSettings(gameId)).settings?.publicKey;
   if (!publicKey) return null;
-  const step = await loadNotificationStep(userId, publicKey).catch(() => null);
+  const step = await loadNotificationStep(userId, publicKey);
+  // Im Spiel schon eingeschaltet oder abgelehnt: Auch das ist eine Antwort.
+  if (step === 'on' || step === 'denied') rememberAnswer(userId);
   return step === 'off' ? publicKey : null;
 }
 
