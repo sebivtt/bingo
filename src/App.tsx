@@ -36,14 +36,12 @@ type SessionState = { userId: string } | null | undefined | 'offline';
 
 /**
  * Merkt sich, wessen Stand ab jetzt gespeichert wird; ohne Anmeldung verschwindet alles Gespeicherte (#40, V45), und auf
- * diesem Gerät kommen keine Mitteilungen mehr an (Issue 117, V59).
+ * diesem Gerät kommen keine Mitteilungen für jemand anderen mehr an (Issue 117, V59, G63).
  */
 function stateOf(session: Session | null): SessionState {
   if (session) rememberFor(session.user.id);
-  else {
-    forgetSaved();
-    void forgetDevice();
-  }
+  else forgetSaved();
+  void forgetDevice(session?.user.id);
   return session && { userId: session.user.id };
 }
 

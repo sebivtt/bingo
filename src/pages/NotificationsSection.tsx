@@ -5,18 +5,19 @@ import { Switch } from './GameSettingsFields';
 import { Eyebrow } from './Layout';
 
 /** Der Zustand dieses Geräts; sieht beim Zurückkehren neu nach, etwa aus den Einstellungen des iPhones (G57). */
-function useNotificationStep(userId: string) {
+function useNotificationStep(userId: string, publicKey: string | null) {
   const [step, setStep] = useState<NotificationStep | null>(null);
   const [checks, setChecks] = useState(0);
   const check = () => setChecks((count) => count + 1);
   useEffect(() => {
+    if (!publicKey) return undefined;
     let active = true;
     // Lässt sich der Zustand nicht lesen, bleibt nur der Schalter stehen.
-    void loadNotificationStep(userId).then((next) => active && setStep(next), () => undefined);
+    void loadNotificationStep(userId, publicKey).then((next) => active && setStep(next), () => undefined);
     return () => {
       active = false;
     };
-  }, [userId, checks]);
+  }, [userId, publicKey, checks]);
   useEffect(() => {
     document.addEventListener('visibilitychange', check);
     return () => document.removeEventListener('visibilitychange', check);
@@ -32,11 +33,11 @@ type Props = { gameId: string; userId: string; settings: NotificationSettings };
  */
 export function NotificationsSection({ gameId, userId, settings }: Props) {
   const titleId = useId();
-  const { step, check } = useNotificationStep(userId);
   const [onStart, setOnStart] = useState(settings.onStart);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const { publicKey } = settings;
+  const { step, check } = useNotificationStep(userId, publicKey);
   if (!publicKey) return null;
 
   async function turnOn(key: string) {

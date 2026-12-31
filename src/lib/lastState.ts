@@ -49,7 +49,7 @@ export type GameParts = {
   feed: FeedPage;
   /** Letzter Tag der Fotos und Videos (#43); fehlt in einem Stand, den eine ältere Fassung gespeichert hat. */
   lastDay?: string | null;
-  /** „Meine Mitteilungen“ (Issue 117); fehlt ebenso in einem älteren Stand. */
+  /** „Meine Mitteilungen“ (Issue 117); fehlt ebenso in einem älteren Stand und wenn nur sie sich nicht laden ließen. */
   notifications?: NotificationSettings | null;
 };
 
@@ -133,7 +133,8 @@ async function loadWholeGameOnce(gameId: string, userId: string): Promise<Result
     loadDeadline(gameId),
     loadNotificationSettings(gameId),
   ]);
-  const failed = firstError([result, tasks, board, invite, players, ranking, open, feed, expiry, notifications]);
+  // Ohne `notifications`: Scheitern nur die Mitteilungen, fehlt ihr Abschnitt, aber gespielt wird weiter (Issue 117, M3).
+  const failed = firstError([result, tasks, board, invite, players, ranking, open, feed, expiry]);
   if (failed || !result.game) return { data: null, error: failed };
   const parts = {
     tasks: tasks.tasks,

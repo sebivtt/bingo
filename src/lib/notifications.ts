@@ -43,9 +43,20 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   return (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()) ?? null;
 }
 
+const bytesOf = (key: string) =>
+  Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (character) => character.charCodeAt(0));
+
+/** Ob die Zustelladresse zum jetzigen Schlüssel gehört; mit einem alten nimmt Apple von Bingo nichts mehr an (Prüfung, M2). */
+function belongsTo(subscription: PushSubscription, publicKey: string): boolean {
+  const given = subscription.options.applicationServerKey;
+  // Nennt der Browser den Schlüssel nicht, ist nichts zu vergleichen.
+  return !given || String(new Uint8Array(given)) === String(bytesOf(publicKey));
+}
+
 /** Was der Abschnitt auf diesem Gerät gerade anbietet. */
-export async function loadNotificationStep(userId: string): Promise<NotificationStep> {
-  const registered = storedOwner() === userId && (await currentSubscription()) !== null;
+export async function loadNotificationStep(userId: string, publicKey: string): Promise<NotificationStep> {
+  const subscription = storedOwner() === userId ? await currentSubscription() : null;
+  const registered = subscription !== null && belongsTo(subscription, publicKey);
   return notificationStep({ ...thisDevice(), supported: supported(), permission: supported() ? Notification.permission : 'default', registered });
 }
 
@@ -53,9 +64,6 @@ function register(subscription: PushSubscription): Promise<{ error: ActionResult
   const { endpoint, keys } = subscription.toJSON();
   return run(() => supabase.rpc('register_device', { device_endpoint: endpoint, device_key: keys?.p256dh, device_secret: keys?.auth }));
 }
-
-const bytesOf = (key: string) =>
-  Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (character) => character.charCodeAt(0));
 
 /** Fragt das iPhone und trägt das Gerät ein (S81); ein „Nein“ dort ist kein Fehler, dann ändert sich nur der Hinweis. */
 export async function enableNotifications(userId: string, publicKey: string): Promise<ActionResult> {
@@ -67,8 +75,11 @@ export async function enableNotifications(userId: string, publicKey: string): Pr
     if (!(await navigator.serviceWorker.getRegistration())) return MESSAGES.failed;
     const { pushManager } = await navigator.serviceWorker.ready;
     const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOf(publicKey) });
+    // Schon jetzt merken, wem sie gehört; sonst räumte ein Erneuern der Anmeldung sie gleich wieder weg.
+    storeOwner(userId);
     const { error } = await register(subscription);
-    if (!error) storeOwner(userId);
+    // Vielleicht ging nur die Antwort verloren: Dann soll hier trotzdem nichts ankommen, was niemand abschalten kann.
+    if (error) await forgetDevice();
     return error;
   } catch (error) {
     return messageFor(error, MESSAGES.failed);
@@ -87,11 +98,13 @@ export async function refreshDevice(userId: string): Promise<void> {
 }
 
 /**
- * Nach dem Abmelden: löst die Zustelladresse auf dem Gerät auf. In der Datenbank löscht sie das Abmelden selbst; ohne Netz
- * erfährt Bingo es erst von Apple, und bis dahin käme hier trotzdem nichts mehr an (G62).
+ * Löst die Zustelladresse auf dem Gerät auf, außer sie gehört `keepFor`: nach dem Abmelden und beim Wechsel des Kontos. In
+ * der Datenbank löscht sie das Abmelden selbst; sonst erfährt Bingo es von Apple, und bis dahin käme hier trotzdem nichts
+ * mehr an (G62). Sieht immer selbst nach, statt sich auf Gemerktes zu verlassen: So verschwindet auch ein Rest, und was
+ * einmal scheitert, versucht das nächste Öffnen ohne Anmeldung wieder.
  */
-export async function forgetDevice(): Promise<void> {
-  if (storedOwner() === null) return;
+export async function forgetDevice(keepFor: string | null = null): Promise<void> {
+  if (keepFor !== null && storedOwner() === keepFor) return;
   storeOwner(null);
   // Scheitert das Auflösen, gilt immer noch das Abmelden in der Datenbank.
   await (await currentSubscription().catch(() => null))?.unsubscribe().catch(() => false);

@@ -280,9 +280,21 @@ Jedes Projekt bekommt **eigene** Schlüssel; für das zweite alle Schritte neu m
    ```bash
    cd ~/Entwicklung/Bingo
    ```
-2. **Schlüssel erzeugen.** Zu sehen sind zwei Zeilen, „Öffentlich: …“ und „Geheim: …“. Das Fenster bis Schritt 6 offen lassen und den geheimen Schlüssel nirgends sonst ablegen. Fehlt die Datei, ist der Ordner nicht auf dem neuesten Stand; dann die KI fragen.
+2. **Schlüssel erzeugen,** in vier Befehlen. Der erste holt den neuesten Stand von GitHub; am Ende steht wieder die Eingabezeile:
+   ```bash
+   git fetch origin
+   ```
+   Der zweite wechselt dorthin; zu sehen ist eine Zeile mit „HEAD is now at …“. **Ist der Pull Request noch nicht übernommen,** statt `origin/main` hier `origin/claude/setze-117-um` schreiben:
+   ```bash
+   git switch --detach origin/main
+   ```
+   Der dritte erzeugt die Schlüssel. Zu sehen sind zwei Zeilen, „Öffentlich: …“ und „Geheim: …“. Das Fenster bis Schritt 6 offen lassen und den geheimen Schlüssel nirgends sonst ablegen:
    ```bash
    node scripts/notification-keys.ts
+   ```
+   Der vierte wechselt zurück; zu sehen ist „Switched to branch 'main'“:
+   ```bash
+   git switch main
    ```
 3. **Programm einsetzen:** https://supabase.com/dashboard → das Projekt → „Edge Functions“ → „Deploy a new function“ → „Via Editor“.
    1. Als Name genau `send-notifications` eintragen.
@@ -411,8 +423,8 @@ Jeden Mittag schaut die echte Datenbank nach, wer eine Erinnerung bekommt (#115)
 Startet ein Spiel, bekommen alle Mitspieler außer dem Ersteller eine Mitteilung, wenn sie das auf ihrem iPhone eingeschaltet haben (#117).
 
 - **Einrichten:** Schritt G unter „Einrichten“.
-- **Wer was bekommt:** Supabase (Frankfurt) verschlüsselt jede Mitteilung für das einzelne Gerät und gibt sie an Apple. Apple sieht die Zustelladresse des Geräts, dass Bingo der Absender ist, und den Zeitpunkt, aber nicht den Inhalt. GitHub, Cloudflare und Resend bekommen nichts davon.
-- **Wie lange:** Die Zustelladresse verschwindet mit dem Abmelden, mit dem Konto oder wenn Apple beim nächsten Versuch meldet, dass es das Gerät so nicht mehr gibt. Wartende Mitteilungen sind nach dem Verschicken gelöscht.
+- **Wer was bekommt:** Supabase (Frankfurt) verschlüsselt jede Mitteilung für das einzelne Gerät und gibt sie an Apple. Apple sieht die Zustelladresse des Geräts, dass Bingo der Absender ist, und den Zeitpunkt, aber nicht den Inhalt. GitHub, Cloudflare und Resend bekommen davon nichts. Nur die Schalter („Spielstart“ an oder aus) stehen in der nächtlichen Sicherung und liegen damit auch bei Cloudflare.
+- **Wie lange:** Die Zustelladresse verschwindet mit dem Abmelden, mit dem Konto oder wenn Apple beim nächsten Versuch meldet, dass es das Gerät so nicht mehr gibt. Wer Mitteilungen nur in den iPhone-Einstellungen ausschaltet und angemeldet bleibt, dessen Adresse bleibt also bis zum nächsten Versuch stehen. Wartende Mitteilungen sind nach dem Verschicken gelöscht.
 - **Nur iPhone und iPad:** Android würde über Google zugestellt; das ist nicht vereinbart (#117).
 - **Ändert sich das Programm** (`supabase/functions/send-notifications/index.ts`), übernimmt Supabase das nicht von selbst: Schritt G3 mit dem neuen Inhalt wiederholen (`send-notifications` öffnen → „Code“), in beiden Projekten. Die KI sagt es im Pull Request.
 - **Abschalten für alle:** im Projekt unter „SQL Editor“ `delete from vault.secrets where name like 'notifications_%';` ausführen. Danach geht nichts mehr hinaus, und der Abschnitt verschwindet aus der App; gespielt wird normal weiter. Wieder einschalten: Schritt G.
@@ -614,7 +626,7 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
   Danach mit Schritt F11 gleich eine neue Sicherung anlegen, nicht erst in der nächsten Nacht. Hilft das nicht, der KI den Link geben, nie eine Sicherung. Ist ein späterer Lauf grün, das Issue schließen.
 - **Mitteilungen kommen nicht an** (#117): Das Spiel selbst ist davon nie betroffen.
   - Nur bei einer Person: In der App vom Home-Bildschirm unten im Spiel nachsehen, was unter „Meine Mitteilungen“ steht, und ob der Schalter „Spielstart“ an ist. Auf dem iPhone außerdem „Einstellungen“ → „Mitteilungen“ → „Pisten-Bingo“ und den Fokus („Nicht stören“) prüfen. Der Ersteller bekommt zu seinem eigenen Start nie eine.
-  - Bei allen: Supabase → Projekt → „Edge Functions“ → `send-notifications` → „Logs“. Steht dort nichts: Schritt G3 und G4 prüfen (Name, `KENNUNG`, Schalter). „401“: `NOTIFICATION_SECRET` ist nicht das Geheimnis aus Schritt G4. „VAPID_KEY fehlt“ oder „unbrauchbar“: Schritt G5. „403 …“ oder „400 VapidPkHashMismatch“: Öffentlicher und geheimer Schlüssel gehören nicht zusammen; Schritt G2, G4 und G5 neu machen, danach schaltet jeder neu ein. „keine Antwort“ oder eine Zahl ab 500: Störung bei Apple. Sonst den Text der KI geben.
+  - Bei allen: Supabase → Projekt → „Edge Functions“ → `send-notifications` → „Logs“. Steht dort nichts: Schritt G3 bis G5 prüfen (Name, `KENNUNG`, Schalter, dasselbe Geheimnis an beiden Stellen; „401“ unter „Invocations“ heißt, dass es nicht dasselbe ist). „VAPID_KEY fehlt“ oder „unbrauchbar“: Schritt G5. „403 …“ oder „400 VapidPkHashMismatch“: Öffentlicher und geheimer Schlüssel gehören nicht zusammen; Schritt G2, G4 und G5 neu machen, danach schaltet jeder neu ein. „keine Antwort“ oder eine Zahl ab 500: Störung bei Apple. Sonst den Text der KI geben.
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet. Cloudflare → „Workers und Pages“ → `bingo` → „Einstellungen“ → „Domains und Routen“ → „Vorschau-URLs“ einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert beim Datenbankschritt:** meist schläft das Projekt (oben). Steht in der Meldung etwas von unbekannten Migrationen, hat ein nicht übernommener Pull Request die Testdatenbank verändert. Dann schreibt die KI eine SQL-Anweisung, die diese Änderung zurücknimmt, und Sebastian führt sie in Supabase im Projekt `bingo-test` unter „SQL Editor“ aus (nie in `bingo`).
 - **Regel für Migrationen:** Eine Migration, die schon in einem Pull Request hochgeladen wurde, wird nicht mehr geändert, auch nicht im selben Pull Request; Korrekturen kommen als neue Migration dazu. Sonst hat die Testdatenbank den alten Stand, weil sie die Migration schon kennt, und die Vorschau zeigt etwas anderes als später die echte App.
