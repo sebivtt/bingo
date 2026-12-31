@@ -9,10 +9,15 @@ export const COPY_MESSAGES = { copied: 'Kopie angelegt. Pass Titel und Enddatum 
 
 const SUFFIX = ' (Kopie)';
 
+/** So viele interne Zeichen erlaubt die Datenbank (`title_length`); ein Emoji besteht oft aus mehreren davon. */
+const STORED_MAX = 240;
+
 /** Titel der Kopie: „<Titel> (Kopie)“; ein langer Titel wird zwischen zwei sichtbaren Zeichen gekürzt, damit alles passt (G52). */
 export function copyTitle(title: string): string {
   const characters = [...new Intl.Segmenter('de', { granularity: 'grapheme' }).segment(title)].map(({ segment }) => segment);
-  return characters.slice(0, TITLE_MAX - textLength(SUFFIX)).join('').trimEnd() + SUFFIX;
+  const kept = characters.slice(0, TITLE_MAX - textLength(SUFFIX));
+  while ([...kept.join(''), ...SUFFIX].length > STORED_MAX) kept.pop();
+  return kept.join('').trimEnd() + SUFFIX;
 }
 
 /** Rückfrage vor dem Kopieren. */

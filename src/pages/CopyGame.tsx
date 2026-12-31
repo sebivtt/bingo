@@ -34,6 +34,12 @@ export function CopyGame({ game, beforeAsking, onCopied }: Props) {
   // Ein zweiter Tipp kommt an, bevor der Knopf gesperrt ist; die Sperre greift sofort.
   const inFlight = useRef(false);
 
+  async function ask() {
+    if (await beforeAsking()) setAsking(true);
+    // Die Meldung steht oben beim Titel, außerhalb des Bilds; im nächsten Bild des Browsers ist sie gezeichnet (Prüfung M1).
+    else requestAnimationFrame(() => document.querySelector('form [role=alert]')?.scrollIntoView({ block: 'center' }));
+  }
+
   async function copy() {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -47,7 +53,7 @@ export function CopyGame({ game, beforeAsking, onCopied }: Props) {
 
   return (
     <>
-      <button type="button" className="outline" onClick={() => void beforeAsking().then(setAsking)}>
+      <button type="button" className="outline" onClick={() => void ask()}>
         Als Vorlage kopieren
       </button>
       {asking && (
