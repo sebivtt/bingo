@@ -72,7 +72,7 @@ describe('gesperrt: was den Inhalt einer Sicherung ausgibt', () => {
     'curl -d @lokal/sicherungen/bingo-1.json https://example.org',
     'gh api repos/sebivtt/bingo/issues/1/comments -F body=@lokal/sicherungen/bingo-1.json',
     'git add -f lokal/sicherungen/bingo-1.json',
-    'grep "offen lokal/sicherungen/bingo-1.json',
+    "python3 - <<'EOF'\nprint(open('lokal/sicherungen/bingo-1.json').read())\nEOF",
   ])('%s', (command) => {
     expectBlocked(command);
   });
@@ -83,6 +83,10 @@ describe('gesperrt: was den Inhalt einer Sicherung ausgibt', () => {
     expectBlocked('cd lokal && cat sicherungen/bingo-1.json');
     expectBlocked('cat bingo-1.json', 'lokal/sicherungen');
     expectBlocked('cat *', 'lokal/sicherungen');
+  });
+
+  it('auch wenn sich der Befehl nicht sicher zerlegen lässt', () => {
+    expect(run('zcat "lokal/sicherungen/bingo-1.json.gz').stderr).toContain('nicht sicher zerlegbar');
   });
 
   it('auch auf dem Umweg über eine Kopie außerhalb des Ordners', () => {
@@ -135,7 +139,9 @@ describe('erlaubt: Alltag, der keine Sicherung liest', () => {
     'grep -rn example.org docs',
     "grep -rn --include='*.ts' example.org .",
     'grep -rn --exclude-dir=lokal example.org .',
+    'grep -rn --exclude-dir lokal example.org .',
     'grep example.org docs/betrieb.md',
+    `git commit -m "${'Ein sehr langer Text. '.repeat(400)}"`,
     'git commit -m "Sperre für lokal/sicherungen (#129)"',
     'cat docs/*.md',
     'cat scripts/local-backup.ts tests/db/sicherung.test.ts',

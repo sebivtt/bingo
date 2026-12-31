@@ -75,7 +75,7 @@ Je Befund: Datei und Zeile, konkreter Fehlerfall, kleinste Korrektur, ein Test, 
 
 ## Was die KI nie allein entscheidet oder tut
 
-- Pull Requests übernehmen, auf `main` oder mit Force pushen, `.env` lesen, Schutzregeln und Einstellungen des Repos auf GitHub ändern. `.claude/settings.json` und `.claude/hooks/sperren.py` sperren die gängigen Befehlsformen als Schutz vor Versehen. Eine Sperre nie umgehen, auch nicht nach einem Okay im Chat; Sebastian führt die Handlung selbst aus.
+- Pull Requests übernehmen, auf `main` oder mit Force pushen, `.env` lesen, Sicherungen in `lokal/sicherungen` lesen, Schutzregeln und Einstellungen des Repos auf GitHub ändern. `.claude/settings.json` und `.claude/hooks/sperren.py` sperren die gängigen Befehlsformen als Schutz vor Versehen. Eine Sperre nie umgehen, auch nicht nach einem Okay im Chat; Sebastian führt die Handlung selbst aus.
 - Konten anlegen, Bezahlstufen buchen, Einstellungen bei Supabase, beim Hosting oder beim Mailversand im Betrieb ändern, Produktionsdaten ändern.
 - Änderungen an `docs/anforderungen.md` ohne Sebastians Zustimmung. In `docs/entscheidungen.md` werden bestehende Einträge nie geändert; neue kommen im Pull Request dazu, ersetzt einer einen älteren, nennt er ihn.
 - Neue Pakete ohne Begründung (`CONTRIBUTING.md`, Abschnitt „Abhängigkeiten“).

@@ -5,8 +5,8 @@ und übergibt den Befehl als JSON auf der Standardeingabe. Exit 2 weist den Befe
 führt ihn dann nicht aus und zeigt der KI die Meldung. Exit 0 lässt ihn durch.
 
 Abgewiesen wird, was allein Sebastian tut: Pull Request übernehmen, auf `main` oder mit Force
-hochladen, `.env` lesen, Schutzregeln und Einstellungen eines Repos auf GitHub ändern; lesen darf
-die KI sie. Geprüft wird nach Wirkung, nicht nach Wortlaut:
+hochladen, `.env` lesen, Sicherungen in `lokal/sicherungen` lesen, Schutzregeln und Einstellungen
+eines Repos auf GitHub ändern; ansehen darf die KI diese Regeln. Geprüft wird nach Wirkung, nicht nach Wortlaut:
 Die Befehlskette wird in ihre Teile zerlegt, und je Teil zählt, was Git oder `gh` tatsächlich tun
 würden. `git push origin feature/main-menu` geht also durch, `git push origin HEAD:refs/heads/main`
 nicht. Das ist ein Schutz vor Versehen und Gewohnheit, keiner gegen absichtliches Verschleiern
@@ -16,8 +16,12 @@ Bei `.env` gilt eine Erlaubtliste: Ein Befehl, der `.env` als Datei nennt, geht 
 wenn er nachsieht, ob die Datei da ist, `git check-ignore` aufruft oder `.env` aus der Vorlage
 anlegt; `.env` nur als Text oder als Suchmuster in Anführungszeichen nennt sie nicht.
 
+Für die Sicherungen in `lokal/sicherungen` gilt ebenso eine Erlaubtliste: Anlegen, Zurückspielen,
+Einpacken und Löschen nach `docs/betrieb.md` und Nachsehen, welche Dateien da sind. Eine Kopie
+außerhalb des Ordners, etwa in „Downloads“, erkennt der Prüfschritt nicht.
+
 Was sich nicht sicher zerlegen lässt (offenes Anführungszeichen, Ziel aus `$(…)` oder Variable,
-Inhalt aus einer Datei) und `git`, `gh` oder `.env` betrifft, wird abgewiesen. Scheitert der
+Inhalt aus einer Datei) und `git`, `gh`, `.env` oder die Sicherungen betrifft, wird abgewiesen. Scheitert der
 Prüfschritt selbst, macht `|| exit 2` im Befehl in `.claude/settings.json` daraus eine Abweisung,
 auch bei Fehlern, die Python vor `main()` meldet (Syntaxfehler, fehlende Datei, kein `python3`).
 Nur Python-Standardbibliothek, damit der Prüfschritt ohne eingerichtete Umgebung läuft.
@@ -43,8 +47,17 @@ ENV = (
     "[ -f .env ], stat .env, git check-ignore .env), oder .env aus der Vorlage anlegen "
     "(cp .env.example .env, auch in einem anderen Ordner)."
 )
+BACKUP = (
+    "Ohne den Inhalt zu lesen geht es weiter, vom Ordner des Projekts aus: npm run db:backup, npm run db:restore -- <datei>, "
+    "ls, test -f, mkdir, gzip <datei>, rm. Eine Suche durch das ganze Projekt geht mit --exclude-dir=lokal, "
+    "ein Text, der den Ordner nur nennt, als Datei."
+)
 PROTECTED_BRANCH = "main"
-MENTIONS = re.compile(r"\bgit\b|\bgh\b|\.env")
+PROJECT = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+BACKUP_FOLDER = os.path.join(PROJECT, "lokal", "sicherungen")
+# Ohne Rücksicht auf Groß- und Kleinschreibung, wie der Mac Dateinamen liest.
+BACKUP_MENTION = re.compile(r"(?<![\w.-])lokal/+(\./+)*sicherungen(?![\w.-])", re.IGNORECASE)
+MENTIONS = re.compile(rf"\bgit\b|\bgh\b|\.env|(?i:{BACKUP_MENTION.pattern})")
 
 
 class Blocked(Exception):
@@ -352,6 +365,8 @@ def check(command, cwd, feeds=False):
         if MENTIONS.search(command):
             raise Blocked(f"Befehl nicht sicher zerlegbar ({error})", SIMPLE) from error
         return
+    if BACKUP_MENTION.search(command) and any(_reads_code(words) for words in segments):
+        raise Blocked("Programmtext, der die Sicherungen nennt", BACKUP)
     for words in segments:
         cwd = _check_segment(words, cwd, feeds or own_feeds)
 
@@ -364,6 +379,7 @@ def _check_segment(words, cwd, feeds):
     """Prüft einen Teil der Befehlskette; gibt das Arbeitsverzeichnis für die folgenden Teile zurück."""
     command = _strip_prefixes(words)
     _check_env(words, command, cwd, feeds)
+    _check_backups(words, command, cwd, feeds)
     if not command:
         return cwd
     program = _program(command[0])
@@ -475,6 +491,142 @@ def _is_template_copy(command, positions):
         and command[paths[1]].rsplit("/", 1)[-1] == ".env"
         and positions == {paths[1]}
     )
+
+
+# Sicherungen ---------------------------------------------------------------------------------
+
+BACKUP_SCRIPTS = {os.path.join(PROJECT, "scripts", name).casefold() for name in ("local-backup.ts", "restore-backup.ts")}
+SEARCHES = {"grep", "egrep", "fgrep", "rg"}
+INTERPRETER = re.compile(r"python[\d.]*|node|perl|ruby")
+
+
+def _check_backups(words, command, cwd, feeds):
+    """Eine Sicherung im Befehl ist gesperrt, außer in den Fällen der Erlaubtliste (`_backups_allowed`)."""
+    program = _system_program(command[0]) if command else ""
+    pattern = _search_pattern(command, program)
+    offset = len(words) - len(command)
+    positions = {
+        index - offset
+        for index, word in enumerate(words)
+        if index - offset not in (0, pattern) and not _is_excluded(words, index) and _names_backups(word, cwd)
+    }
+    if command and "/" in command[0] and _names_backups(command[0], cwd):
+        positions.add(0)
+    if _runs_code(command, program) and any(BACKUP_MENTION.search(word) for word in command):
+        raise Blocked("Sicherung lesen", BACKUP)
+    if positions and (min(positions) <= 0 or not _backups_allowed(command, program, positions, cwd, feeds)):
+        raise Blocked("Sicherung lesen", BACKUP)
+    if program in SEARCHES - {"rg"} and _searches_backups(command, pattern, cwd):
+        raise Blocked("Suche, die auch die Sicherungen liest", BACKUP)
+
+
+def _names_backups(word, cwd):
+    """Ob ein Wort den Ordner der Sicherungen, etwas darin oder den Ordner `lokal` darüber nennt."""
+    if word.startswith("-") and "=" not in word and not BACKUP_MENTION.search(word):
+        return False
+    path = _resolve(word, cwd)
+    if any(char.isspace() for char in word) and not os.path.lexists(path):
+        return False  # ein Text, etwa eine Commit-Nachricht, der den Ordner nur erwähnt
+    if BACKUP_MENTION.search(word) or _is_inside(path, BACKUP_FOLDER):
+        return True
+    if path.casefold() == os.path.dirname(BACKUP_FOLDER).casefold():
+        return True
+    pattern = getattr(word, "pattern", None)
+    if pattern is None:
+        return False
+    # Ein Muster wie `lokal/*/*`: Teil für Teil mit dem Weg zu den Sicherungen vergleichen.
+    parts = os.path.normpath(os.path.join(os.path.realpath(cwd), os.path.expanduser(pattern))).casefold().split(os.sep)
+    folder = BACKUP_FOLDER.casefold().split(os.sep)
+    return len(parts) >= len(folder) and all(map(fnmatch.fnmatchcase, folder, parts))
+
+
+def _resolve(word, cwd):
+    """Voller Pfad zu einem Wort, auch in der Form `--option=pfad` oder `feld=@pfad`."""
+    return os.path.realpath(os.path.join(cwd, os.path.expanduser(word.rsplit("=", 1)[-1].removeprefix("@"))))
+
+
+def _is_inside(path, folder):
+    """Ob `path` der Ordner selbst ist oder darin liegt."""
+    return (path.casefold() + os.sep).startswith(folder.casefold().rstrip(os.sep) + os.sep)
+
+
+def _is_excluded(words, index):
+    """Ob das Wort nur sagt, was eine Suche auslässt (`--exclude-dir=lokal`, `--exclude-dir lokal`)."""
+    return words[index].startswith("--exclude-dir=") or words[index - 1] == "--exclude-dir"
+
+
+def _runs_code(command, program):
+    """`python3 -c …`, `node -e …`: Programmtext im Befehl, in dem ein Pfad mitten im Text stehen kann."""
+    return INTERPRETER.fullmatch(_program(program)) is not None and any(
+        re.match(r"-[a-zA-Z]*[ceEp]|--(eval|print)", word) for word in command[1:]
+    )
+
+
+def _reads_code(words):
+    """`python3 - <<EOF`, `bash <<EOF`: Das Programm liest seinen Text aus der Eingabe, die der Zerleger nur als Text kennt."""
+    command = _strip_prefixes(words)
+    program = _program(command[0]) if command else ""
+    return (INTERPRETER.fullmatch(program) is not None or program in SHELLS) and all(word in ("-", "-s") for word in command[1:])
+
+
+def _backups_allowed(command, program, positions, cwd, feeds):
+    """Erlaubtliste: Befehle, die eine Sicherung nennen, ohne ihren Inhalt auszugeben oder aus dem Ordner zu bringen.
+
+    Geht eine Ausgabe an ein anderes Programm (`feeds`), sind die gesperrt, die Dateinamen ausgeben
+    (`ls … | xargs cat`), wie bei `.env`.
+    """
+    args = command[1:]
+    flags = [arg for arg in args if arg.startswith("-")]
+    paths = [index for index, word in enumerate(command[1:], start=1) if not word.startswith("-")]
+    if program in ("mkdir", "rm", "rmdir"):
+        return True
+    if program == "npm":
+        return args[:1] == ["run"] and args[1:2] in (["db:backup"], ["db:restore"]) and min(positions) > 2
+    if program == "node":
+        return _resolve(command[1], cwd).casefold() in BACKUP_SCRIPTS
+    if program == "tmutil":
+        return args[:1] == ["addexclusion"]
+    if program == "gzip":
+        return all(re.fullmatch(r"-[dfkv1-9]+", flag) for flag in flags)  # ohne -c: Die Datei bleibt im Ordner
+    if program in ("cp", "mv"):
+        return all(re.fullmatch(r"-[finpv]+", flag) for flag in flags) and _is_inside(_resolve(command[paths[-1]], cwd), BACKUP_FOLDER)
+    if program == "cd":
+        return not _is_inside(_resolve(command[1], cwd), BACKUP_FOLDER)
+    return not feeds and (program == "ls" or _env_allowed(command, positions))
+
+
+def _search_pattern(command, program):
+    """Stelle des Suchmusters bei `grep`, `rg` und `git grep`; es ist Text und nennt keine Datei."""
+    if program == "git":
+        subcommand = _git_subcommand(command)
+        start = subcommand + 1 if subcommand is not None and command[subcommand] == "grep" else None
+    else:
+        start = 1 if program in SEARCHES else None
+    if start is None or any(re.match(r"-[a-zA-Z]*[ef]|--(regexp|file)\b", word) for word in command[start:]):
+        return None
+    return next((index for index in range(start, len(command)) if not command[index].startswith("-")), None)
+
+
+def _searches_backups(command, pattern, cwd):
+    """Ob `grep -r` von einem Ordner über den Sicherungen aus sucht und dort welche liegen; `rg` lässt sie von selbst aus."""
+    if not any(re.match(r"-[a-zA-Z]*[rR]|--(dereference-)?recursive$", word) for word in command[1:]):
+        return False
+    options = [_option(word, command[index + 1 : index + 2]) for index, word in enumerate(command)]
+    excluded = [value.strip("/") for name, value in options if name == "--exclude-dir" and value]
+    included = [value for name, value in options if name == "--include" and value]
+    if any(fnmatch.fnmatchcase(folder, value) for value in excluded for folder in ("lokal", "sicherungen")):
+        return False
+    if included and not any(fnmatch.fnmatchcase(name, value) for value in included for name in ("bingo-1.json", "bingo-1.json.gz")):
+        return False
+    paths = [word for index, word in enumerate(command[1:], start=1) if index != pattern and not word.startswith("-")]
+    return any(_is_inside(BACKUP_FOLDER, _resolve(path, cwd)) for path in paths or ["."]) and _has_backups()
+
+
+def _has_backups():
+    try:
+        return bool(os.listdir(BACKUP_FOLDER))
+    except FileNotFoundError:
+        return False
 
 
 # Git ---------------------------------------------------------------------------------------

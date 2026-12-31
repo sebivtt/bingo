@@ -696,3 +696,18 @@ Teil 2 von OFF-03, auf „Mitteilungen aufs Handy (#117)“ aufgebaut. Klärung 
 10. **Keine Grenze für die Zahl der Mitteilungen.** Wer immer wieder einen Haken setzt und zurücknimmt oder fragt und zurückzieht, löst jedes Mal eine aus. Unter Freunden reicht, dass jeder sie je Spiel abschalten kann.
 11. **Was gemeldet ist, steht in der nächtlichen Sicherung,** sonst käme nach dem Zurückspielen alles noch einmal. Neue Empfänger gibt es nicht; dass Apple jetzt häufiger angesprochen wird und was Bingo zusätzlich speichert, steht im Issue zur Datenschutzerklärung: https://github.com/sebivtt/scpp-homepage/issues/137.
 12. **Befunde der unabhängigen Prüfung,** keiner „hoch“, alle behoben: M1 (mittel): Ohne Netz getippt, erfuhr man nie, was aus der Anfrage wurde; jetzt fragt die App nach, sobald das Netz zurück ist. M2 (mittel): Hing nur die Abfrage zur Frage nach Mitteilungen, wartete die ganze Startseite; jetzt höchstens eine Sekunde. M3 (mittel): Nach dem Zurückspielen einer Sicherung von vor #118 hätten sich alte Bingos noch einmal gemeldet. M4 (mittel): In der Anleitung fehlte, dass das neue Programm in `bingo` erst nach dem Übernehmen eingesetzt wird. G1 (gering): Eine Anfrage konnte scheitern, während jemand ein Konto löscht. G2 (gering): Nach zwei Kontowechseln kam die Frage wieder. G3 und G4 (gering): Lücken in der Doku zu Cloudflare und zum Abschalten. G5 (gering): Die Beschreibung des Pull Requests war noch ein Entwurf.
+
+## 2026-12-31 Claude Code liest keine Sicherungen (#129)
+
+Für NFA-03, vor der ersten echten Sicherung. Führt den Punkt „Sperre für `lokal/sicherungen`“ aus „Sicherung läuft jede Nacht (#116)“, „Von Sebastian noch zu entscheiden“, aus. Anleitung: `docs/betrieb.md`, „Sicherung zurückspielen“.
+
+### Von Sebastian entschieden
+
+1. **Der Ordner `lokal/sicherungen` ist für Claude Code gesperrt** (31.12.2026, https://github.com/sebivtt/bingo/issues/116#issuecomment-8247402480).
+
+### Von der KI entschieden
+
+1. **Wie bei `.env`, an zwei Stellen:** `.claude/settings.json` sperrt das Lesewerkzeug, `.claude/hooks/sperren.py` die Befehle im Terminal.
+2. **Erlaubt ist nur, was auf einer Liste steht:** Sichern, Zurückspielen, Einpacken, Verschieben in den Ordner, Löschen und Nachsehen, welche Dateien da sind. Alles andere, was den Ordner nennt, wird abgewiesen; ein vergessener Befehl ist so gesperrt statt offen. Ein Test nimmt die Befehle direkt aus der Anleitung.
+3. **Eine Suche mit `grep` durch das ganze Projekt ist gesperrt, solange dort eine Sicherung liegt,** weil sie den Inhalt nebenbei ausgeben würde. Ohne Sicherung geht sie wie immer.
+4. **Es ist ein Schutz vor Versehen, nicht vor jedem Weg.** Nicht erkannt werden eine Kopie außerhalb des Ordners, ein eigenes Programm, das die Datei öffnet, und `find` über das ganze Projekt, das jede gefundene Datei ausgibt. Nicht gewählt: Sperren im Betriebssystem oder Verschlüsselung (im Issue ausgeschlossen).
