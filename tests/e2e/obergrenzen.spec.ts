@@ -2,7 +2,7 @@
 // iPhone-Größe mit WebKit gegen die lokale Supabase. Tom, alle Adressen und Aufgaben sind erfunden.
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { addTasks, adminClient, createAccount, latestMail, uniqueEmail } from '../support/local-supabase';
+import { addTasks, adminClient, createAccount, latestMail, uniqueEmail, type TaskRow } from '../support/local-supabase';
 import { openSettings } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
@@ -29,6 +29,15 @@ async function gameCount(tomId: string) {
   const { count } = await adminClient().from('games').select('id', { count: 'exact', head: true }).eq('creator_id', tomId);
   return count;
 }
+
+async function taskCount(gameId: string) {
+  const { count } = await adminClient().from('tasks').select('id', { count: 'exact', head: true }).eq('game_id', gameId);
+  return count;
+}
+
+/** Aufgaben unter „Nicht mehr auf dem Brett“. */
+const parked = (count: number): TaskRow[] =>
+  Array.from({ length: count }, (_, index) => ({ row_index: null, column_index: null, text: `Daneben ${index + 1}` }));
 
 async function fillNewGame(page: Page) {
   await page.getByRole('button', { name: 'Neues Spiel' }).click();
@@ -59,7 +68,7 @@ test('V84 das 51. Spiel als Kopie: derselbe Satz in der Rückfrage', async ({ pa
 
 test('V85 die 201. Aufgabe: der Satz steht im Fenster des Felds, und das Eingetippte bleibt', async ({ page }) => {
   const { games } = await tomWithGames(page, 1);
-  await addTasks(games[0]!, Array.from({ length: 200 }, (_, index) => ({ row_index: null, column_index: null, text: `Daneben ${index + 1}` })));
+  await addTasks(games[0]!, parked(200));
   await openFirstGame(page);
   await page.getByRole('button', { name: /^Feld 1:/ }).click();
   const window = page.getByRole('dialog', { name: 'Feld 1' });
@@ -69,38 +78,106 @@ test('V85 die 201. Aufgabe: der Satz steht im Fenster des Felds, und das Eingeti
   await expect(window.getByLabel('Aufgabe')).toHaveValue('Als Erster am Lift');
 });
 
-test.describe('G136 beim 50. Spiel geht nur die Antwort verloren', () => {
+/**
+ * Funkloch, obwohl das Handy „online“ meldet: Das Anlegen (`POST` an `path`) erreicht die Datenbank, das Nachsehen in
+ * `table` nicht. Erst geht auch die Antwort auf das Anlegen verloren, nach `answer()` kommt sie an; `end()` beendet es.
+ */
+async function deadSpot(page: Page, path: string, table: string) {
+  let state: 'lost' | 'answered' | 'over' = 'lost';
+  const isCreate = (method: string, url: string) => method === 'POST' && new URL(url).pathname.endsWith(`/rest/v1/${path}`);
+  await page.route(/\/rest\/v1\//, async (route) => {
+    const request = route.request();
+    if (state === 'over') return route.fallback();
+    if (isCreate(request.method(), request.url())) {
+      const response = await route.fetch();
+      return state === 'answered' ? route.fulfill({ response }) : route.abort('connectionreset');
+    }
+    return new URL(request.url()).pathname.endsWith(`/rest/v1/${table}`) ? route.abort('connectionreset') : route.fallback();
+  });
+  return {
+    answer: () => (state = 'answered'),
+    end: () => (state = 'over'),
+    /** Der Text der nächsten Antwort auf das Anlegen. */
+    nextAnswer: async () => (await page.waitForResponse((r) => isCreate(r.request().method(), r.url()))).text(),
+  };
+}
+
+test.describe('G136 nur die Antwort geht verloren; reißt das Netz beim zweiten Versuch wieder ab, steht da nichts von der Grenze', () => {
   // Ohne Service Worker, weil Playwright sonst die Anfragen der Seite nicht zuverlässig abfängt.
   test.use({ serviceWorkers: 'block' });
+  // Im Funkloch wiederholt Supabase das Nachsehen rund 7 Sekunden lang, hier zweimal.
+  const patient = { timeout: 15_000 };
 
-  test('der zweite Versuch öffnet das angelegte Spiel; reißt das Netz dabei wieder ab, steht da nichts von der Grenze', async ({ page }) => {
+  test('beim 50. Spiel: Danach öffnet der nächste Versuch das angelegte Spiel', async ({ page }) => {
     const { tomId } = await tomWithGames(page, 49);
     await fillNewGame(page);
-    // Funkloch, obwohl das Handy „online“ meldet: Das Anlegen erreicht die Datenbank, das Nachsehen danach nicht.
-    let gone = true;
-    let answers = false;
-    await page.route(/\/rest\/v1\/games/, async (route) => {
-      if (!gone) return route.fallback();
-      if (route.request().method() !== 'POST') return route.abort('connectionreset');
-      const response = await route.fetch();
-      return answers ? route.fulfill({ response }) : route.abort('connectionreset');
-    });
+    const spot = await deadSpot(page, 'games', 'games');
     await create(page);
-    await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: 15_000 });
+    await expect(page.getByRole('alert')).toHaveText(OFFLINE, patient);
     expect(await gameCount(tomId)).toBe(50);
 
-    // Jetzt kommt die Ablehnung an, aber das Nachsehen, ob es das Spiel schon gibt, scheitert.
-    answers = true;
-    const refused = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/rest/v1/games'));
+    spot.answer();
+    const refused = spot.nextAnswer();
     await create(page);
-    expect(await (await refused).text()).toContain('too_many_games');
-    await expect(page.getByRole('button', { name: 'Spiel anlegen' })).toBeEnabled({ timeout: 15_000 });
+    expect(await refused).toContain('too_many_games');
+    await expect(page.getByRole('button', { name: 'Spiel anlegen' })).toBeEnabled(patient);
     await expect(page.getByRole('alert')).toHaveText(OFFLINE);
 
-    gone = false;
+    spot.end();
     await create(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Skiurlaub 2027', exact: true })).toBeVisible();
-    await expect(page.getByText(TOO_MANY_GAMES)).toHaveCount(0);
     expect(await gameCount(tomId)).toBe(50);
+  });
+
+  test('bei der Kopie als 50. Spiel: Danach öffnet der nächste Versuch die Kopie', async ({ page }) => {
+    const { tomId } = await tomWithGames(page, 49);
+    await openFirstGame(page);
+    await openSettings(page);
+    await page.getByRole('button', { name: 'Als Vorlage kopieren' }).click();
+    const window = page.getByRole('dialog');
+    const copy = window.getByRole('button', { name: 'Kopieren' });
+    const spot = await deadSpot(page, 'rpc/copy_game', 'games');
+    await copy.click();
+    await expect(window.getByRole('alert')).toHaveText(OFFLINE, patient);
+    expect(await gameCount(tomId)).toBe(50);
+
+    spot.answer();
+    const refused = spot.nextAnswer();
+    await copy.click();
+    expect(await refused).toContain('too_many_games');
+    await expect(copy).toBeEnabled(patient);
+    await expect(window.getByRole('alert')).toHaveText(OFFLINE);
+
+    spot.end();
+    await copy.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Spiel 1 (Kopie)', exact: true })).toBeVisible();
+    expect(await gameCount(tomId)).toBe(50);
+  });
+
+  test('bei der 200. Aufgabe: Danach gilt sie als gespeichert', async ({ page }) => {
+    const { games } = await tomWithGames(page, 1);
+    await addTasks(games[0]!, parked(199));
+    await openFirstGame(page);
+    await page.getByRole('button', { name: /^Feld 1:/ }).click();
+    const window = page.getByRole('dialog', { name: 'Feld 1' });
+    await window.getByLabel('Aufgabe').fill('Als Erster am Lift');
+    const save = window.getByRole('button', { name: 'Speichern', exact: true });
+    const spot = await deadSpot(page, 'tasks', 'tasks');
+    await save.click();
+    await expect(window.getByRole('alert')).toHaveText(OFFLINE, patient);
+    expect(await taskCount(games[0]!)).toBe(200);
+
+    spot.answer();
+    const refused = spot.nextAnswer();
+    await save.click();
+    expect(await refused).toContain('too_many_tasks');
+    await expect(save).toBeEnabled(patient);
+    await expect(window.getByRole('alert')).toHaveText(OFFLINE);
+
+    spot.end();
+    await save.click();
+    await expect(window).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Feld 1:.*Als Erster am Lift/ })).toBeVisible();
+    expect(await taskCount(games[0]!)).toBe(200);
   });
 });

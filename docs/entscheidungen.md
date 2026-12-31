@@ -888,3 +888,4 @@ Für BRT-01 und BRT-07; die Anforderungen selbst ändern sich nicht. Klärung un
 2. **Die Grenzen gelten nur beim Anlegen.** Was schon darüber liegt, bleibt und lässt sich ändern; eine Sicherung lässt sich weiter zurückspielen.
 3. **Legen zwei Geräte gleichzeitig an, wartet das zweite kurz auf das erste.** Sonst zählten beide den alten Stand, und beide kämen durch.
 4. **Ging beim 50. Spiel nur die Antwort verloren, öffnet der nächste Versuch dieses Spiel.** Reißt das Netz dabei wieder ab, steht „Keine Verbindung …“ da und nicht der Satz zur Grenze; der wäre dann falsch. Dasselbe gilt beim Kopieren und bei Aufgaben.
+5. **Befund der unabhängigen Prüfung,** nur einer, „gering“, behoben: G1: Für das Kopieren und für Aufgaben fehlte der Test zu Nr. 4; der Code stimmte schon.
