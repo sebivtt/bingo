@@ -1,9 +1,9 @@
-// Verschickt die Erinnerungsmails (Issue #115) wie auf GitHub, aber nur gegen die lokale Supabase und an ein nachgestelltes
-// Resend auf dem eigenen Rechner. So geht aus den Tests nie eine echte Mail hinaus.
-import { spawn } from 'node:child_process';
+// Verschickt die Erinnerungsmails (Issue #115) mit dem echten Programm für Supabase, aber nur gegen die lokale Datenbank und
+// an ein nachgestelltes Resend auf dem eigenen Rechner. So geht aus den Tests nie eine echte Mail hinaus.
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { callFunction } from './edge-function';
 import { localSupabase } from './local-supabase';
 
 /** Eine Mail, wie sie bei Resend ankäme; `key` und `auth` stehen im Kopf der Anfrage. */
@@ -12,10 +12,15 @@ export type SentMail = { from: string; to: string[]; subject: string; html: stri
 /** Antwort des nachgestellten Resend auf eine Mail; `null` heißt angenommen, `'getrennt'` reißt die Verbindung ab. */
 export type Answer = (mail: SentMail) => { status: number; name: string } | 'getrennt' | null;
 
-type Run = { exitCode: number | null; output: string; mails: SentMail[] };
+type Options = { answer?: Answer; env?: Record<string, string>; secret?: string | null };
 
-/** Startet das echte Programm und liefert, was es verschicken wollte; `env` ersetzt einzelne Angaben. */
-export async function sendReminders({ answer = () => null, env = {} }: { answer?: Answer; env?: Record<string, string> } = {}): Promise<Run> {
+/** `status` ist die Antwort des Programms (200: alles verschickt), `output` alles, was es sagt oder ins Protokoll schreibt. */
+type Run = { status: number; output: string; mails: SentMail[] };
+
+const SECRET = 'erfundenes-startgeheimnis';
+
+/** Startet das Programm, wie es die Datenbank tut, und liefert, was es verschicken wollte; `env` ersetzt einzelne Angaben. */
+export async function sendReminders({ answer = () => null, env = {}, secret = SECRET }: Options = {}): Promise<Run> {
   const mails: SentMail[] = [];
   const server = createServer((request, response) => {
     let body = '';
@@ -29,24 +34,22 @@ export async function sendReminders({ answer = () => null, env = {} }: { answer?
       mails.push(mail);
       const refused = answer(mail);
       if (refused === 'getrennt') return request.socket.destroy();
-      response.writeHead(refused?.status ?? 200, { 'content-type': 'application/json' });
+      response.writeHead(refused?.status ?? 200, { 'content-type': 'application/json', connection: 'close' });
       response.end(JSON.stringify(refused ? { name: refused.name, message: `Abgelehnt: ${mail.to[0]}` } : { id: 'erfunden' }));
     });
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const child = spawn(process.execPath, ['scripts/send-reminders.ts'], {
-    env: {
-      ...process.env,
-      SUPABASE_DB_URL: localSupabase().DB_URL,
-      RESEND_API_KEY: 'erfundener-schluessel',
-      RESEND_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-      ...env,
-    },
-  });
-  let output = '';
-  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => (output += chunk.toString()));
-  const [exitCode] = (await once(child, 'close')) as [number | null];
+  const settings = {
+    SUPABASE_URL: localSupabase().API_URL,
+    SUPABASE_SECRET_KEYS: JSON.stringify({ default: localSupabase().SECRET_KEY }),
+    REMINDER_SECRET: SECRET,
+    RESEND_API_KEY: 'erfundener-schluessel',
+    RESEND_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    ...env,
+  };
+  const request = new Request('http://localhost/send-reminders', { method: 'POST', headers: secret === null ? {} : { 'x-start-secret': secret } });
+  const { response, output } = await callFunction('send-reminders', settings, request);
   server.close();
-  return { exitCode, output, mails };
+  return { status: response.status, output: output + (await response.text()), mails };
 }

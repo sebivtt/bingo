@@ -1,9 +1,15 @@
 // Wortlaut und Aufbau der Erinnerungsmails (Issue #115, Szenarien S65, S66, G50) und der Link zum Spiel darin. Wer wann
 // welche Mail bekommt, prüft tests/db/erinnerungsmails.test.ts. Alle Namen und Titel sind erfunden.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { reminderMail, type Reminder } from '../../scripts/reminder-mail';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import type { Reminder } from '../../supabase/functions/send-reminders/index';
+import { finalLine, type Standing } from '../../src/lib/bingoRules';
 import { gameIdFromPath } from '../../src/lib/gameLink';
+
+// Das Programm meldet sich beim Laden bei Supabase an; im Test nimmt das niemand entgegen.
+vi.stubGlobal('Deno', { serve: () => undefined });
+const { reminderMail } = await import('../../supabase/functions/send-reminders/index');
+afterAll(() => vi.unstubAllGlobals());
 
 const GAME_ID = '3f0c1c52-7a55-4a5e-9d0c-0a1b2c3d4e5f';
 const LINK = `https://bingo.scpisteundprosecco.de/spiel/${GAME_ID}`;
@@ -27,6 +33,13 @@ describe('Wortlaut', () => {
     expect(reminderMail({ ...ended, byPoints: true, winners: ['Anna', 'Ben', 'Tom'] }).text).toContain(
       'Kein Bingo – Sieger nach Punkten: Anna, Ben und Tom. Fotos und Videos',
     );
+  });
+
+  it('nennt den Gewinner mit denselben Worten wie der Endstand in der App', () => {
+    // Das Programm bei Supabase ist eine einzelne Datei und kann den Wortlaut der App nicht mitbenutzen.
+    const standing = (name: string, won: boolean): Standing => ({ userId: name, name, place: 1, bingos: won ? 1 : 0, done: 3, won });
+    expect(reminderMail(ended).text).toContain(finalLine([standing('Anna', true)]));
+    expect(reminderMail({ ...ended, byPoints: true, winners: ['Anna', 'Ben'] }).text).toContain(finalLine([standing('Anna', false), standing('Ben', false)]));
   });
 
   it('S66 Mail 2 kündigt das Löschen an', () => {

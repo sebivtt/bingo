@@ -261,40 +261,33 @@ describe('Nächtliches Löschen der Fotos und Videos (Issue #43)', () => {
 });
 
 describe('Erinnerungsmails (Issue #115)', () => {
-  const remind = () => withoutComments(read('.github/workflows/erinnern.yml'));
+  const check = () => withoutComments(read('.github/workflows/erinnerungen.yml'));
 
-  it('S65 läuft im Winter wie im Sommer kurz nach 12:00 Uhr deutscher Zeit', () => {
-    // GitHub rechnet in Weltzeit: 12 Uhr hier ist dort 11 Uhr (Winter) bzw. 10 Uhr (Sommer).
-    const times = [...remind().matchAll(/cron: '(\d+) (\d+) \* \* \*'/g)].map(([, minute, hour]) => [Number(hour), Number(minute)]);
-    expect(times.map(([hour]) => hour).sort()).toEqual([10, 11]);
-    // Zur vollen Stunde ist GitHub oft überlastet und lässt Läufe aus.
-    for (const [, minute] of times) expect(minute).toBeGreaterThan(0);
+  it('GitHub sieht jeden Tag nach dem letzten Lauf nach, mit dem Programm, das die Tests prüfen', () => {
+    // Der letzte Lauf beginnt um 11:07 Uhr Weltzeit (tests/db/erinnerungen-start.test.ts).
+    const [, hour] = /cron: '\d+ (\d+) \* \* \*'/.exec(check()) ?? [];
+    expect(Number(hour)).toBe(12);
+    expect(check()).toContain('run: node scripts/check-reminders.ts');
+    expect(check()).not.toMatch(/continue-on-error|\|\| true/);
   });
 
-  it('verschickt aus der echten Datenbank, mit dem Programm, das die Tests prüfen, und nie zweimal zugleich', () => {
-    expect(remind()).toContain('environment: production');
-    expect(remind()).toContain('run: node scripts/send-reminders.ts');
-    expect(remind()).toMatch(/concurrency:\s*\n\s+group: erinnern\s*\n\s+cancel-in-progress: false/);
-    expect(remind()).not.toMatch(/continue-on-error|\|\| true|RESEND_API_URL/);
+  it('GitHub bekommt dafür nur die öffentlichen Angaben der App, keinen Zugang zu Mail-Adressen', () => {
+    const names = [...check().matchAll(/secrets\.(\w+)/g)].map((match) => match[1]);
+    expect(names.sort()).toEqual(['VITE_SUPABASE_PUBLISHABLE_KEY', 'VITE_SUPABASE_URL']);
   });
 
-  it('bekommt nur die Datenbank und den eigenen Schlüssel für Resend', () => {
-    const names = [...remind().matchAll(/secrets\.(\w+)/g)].map((match) => match[1]);
-    expect(names.sort()).toEqual(['RESEND_API_KEY', 'SUPABASE_DB_URL']);
-  });
-
-  it('kein anderer Ablauf bekommt den Schlüssel, so verschicken Vorschau und Prüfungen nie Mails', () => {
-    for (const name of readdirSync(new URL('.github/workflows', root)).filter((file) => file !== 'erinnern.yml')) {
-      expect(read(`.github/workflows/${name}`), name).not.toContain('RESEND_API_KEY');
+  it('kein Ablauf auf GitHub kennt den Schlüssel für Resend oder das Geheimnis zum Starten', () => {
+    for (const name of readdirSync(new URL('.github/workflows', root))) {
+      expect(read(`.github/workflows/${name}`), name).not.toMatch(/RESEND|REMINDER_SECRET|due_reminders/);
     }
   });
 
   it('scheitert es, bekommt Sebastian ein Issue zugewiesen, ab dem zweiten Mal einen Kommentar', () => {
-    const job = remind().split('\n  melden:')[1] ?? '';
-    expect(job).toContain("if: always() && needs.erinnern.result != 'success'");
+    const job = check().split('\n  melden:')[1] ?? '';
+    expect(job).toContain("if: always() && needs.pruefen.result != 'success'");
     expect(job).not.toMatch(/secrets\.|environment:/);
-    expect(report('', 'erinnern.yml')).toMatch(/^issue create .*Erinnerungsmails.*--assignee sebivtt/m);
-    expect(report('123', 'erinnern.yml')).toMatch(/^issue comment 123 /m);
+    expect(report('', 'erinnerungen.yml')).toMatch(/^issue create .*Erinnerungsmails.*--assignee sebivtt/m);
+    expect(report('123', 'erinnerungen.yml')).toMatch(/^issue comment 123 /m);
   });
 });
 

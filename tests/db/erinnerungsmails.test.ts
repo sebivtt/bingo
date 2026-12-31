@@ -1,7 +1,8 @@
 // Wer nach dem Spielende wann welche Erinnerungsmail bekommt (Issue #115, Szenarien S65, S66, V52, G47, G48, G50, G51).
-// Läuft gegen die lokale Supabase (`npm run db:start`) und startet das echte Programm (scripts/send-reminders.ts), das die
-// Mails hier an ein nachgestelltes Resend gibt. Tom (Ersteller), Anna, Ben und alle Adressen sind erfunden. 3×3 ohne eigene
+// Läuft gegen die lokale Supabase (`npm run db:start`) und startet das echte Programm (supabase/functions/send-reminders), das
+// die Mails hier an ein nachgestelltes Resend gibt. Tom (Ersteller), Anna, Ben und alle Adressen sind erfunden. 3×3 ohne eigene
 // Anordnung: „Aufgabe 1“ bis „Aufgabe 3“ sind die erste Zeile.
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
@@ -26,7 +27,6 @@ import { runSql } from '../support/sign-in';
 type Name = 'Tom' | 'Anna' | 'Ben';
 type Person = { client: SupabaseClient; id: string; email: string };
 
-// Das Programm braucht je Mail ein, zwei Sekunden.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 30_000 });
 
 const NAMES = ['Tom', 'Anna', 'Ben'] as const;
@@ -100,7 +100,7 @@ describe('erlaubt', () => {
   it('S65, G51 nach der Nachfrist bekommen alle Mitspieler Mail 1, jeder eine eigene und nur einmal', async () => {
     const { title, gameId } = await endedGame(2);
     const first = await sendReminders();
-    expect(first.exitCode).toBe(0);
+    expect(first.status).toBe(200);
     const mails = about(first.mails, title);
     expect(recipients(mails)).toEqual(emails('Tom', 'Anna', 'Ben'));
     for (const mail of mails) {
@@ -169,14 +169,25 @@ describe('verboten', () => {
     }
   });
 
-  it('das öffentliche Protokoll nennt weder Adressen noch Titel, Namen oder Kennungen, auch nicht bei einem Fehler', async () => {
+  it('ohne das eigene Geheimnis startet niemand das Programm, auch nicht mit einem Schlüssel der App', async () => {
+    await endedGame(2);
+    for (const secret of [null, '', 'falsch', localSupabase().PUBLISHABLE_KEY, localSupabase().SECRET_KEY]) {
+      const run = await sendReminders({ secret });
+      expect(run.status).toBe(401);
+      expect(run.mails).toEqual([]);
+    }
+    // Ist gar keins eingerichtet, kommt auch niemand mit einem leeren hinein.
+    expect((await sendReminders({ secret: '', env: { REMINDER_SECRET: '' } })).status).toBe(401);
+  });
+
+  it('das Protokoll nennt weder Adressen noch Titel, Namen oder Kennungen, auch nicht bei einem Fehler', async () => {
     const { title, gameId } = await endedGame(2);
     const runs = [
       await sendReminders({ answer: (mail) => (mail.to[0] === people.Ben.email ? { status: 422, name: 'validation_error' } : null) }),
       await sendReminders(),
     ];
-    expect(runs.map((run) => run.exitCode)).toEqual([1, 0]);
-    expect(runs[0]!.output).toContain('::error::');
+    expect(runs.map((run) => run.status)).toEqual([500, 200]);
+    expect(runs[0]!.output).toContain('validation_error');
     for (const { output } of runs) {
       for (const secret of ['@', title, gameId, people.Ben.id, 'Anna', 'erfundener-schluessel']) expect(output).not.toContain(secret);
     }
@@ -216,10 +227,10 @@ describe('Ausfälle', () => {
   it('scheitert eine Mail, kommen die anderen an; der nächste Lauf holt nur die fehlende nach, mit demselben Kennzeichen', async () => {
     const { title } = await endedGame(2);
     const failed = await sendReminders({ answer: (mail) => (mail.to[0] === people.Anna.email ? { status: 500, name: 'internal_server_error' } : null) });
-    expect(failed.exitCode).toBe(1);
+    expect(failed.status).toBe(500);
     expect(recipients(about(failed.mails, title))).toEqual(emails('Tom', 'Anna', 'Ben'));
     const retry = await sendReminders();
-    expect(retry.exitCode).toBe(0);
+    expect(retry.status).toBe(200);
     expect(recipients(about(retry.mails, title))).toEqual(emails('Anna'));
     const keyOf = (mails: SentMail[]) => about(mails, title).find((mail) => mail.to[0] === people.Anna.email)?.key;
     expect(keyOf(retry.mails)).toBe(keyOf(failed.mails));
@@ -228,7 +239,7 @@ describe('Ausfälle', () => {
   it('reißt bei einer Mail die Verbindung ab, kommen die anderen trotzdem an (Prüfung, Befund 3)', async () => {
     const { title } = await endedGame(2);
     const failed = await sendReminders({ answer: (mail) => (mail.to[0] === people.Anna.email ? 'getrennt' : null) });
-    expect(failed.exitCode).toBe(1);
+    expect(failed.status).toBe(500);
     expect(recipients(about((await sendReminders()).mails, title))).toEqual(emails('Anna'));
   });
 
@@ -236,7 +247,7 @@ describe('Ausfälle', () => {
     await endedGame(2);
     await endedGame(2);
     const run = await sendReminders({ answer: () => 'getrennt' });
-    expect(run.exitCode).toBe(1);
+    expect(run.status).toBe(500);
     expect(run.mails).toHaveLength(3);
   });
 
@@ -257,8 +268,8 @@ describe('Ausfälle', () => {
     await runSql('insert into public.evidence (game_id, user_id, task_id, path) values ($1, $2, $3, $4)', [
       first.gameId, nameless, task.rows[0]!.id, `${first.gameId}/${nameless}/${task.rows[0]!.id}/${randomUUID()}.jpg`,
     ], { skipTriggers: true });
-    const { exitCode, mails } = await sendReminders();
-    expect(exitCode).toBe(0);
+    const { status, mails } = await sendReminders();
+    expect(status).toBe(200);
     expect(about(mails, first.title)).toHaveLength(3);
     expect(about(mails, first.title)[0]?.text).toContain('– hat gewonnen!');
     expect(about(mails, second.title)).toHaveLength(3);
@@ -267,35 +278,37 @@ describe('Ausfälle', () => {
   it('kennt Resend die Mail schon mit anderem Inhalt, kam sie an; sie gilt als verschickt (Prüfung, Befund 5)', async () => {
     const { title } = await endedGame(24);
     const run = await sendReminders({ answer: () => ({ status: 409, name: 'invalid_idempotent_request' }) });
-    expect(run.exitCode).toBe(0);
+    expect(run.status).toBe(200);
     expect(about(run.mails, title)).toHaveLength(3);
     expect(about((await sendReminders()).mails, title)).toEqual([]);
     // „Läuft noch“ heißt dagegen nicht, dass sie ankommt.
     await endedGame(24);
-    expect((await sendReminders({ answer: () => ({ status: 409, name: 'concurrent_idempotent_requests' }) })).exitCode).toBe(1);
+    expect((await sendReminders({ answer: () => ({ status: 409, name: 'concurrent_idempotent_requests' }) })).status).toBe(500);
   });
 
   it('ist die Tagesmenge bei Resend erreicht oder der Schlüssel falsch, hört das Programm sofort auf und endet rot', async () => {
     await endedGame(2);
     for (const refusal of [{ status: 429, name: 'daily_quota_exceeded' }, { status: 403, name: 'invalid_api_key' }]) {
       const run = await sendReminders({ answer: () => refusal });
-      expect(run.exitCode).toBe(1);
+      expect(run.status).toBe(500);
       expect(run.mails).toHaveLength(1);
       expect(run.output).toContain(refusal.name);
     }
   });
 
-  it('ohne Schlüssel, ohne Datenbank oder ohne Resend endet das Programm rot, ohne ein Geheimnis zu zeigen', async () => {
+  it('ohne Schlüssel, ohne Datenbank oder ohne Resend scheitert der Lauf, ohne ein Geheimnis zu zeigen', async () => {
     const { title } = await endedGame(2);
-    const runs = await Promise.all([
-      sendReminders({ env: { RESEND_API_KEY: '' } }),
-      sendReminders({ env: { SUPABASE_DB_URL: 'postgresql://postgres:streng-geheim@127.0.0.1:9/postgres' } }),
-      sendReminders({ env: { RESEND_API_URL: 'http://127.0.0.1:9' } }),
-    ]);
-    for (const run of runs) {
-      expect(run.exitCode).toBe(1);
-      expect(run.output).toContain('::error::');
-      expect(run.output).not.toMatch(/streng-geheim|erfundener-schluessel|@example/);
+    const outages: Record<string, string>[] = [
+      { RESEND_API_KEY: '' },
+      { SUPABASE_URL: 'http://127.0.0.1:9' },
+      { SUPABASE_SECRET_KEYS: '{}' },
+      { RESEND_API_URL: 'http://127.0.0.1:9' },
+    ];
+    for (const env of outages) {
+      const run = await sendReminders({ env });
+      expect(run.status).toBe(500);
+      expect(run.mails).toEqual([]);
+      expect(run.output).not.toMatch(/erfundene|sb_secret|@/);
     }
     // Nichts davon gilt als verschickt.
     expect(about((await sendReminders()).mails, title)).toHaveLength(3);
@@ -309,5 +322,48 @@ describe('Ausfälle', () => {
     await db.query('select public.mark_reminder_sent($1, $2, $3)', [rows[0]!.game_id, rows[0]!.user_id, rows[0]!.kind]);
     expect(await due(2)).toBe(1);
     expect(await due(1)).toBe(0);
+  });
+});
+
+describe('GitHub sieht nach, ob die Erinnerungen laufen', () => {
+  const lastRun = async () => (await anonymousClient().rpc('last_run', { job_name: 'reminders' })).data as { ran_at: string; ok: boolean }[];
+  /** Führt die Prüfung aus wie auf GitHub, nur gegen die lokale Supabase. */
+  function check(env: Record<string, string> = {}) {
+    const { API_URL, PUBLISHABLE_KEY } = localSupabase();
+    const result = spawnSync(process.execPath, ['scripts/check-reminders.ts'], {
+      encoding: 'utf8',
+      env: { ...process.env, VITE_SUPABASE_URL: API_URL, VITE_SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY, ...env },
+    });
+    return { exitCode: result.status, output: result.stdout + result.stderr };
+  }
+
+  it('erfährt nur Zeitpunkt und Ergebnis: grün nach einem guten Lauf, rot nach einem gescheiterten', async () => {
+    await endedGame(2);
+    await sendReminders({ answer: () => ({ status: 500, name: 'internal_server_error' }) });
+    expect((await lastRun()).map((run) => Object.keys(run).sort())).toEqual([['ok', 'ran_at']]);
+    expect((await lastRun())[0]!.ok).toBe(false);
+    expect(check()).toMatchObject({ exitCode: 1, output: expect.stringContaining('::error::') as string });
+    await sendReminders();
+    expect((await lastRun())[0]!.ok).toBe(true);
+    expect(check().exitCode).toBe(0);
+  });
+
+  it('rot, wenn heute Mittag kein Lauf war, noch nie einer war oder die Datenbank nicht antwortet', async () => {
+    await sendReminders();
+    // Der letzte Lauf von gestern liegt bei der Prüfung 25,5 Stunden zurück, der von heute höchstens ein paar.
+    await db.query("update public.job_runs set ran_at = now() - interval '25 hours 10 minutes' where job = 'reminders'");
+    expect(check().exitCode).toBe(1);
+    await db.query("delete from public.job_runs where job = 'reminders'");
+    expect(check().exitCode).toBe(1);
+    expect(check({ VITE_SUPABASE_URL: 'http://127.0.0.1:9' }).exitCode).toBe(1);
+    await sendReminders();
+    expect(check().exitCode).toBe(0);
+  });
+
+  it('ein Fremder ohne Geheimnis ändert das Ergebnis nicht', async () => {
+    await sendReminders();
+    const before = await lastRun();
+    await sendReminders({ secret: 'falsch' });
+    expect(await lastRun()).toEqual(before);
   });
 });
