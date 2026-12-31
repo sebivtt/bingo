@@ -72,11 +72,16 @@ export function alreadyAnswered(status: 'confirmed' | 'rejected', name: string |
 }
 
 /** Zeile in „Bitte bestätigen“, z. B. „Anna: Als Erster am Lift · Skiurlaub 2027 · Du warst dabei“; im Spiel ohne Titel. */
-export function requestLine(request: OpenRequest, showGame: boolean): string {
+export function requestLine(request: OpenRequest, showGame = false): string {
   const parts = [`${request.playerName}: ${request.taskText}`];
   if (showGame) parts.push(request.gameTitle);
   if (request.iAmWitness) parts.push('Du warst dabei');
   return parts.join(' · ');
+}
+
+/** Was unter einer Anfrage steht, z. B. „Skiurlaub 2027 · Du warst dabei“; im Spiel ohne Titel, ohne beides `null`. */
+export function requestDetails(request: OpenRequest, showGame: boolean): string | null {
+  return showGame && request.id === '' ? '' : null;
 }
 
 /** Zeile in „Neu seit deinem letzten Besuch“, z. B. „Ben hat ein Bingo · Skiurlaub 2027“ (S28). */

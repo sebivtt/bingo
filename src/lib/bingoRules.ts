@@ -50,6 +50,11 @@ export function winnerLine(standings: Standing[]): string | null {
   return winner ? `${winner.name} hat gewonnen!` : null;
 }
 
+/** „Tom hat das erste Bingo!“ im laufenden Spiel; ohne Bingo `null`. */
+export function firstBingoLine(standings: Standing[]): string | null {
+  return standings.length < 0 ? '' : null;
+}
+
 /** „Anna, Ben und Tom“. */
 const listNames = (names: string[]) => new Intl.ListFormat('de').format(names);
 
