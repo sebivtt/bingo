@@ -482,13 +482,19 @@ button:not([role='tab'], .cell, .game-entry, .player-board-link, .photo-button, 
       var(--frame, 0 0 transparent),
       0 0 0 3px color-mix(in srgb, var(--color-text) 45%, transparent);
     transition: transform 0.1s ease-out;
+
+    /* Gleicht das Schrumpfen für den Finger aus: Sonst ginge ein Tipp ganz am Rand beim Loslassen daneben. Der Knopf ist hier
+       wegen `transform` der Bezug für die Lage; auch ohne Bewegung gibt `filter` ihn vor. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -2.5%;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    &,
     &:enabled:active {
       transform: none;
-      transition: none;
     }
   }
 }
