@@ -836,3 +836,14 @@ Für OFF-03; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 2. **Die Erinnerungsmail sagt weiter „hat gewonnen!“,** weil sie erst nach dem Ende kommt.
 3. **Nur das Programm ändert sich, nicht die Datenbank.** So ist egal, ob Sebastian es vor oder nach dem Übernehmen einsetzt: Bis dahin kommt der alte Satz, und nichts geht verloren.
 4. **Befunde der unabhängigen Prüfung,** nur drei „gering“, alle behoben: G1: Die Fehlerhilfe schickte beim Einsetzen eines neuen Programms noch zur Anleitung fürs Neuanlegen. G2: Der Kommentar im Programm ebenso. G3: „Zuletzt geändert mit #139“ stand doppelt.
+
+## 2026-12-31 „Schon erledigt“ und „schon vorbei“ statt „Das hat nicht geklappt“ (#60)
+
+Für BRT-05 und EIN-02; die Anforderungen selbst ändern sich nicht. Klärung und Szenarien im Issue #60. Führt fort, was seit „Mitspieler verwalten (#37)“ Nr. 11, B2, beim Entfernen gilt.
+
+### Von der KI entschieden
+
+1. **Vor „schon erledigt“ sieht die App nach,** ob das Spiel oder die Aufgabe wirklich weg ist bzw. ob man nicht mehr dabei ist. Die Datenbank antwortet auf „schon weg“ und „nicht erlaubt“ gleich; ohne Nachsehen verschwände ein echter Fehler still. Lässt sich ohne Netz nicht nachsehen, steht „Keine Verbindung …“ da.
+2. **„Dieses Spiel ist schon vorbei.“ gilt für alles, was die Datenbank deshalb ablehnt,** außer wo schon „Das Spiel ist vorbei.“ steht (Abhaken, Fotos und Videos, Bestätigen).
+3. **War ein Feld schon leer, lädt das Brett neu,** denn auf dem anderen Gerät kann dort inzwischen eine neue Aufgabe stehen.
+4. **Befund der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Kam eine Aufgabe auf dem anderen Gerät unter „Nicht mehr auf dem Brett“ und startete dort das Spiel, galt sie beim Leeren als schon weg, obwohl es sie noch gibt. Behoben: Nach dem Start gilt nichts mehr als „schon geleert“.

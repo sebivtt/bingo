@@ -28,7 +28,8 @@ type Props = Board & {
   mode: DialogMode;
   /** Gespeichert; `next` heißt „Speichern und weiter“. */
   onSaved: (task: Task, next: boolean) => void;
-  onCleared: (id: string) => void;
+  /** Geleert; `outdated`: Das Feld war schon vorher leer, das Brett hier ist also veraltet. */
+  onCleared: (id: string, outdated: boolean) => void;
   onSwap: () => void;
   onClose: () => void;
 };
@@ -128,10 +129,10 @@ function useTaskForm(props: Props) {
 
   async function clear() {
     setBusy(true);
-    const error = await deleteTask(id);
+    const { error, alreadyGone } = await deleteTask(props.gameId, id);
     setBusy(false);
     if (error) setMessage({ field: 'form', text: error });
-    else props.onCleared(id);
+    else props.onCleared(id, alreadyGone);
   }
 
   function typeText(value: string) {
