@@ -24,6 +24,9 @@ const HOPELESS = [401, 403, 429];
 /** So oft hintereinander darf Resend gar nicht antworten, bevor das Programm aufgibt. */
 const MAX_SILENT = 3;
 
+/** Pause vor jeder weiteren Mail: Resend nimmt nur wenige je Sekunde an, je nach Angabe 2 bis 10. */
+const PAUSE_MS = 500;
+
 /** Danach beginnt keine neue Mail mehr: Supabase beendet das Programm nach 150 Sekunden. Der Rest folgt im nächsten Lauf. */
 const MAX_RUNTIME_MS = 100_000;
 
@@ -174,7 +177,8 @@ async function sendAll(): Promise<number> {
   const refusals = new Set<string>();
   let sent = 0;
   let silent = 0;
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
     if (Date.now() - began > MAX_RUNTIME_MS) {
       refusals.add('Zeit abgelaufen');
       break;
