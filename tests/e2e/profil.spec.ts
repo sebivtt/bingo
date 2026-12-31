@@ -265,3 +265,23 @@ test.describe('Grenzfälle', () => {
     await check('Profil');
   });
 });
+
+test.describe('Befunde der unabhängigen Prüfung', () => {
+  for (const name of ['Neues Spiel', 'Spiel beitreten']) {
+    test(`M1 „${name}“ beginnt oben, auch wenn man dafür an vielen Spielen vorbeigerollt ist`, async ({ page }) => {
+      await page.setViewportSize(SE);
+      const { anna } = await annaWithGame(page);
+      for (let number = 1; number <= 7; number += 1) await createGameFor(anna, { title: `Skitag ${number}` });
+      await page.reload();
+      await expect(page.getByRole('listitem').filter({ hasText: 'Skitag' })).toHaveCount(7);
+      // Große Schrift, damit auch die kurze Seite „Spiel beitreten“ länger als der Bildschirm ist.
+      await page.evaluate(() => (document.documentElement.style.fontSize = '34px'));
+      await button(page, name).scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await button(page, name).click();
+      await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+      await expect(button(page, 'Zurück')).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+  }
+});
