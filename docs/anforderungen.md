@@ -111,7 +111,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Gemeldetes Bingo | Bingo, zu dem die Mitteilung schon hinausging; so meldet sich das erste Bingo einer Person nur einmal. | `announced_bingos` |
 | Zustelladresse | Adresse bei Apple, unter der genau ein Gerät Mitteilungen bekommt; hängt an der Anmeldung. | `endpoint` (Tabelle `push_devices`) |
 | Bestätigung | Ein anderer Mitspieler bestätigt, dass ein Feld erledigt ist. | `confirmation` |
-| Anfrage | Bitte an die Mitspieler, ein Feld zu bestätigen; bis zur Antwort wartet das Feld, nach der Nachfrist verfällt sie. | `confirmation_requests`, `request_confirmation` |
+| Anfrage | Bitte an die Mitspieler, ein Feld zu bestätigen; bis zur Antwort wartet das Feld, nach der Nachfrist verfällt sie. In der App: „Anna sagt: ‚Als Erster am Lift‘ geschafft. Stimmt das?“ | `confirmation_requests`, `request_confirmation` |
 | Zeuge | Mitspieler, den man bei einer Anfrage als „war dabei“ nennt; bei ihm steht sie oben. | `witness` |
 | Ablehnen | Ein Mitspieler sagt, dass ein Feld nicht erledigt ist, wahlweise mit Grund. | `reject` (`answer_request`) |
 | Zurückziehen | Wer gefragt hat, nimmt eine offene Anfrage weg. | `withdraw_request` |
@@ -132,7 +132,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Austreten | Ein Mitspieler außer dem Ersteller verlässt das Spiel selbst. | `leave` (`leave_game`) |
 | Link erneuern | Neuer Einladungslink und -code; die alten gelten nicht mehr. | `renew_invite` |
 | Rangliste | Reihenfolge der Mitspieler nach SPL-04. | `leaderboard`, je Person `standing` |
-| Gewinner | Wer das früheste noch bestehende Bingo hat (SPL-03); ohne Bingo nach dem Ende der Sieger nach Punkten. | `winner`, `by_points` |
+| Gewinner | Wer das früheste noch bestehende Bingo hat (SPL-03); ohne Bingo nach dem Ende der Sieger nach Punkten. In der App: „Tom hat das erste Bingo! Das Spiel läuft weiter.“, nach dem Ende „Tom hat gewonnen!“. | `winner`, `by_points` |
 | Beenden | Der Ersteller beendet das Spiel vor dem Enddatum, endgültig. | `end_game`, `ended_at` |
 | Nachfrist | Zeit vom Spielende bis 12:00 Uhr am Folgetag, in der die Rangliste vorläufig ist (SPL-05). | `grace`, `isProvisional` |
 | Warteschlange | Was ohne Netz gemacht wurde und auf dem Handy wartet, bis es gesendet ist (OFF-01). | `queue` |

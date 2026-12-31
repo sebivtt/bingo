@@ -3,6 +3,7 @@ import { cellNumber, proofLabel, type Cell, type Task } from '../lib/boardRules'
 import { expiredLabel } from '../lib/expiryRules';
 import type { Noun } from '../lib/photoRules';
 import { PLAY_MESSAGES, allowsProof, canCheckHere, isConfirmed, type BoardCell } from '../lib/playRules';
+import { CardTitle, cardTitleIds } from './CardTitle';
 import { CheckButton, UncheckButton, type SaveAction } from './CardActions';
 import { ConfirmationCard, type ConfirmationActions } from './ConfirmationCard';
 import { OtherPhotoCard, OwnPhotoCard, type PhotoActions } from './PhotoCard';
@@ -36,7 +37,7 @@ type Props = {
 };
 
 /**
- * Karte eines Felds (Issue #6): die ganze Aufgabe, bei jeder Größe; auf dem eigenen Brett dazu der Nachweis und, bei
+ * Karte eines Felds (Issue #6): die ganze Aufgabe, bei jeder Größe; auf dem eigenen Brett dazu der verlangte Nachweis und, bei
  * Nachweis „keiner“, „Erledigt“ bzw. „Doch nicht erledigt“ mit Rückfrage, sonst alle erlaubten Wege (#50): Foto (#9),
  * Video (#10) und Bestätigung (#8). Fotos und Videos sind auch auf fremden Brettern zu sehen. Ein echtes Fenster des
  * Browsers (`dialog`), wie das Fenster beim Füllen (#33).
@@ -45,14 +46,17 @@ export function PlayCard(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    // Der Browser rollt zu dem, was den Fokus bekommt; eine sehr lange Aufgabe begänne dann mittendrin (Issue 136, G111).
+    dialog.scrollTop = 0;
   }, []);
 
   return (
     <dialog
       ref={ref}
       className="cell-dialog"
-      aria-labelledby="play-card-title"
+      aria-labelledby={cardTitleIds('play-card-title')}
       onCancel={(event) => {
         // Auch eine abgebrochene Dateiauswahl und ein Fenster über der Karte melden sich hier; sie schließen sie nicht.
         if (event.target !== event.currentTarget) return;
@@ -60,7 +64,7 @@ export function PlayCard(props: Props) {
         props.onClose();
       }}
     >
-      <h2 id="play-card-title">Feld {cellNumber(props.cell, props.size)}</h2>
+      <CardTitle id="play-card-title" title={props.task?.text ?? 'Freifeld'} number={cellNumber(props.cell, props.size)} />
       {props.task ? <TaskCard {...props} task={props.task} /> : <p>{PLAY_MESSAGES.freeCell}</p>}
       <button type="button" className="secondary" onClick={props.onClose}>
         Schließen
@@ -76,8 +80,7 @@ function TaskCard(props: Props & { task: Task }) {
   if (mode === 'other') return <OtherTask {...props} task={task} />;
   return (
     <>
-      <p className="cell-dialog-task">{task.text}</p>
-      <p>{proofLabel(task.proofTypes)}</p>
+      {!canCheckHere(task.proofTypes) && <p>{proofLabel(task.proofTypes)}</p>}
       {mode === 'ended' && <p>{PLAY_MESSAGES.gameOver}</p>}
       <ProofPart {...props} task={task} checked={checked} />
       {mode === 'play' && onCorrect && (
@@ -93,7 +96,6 @@ function TaskCard(props: Props & { task: Task }) {
 function OtherTask({ task, own, other, photos }: Props & { task: Task }) {
   return (
     <>
-      <p className="cell-dialog-task">{task.text}</p>
       {own?.expired && <p>{expiredLabel(own.expired)}</p>}
       {own?.photo && other && (
         <OtherPhotoCard

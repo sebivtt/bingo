@@ -167,8 +167,9 @@ test.describe('Karte eines Felds', () => {
         const box = element.getBoundingClientRect();
         const parts = [element, ...element.querySelectorAll('*')];
         const outside = parts.filter((part) => part.getBoundingClientRect().right > box.right + 1 || part.scrollWidth > part.clientWidth + 1);
-        const tooHigh = [...element.querySelectorAll('h2')].filter((part) => part.scrollHeight > part.clientHeight + 1);
-        return [...outside, ...tooHigh, ...(box.top < 0 || box.bottom > window.innerHeight ? [element] : [])].map((part) => part.tagName);
+        // Keine Zeile der Aufgabe wird abgeschnitten oder mit „…“ gekürzt.
+        const shortened = [...element.querySelectorAll('h2')].filter((part) => getComputedStyle(part).overflow !== 'visible');
+        return [...outside, ...shortened, ...(box.top < 0 || box.bottom > window.innerHeight ? [element] : [])].map((part) => part.tagName);
       });
       expect(cut, size).toEqual([]);
       const close = card(page).getByRole('button', { name: 'Schließen' });

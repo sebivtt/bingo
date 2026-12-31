@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   finalLine,
+  firstBingoLine,
   graceNotice,
   isProvisional,
   standingDetails,
@@ -33,20 +34,26 @@ export function useStandings(gameId: string, initial: Standing[]) {
 }
 
 /**
- * Oben im Spiel (S10, S16, S18): „Anna hat gewonnen!“, sobald es ein Bingo gibt; nach dem Ende bis 12:00 Uhr am Folgetag
- * dazu der Hinweis zur Nachfrist, danach der „Endstand“. Vor dem ersten Bingo nichts.
+ * Oben im Spiel (S10, S16, S18): „Anna hat das erste Bingo! Das Spiel läuft weiter.“, sobald es ein Bingo gibt (Issue 136);
+ * nach dem Ende „Anna hat gewonnen!“, bis 12:00 Uhr am Folgetag mit dem Hinweis zur Nachfrist, danach mit „Endstand“.
+ * Vor dem ersten Bingo nichts.
  */
 export function ResultCard({ game, standings }: { game: Game; standings: Standing[] }) {
   const now = new Date();
   const ended = gameStatus(game, now) === 'ended';
   const provisional = isProvisional(game, now);
   const final = ended && !provisional;
-  const line = final ? finalLine(standings) : winnerLine(standings);
+  const line = final ? finalLine(standings) : ended ? winnerLine(standings) : firstBingoLine(standings);
   if (!line && !provisional) return null;
   return (
     <section className="card result">
       {final && <h2>Endstand</h2>}
-      {line && <p className="result-line">{line}</p>}
+      {line && (
+        <p className="result-line">
+          {line}
+          {!ended && <span className="result-note"> Das Spiel läuft weiter.</span>}
+        </p>
+      )}
       {provisional && <p>{graceNotice(game, now)}</p>}
     </section>
   );

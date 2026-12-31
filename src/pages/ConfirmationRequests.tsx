@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { checkReason, requestCountLine, requestLine, type OpenRequest } from '../lib/confirmationRules';
+import { checkReason, requestCountLine, requestDetails, requestLine, type OpenRequest } from '../lib/confirmationRules';
 import { confirmRequest, loadOpenRequests, rejectRequest, whyRequestIsGone, type ConfirmationResult } from '../lib/confirmations';
 import { onReconnect } from '../lib/connection';
 import { ActionMessage, useAction } from './CardActions';
@@ -137,6 +137,7 @@ type EntryProps = {
 function RequestEntry({ request, showGame, tapped, onDone }: EntryProps) {
   const { message, busy, act } = useAction();
   const [rejecting, setRejecting] = useState(false);
+  const details = requestDetails(request, showGame);
 
   /** Erledigt, wenn die Antwort zählt oder keine mehr gebraucht wird; sonst die Meldung für diese Anfrage. */
   const finish = ({ error, refused }: ConfirmationResult): string | null => {
@@ -151,7 +152,8 @@ function RequestEntry({ request, showGame, tapped, onDone }: EntryProps) {
 
   return (
     <li className="card request" data-tapped={tapped || undefined}>
-      <p>{requestLine(request, showGame)}</p>
+      <p>{requestLine(request)}</p>
+      {details && <p className="request-details">{details}</p>}
       {rejecting ? (
         <RejectForm
           message={message}
