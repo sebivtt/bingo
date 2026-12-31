@@ -92,6 +92,7 @@ function messageAfter(
 function useSaveQueue(game: Game, onSaved: (game: Game) => void) {
   const [draft, setDraft] = useState<GameSettings>(game);
   const [message, setMessage] = useState<FieldMessage>(null);
+  const [savedCount, setSavedCount] = useState(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Der zuletzt gespeicherte Stand; `game` aus dem Zeichnen beim Antippen kann älter sein, wenn ein früheres
   // Speichern noch unterwegs war (unabhängige Prüfung V2).
@@ -132,6 +133,7 @@ function useSaveQueue(game: Game, onSaved: (game: Game) => void) {
       waiting.current = waiting.current.filter((other) => other !== valid);
       // Nach dem Nachsehen lädt die Spielseite selbst neu; sie merkt dann auch, wenn das Spiel inzwischen gestartet ist.
       if (stored && answered) onSaved(stored);
+      if (error === null) setSavedCount((count) => count + 1);
       if (error !== null && field === 'settings') rejected.current += 1;
       setMessage((current) => messageAfter(current, field, error, answered ? undefined : valid));
       const now = saved.current;
@@ -151,6 +153,8 @@ function useSaveQueue(game: Game, onSaved: (game: Game) => void) {
     message,
     setMessage,
     save,
+    /** Wie oft hier schon etwas gespeichert wurde; das Brett nimmt dann eine alte Meldung weg (Issue 80). */
+    savedCount,
     /** Der zuletzt gespeicherte Stand. */
     stored: () => saved.current,
     /** Fertig, sobald nichts mehr unterwegs ist. */
@@ -161,7 +165,7 @@ function useSaveQueue(game: Game, onSaved: (game: Game) => void) {
 
 /** Die Einstellungen eines Spiels, die sich selbst speichern: was in den Feldern steht, die Meldung dazu und das Speichern. */
 export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
-  const { draft, setDraft, message, setMessage, save, stored, settled, rejections } = useSaveQueue(game, onSaved);
+  const { draft, setDraft, message, setMessage, save, savedCount, stored, settled, rejections } = useSaveQueue(game, onSaved);
   const showMessage = useShowMessage();
 
   function change(next: Partial<GameSettings>) {
@@ -195,7 +199,7 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
     return 'over';
   }
 
-  return { draft, setDraft, message, setMessage, change, titleDone, saveTyped };
+  return { draft, setDraft, message, setMessage, savedCount, change, titleDone, saveTyped };
 }
 
 /** Eingetipptes (Titel, Enddatum), das vom gespeicherten Stand abweicht, je Feld eine Änderung. */

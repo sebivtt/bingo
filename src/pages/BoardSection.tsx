@@ -13,7 +13,7 @@ import {
   type Task,
 } from '../lib/boardRules';
 import { tasksNeeded, type Game } from '../lib/gameRules';
-import { isNoLongerPreparing, onChange } from '../lib/games';
+import { isNoLongerPreparing } from '../lib/games';
 import type { PlayState } from '../lib/lastState';
 import type { BoardCell } from '../lib/playRules';
 import { loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
@@ -35,8 +35,13 @@ type Props = {
   freeCell: boolean;
   /** Nach „Spiel starten“ lädt die Spielseite neu (#6). */
   onStarted: () => void;
-  /** Eine Änderung vor dem Start ist gescheitert, weil das Spiel inzwischen gestartet oder vorbei ist (Issue 80). */
-  onOutdated: (message: string) => void;
+  /**
+   * Eine Änderung vor dem Start ist gescheitert, weil das Spiel inzwischen gestartet oder vorbei ist (Issue 80). Mit
+   * `dialogOpen` soll die Seite noch nicht wechseln; ist das Fenster zu, kommt der Aufruf noch einmal ohne.
+   */
+  onOutdated: (message: string, dialogOpen: boolean) => void;
+  /** Wie oft auf dieser Seite schon eine Einstellung gespeichert wurde. */
+  settingsSaved: number;
   ranking: RankingSync;
   /** Nach dem Start: das eigene Brett, sooft es sich ändert (#42). */
   onCells: (cells: BoardCell[]) => void;
@@ -58,10 +63,11 @@ function modeOf(game: Game, userId: string): DialogMode {
  * Die Aufgaben kommen dann zusammen mit dem Spiel. `reload` nimmt mit, woran eine Änderung gescheitert ist; das
  * bleibt auch nach dem Neuladen stehen, bis die nächste gelingt (Issue 80).
  */
-function useTasks(game: Game, initial: Task[]) {
+function useTasks(game: Game, initial: Task[], settingsSaved: number) {
   const [tasks, setTasks] = useState(initial);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  // Gilt nur, solange seitdem keine Einstellung gespeichert wurde; auch das ist eine gelungene Änderung (G125).
+  const [failure, setFailure] = useState<{ text: string; settingsSaved: number } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const first = useRef(true);
   useEffect(() => {
@@ -80,12 +86,16 @@ function useTasks(game: Game, initial: Task[]) {
     };
   }, [game, attempt]);
   const reload = (failed: string | null = null) => {
-    setFailure(failed);
+    setFailure(failed === null ? null : { text: failed, settingsSaved });
     setAttempt((count) => count + 1);
   };
-  // Auch eine gelungene Einstellung oder ein gefülltes Feld ist eine gelungene Änderung (G125).
-  useEffect(() => onChange(() => setFailure(null)), []);
-  return { tasks, setTasks, error: failure ?? loadError, reload };
+  /** Nach gelungenem Füllen oder Leeren. */
+  const change = (next: (tasks: Task[]) => Task[]) => {
+    setFailure(null);
+    setTasks(next);
+  };
+  const failed = failure?.settingsSaved === settingsSaved ? failure.text : null;
+  return { tasks, setTasks: change, error: failed ?? loadError, reload };
 }
 
 type Board = {
@@ -162,25 +172,32 @@ export function BoardSection(props: Props) {
 }
 
 /**
- * Prüft eine Meldung: Heißt sie, dass das Spiel nicht mehr in Vorbereitung ist, merkt sich das der Baustein und meldet es der Spielseite, sobald kein Fenster mehr offen
- * ist: Sie baut das Brett neu auf, und Eingetipptes soll bis zum Schließen lesbar bleiben (Issue 80, G126).
+ * Liefert die Prüfung einer Meldung. Heißt sie, dass das Spiel nicht mehr in Vorbereitung ist, erfährt es die Spielseite
+ * sofort. Ist noch ein Fenster offen, erfährt sie es beim Schließen noch einmal und baut das Brett erst dann neu auf: So
+ * lange bleibt Eingetipptes lesbar (Issue 80, G126). Kommt die Antwort erst nach dem Neuaufbau, gilt das Fenster als zu.
  */
-function useOutdated(dialogOpen: boolean, onOutdated: (message: string) => void) {
-  const [outdated, setOutdated] = useState<string | null>(null);
+function useOutdated(dialogOpen: boolean, onOutdated: Props['onOutdated']) {
+  const isOpen = useRef(false);
+  const found = useRef<string | null>(null);
   useEffect(() => {
-    if (outdated && !dialogOpen) onOutdated(outdated);
+    isOpen.current = dialogOpen;
+    if (!dialogOpen && found.current) onOutdated(found.current, false);
+    return () => {
+      isOpen.current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onOutdated ändert sich bei jedem Zeichnen, tut aber immer dasselbe
-  }, [outdated, dialogOpen]);
+  }, [dialogOpen]);
   return (message: string | null): boolean => {
     if (message === null || !isNoLongerPreparing(message)) return false;
-    setOutdated(message);
+    found.current = message;
+    onOutdated(message, isOpen.current);
     return true;
   };
 }
 
 /** Das Brett vor dem Start (Issue #33): füllen, tauschen, zurückholen, starten (#6); Mitspieler nur lesend. */
-function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, onOutdated, witnesses }: Props) {
-  const { tasks, setTasks, error, reload } = useTasks(game, initial.tasks);
+function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, onOutdated, settingsSaved, witnesses }: Props) {
+  const { tasks, setTasks, error, reload } = useTasks(game, initial.tasks, settingsSaved);
   const mode = modeOf(game, userId);
   const { open, setOpen, saved, cleared } = useOpenCell({ tasks, setTasks, reload, size, freeCell }, mode !== 'fill');
   const foundOutdated = useOutdated(open !== null, onOutdated);

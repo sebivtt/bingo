@@ -47,6 +47,7 @@ type SectionsProps = {
   /** Nach „Spiel starten“ lädt die Seite neu. */
   onStatusChanged: () => void;
   onOutdated: CardProps['onOutdated'];
+  settingsSaved: number;
   onShowBoard: (player: BoardOwner) => void;
   tappedRequest: Props['tappedRequest'];
   /** Nach dem Start: der gewählte Reiter (Issue 132). */
@@ -121,6 +122,7 @@ function GameSections(props: SectionsProps) {
         freeCell={draft.freeCell}
         onStarted={onStatusChanged}
         onOutdated={props.onOutdated}
+        settingsSaved={props.settingsSaved}
         ranking={{ refresh: refreshAll, error }}
         onCells={setOwnCells}
         witnesses={players.filter((player) => !player.removed && player.userId !== userId)}
@@ -171,8 +173,8 @@ type CardProps = Omit<Props, 'gameId' | 'foundOver'> & {
   onSaved: (game: Game) => void;
   onInviteRenewed: (code: string) => void;
   onStatusChanged: () => void;
-  /** Die Seite zeigt einen veralteten Stand: neu laden und oben sagen, was los ist. */
-  onOutdated: (message: string) => void;
+  /** Die Seite zeigt einen veralteten Stand: oben sagen, was los ist, und neu laden, sobald kein Fenster mehr offen ist. */
+  onOutdated: (message: string, dialogOpen: boolean) => void;
 };
 
 /**
@@ -182,12 +184,11 @@ type CardProps = Omit<Props, 'gameId' | 'foundOver'> & {
 function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { otherChanges: number }) {
   const { game, loaded, userId, onInviteRenewed, onStatusChanged } = props;
   const now = new Date();
-  const editable = editableParts(game, userId, now);
   const ended = gameStatus(game, now) === 'ended';
   const autoSave = useAutoSave(game, props.onSaved);
   const { tab, selectTab } = useGameTab(ended);
   const sections = useSections(game, loaded, props.otherChanges);
-  const settings = useSettingsPage(game.id, autoSave, () => props.onOutdated(INVITE_MESSAGES.ended));
+  const settings = useSettingsPage(game.id, autoSave, () => props.onOutdated(INVITE_MESSAGES.ended, false));
   return (
     <WorkScreen stand={SAVED.game(game.id)}>
       <div hidden={settings.isOpen}>
@@ -210,6 +211,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
           onInviteRenewed={onInviteRenewed}
           onStatusChanged={onStatusChanged}
           onOutdated={props.onOutdated}
+          settingsSaved={autoSave.savedCount}
           onShowBoard={props.onShowBoard}
           tappedRequest={props.tappedRequest}
           tab={tab}
@@ -222,7 +224,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
           loaded={loaded}
           userId={userId}
           ended={ended}
-          editable={editable}
+          editable={editableParts(game, userId, now)}
           autoSave={autoSave}
           saving={settings.saving}
           onSave={settings.save}
@@ -386,7 +388,12 @@ export function GamePage({ gameId, ...props }: Props) {
   // Hier oben, weil sich die Spielseite nach Start und Ende neu aufbaut.
   const [notice, setNotice] = useState<string | null>(props.foundOver ? INVITE_MESSAGES.ended : null);
   const { game, setGame, loaded, setLoaded, error, reload } = useLoadedGame(gameId, props.userId, props.onBack);
-  useStatusWhileAway(gameId, game, { onChanged: reload, onStored: setGame, onMissing: props.onBack });
+  // Solange ein Fenster mit Meldung und Eingetipptem offen ist, baut auch das Zurückkehren in die App nichts neu auf (Issue 80).
+  const dialogOpen = useRef(false);
+  const reloadUnlessOpen = () => {
+    if (!dialogOpen.current) reload();
+  };
+  useStatusWhileAway(gameId, game, { onChanged: reloadUnlessOpen, onStored: setGame, onMissing: props.onBack });
   useSaveOnChange(gameId, props.userId);
 
   if (game && loaded) {
@@ -399,9 +406,10 @@ export function GamePage({ gameId, ...props }: Props) {
         onSaved={setGame}
         onInviteRenewed={(inviteCode) => setLoaded((current) => current && { ...current, inviteCode })}
         onStatusChanged={reload}
-        onOutdated={(message) => {
+        onOutdated={(message, isOpen) => {
           setNotice(message);
-          reload();
+          dialogOpen.current = isOpen;
+          reloadUnlessOpen();
         }}
         {...props}
         notice={notice}

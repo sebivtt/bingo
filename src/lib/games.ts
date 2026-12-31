@@ -125,6 +125,15 @@ export async function whyNotPreparing(id: string): Promise<ActionResult> {
   return game.game_has_ended ? INVITE_MESSAGES.ended : GAME_MESSAGES.alreadyStarted;
 }
 
+/**
+ * Die Meldung zu einer gescheiterten Änderung am Brett: Ist das Spiel inzwischen gestartet, gilt dieser Grund. Die Datenbank
+ * nennt ihn nicht, wenn es die Aufgabe seit vor dem Start nicht mehr gibt (Prüfung zu Issue 80, M2).
+ */
+export async function orNotPreparing(id: string, error: ActionResult): Promise<ActionResult> {
+  if (!error || error === MESSAGES.offline || isNoLongerPreparing(error)) return error;
+  return (await whyNotPreparing(id)) ?? error;
+}
+
 const listeners = new Set<() => void>();
 
 /** Ruft `listener` nach jeder gelungenen Änderung auf; liefert das Abmelden, passend für `useEffect`. */

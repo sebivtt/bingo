@@ -1,7 +1,7 @@
 import { MESSAGES, type ActionResult } from './auth';
 import type { Cell, Task } from './boardRules';
 import type { ProofType } from './gameRules';
-import { run, runChange, unlessGone, whyNotPreparing } from './games';
+import { run, runChange, unlessGone, orNotPreparing, whyNotPreparing } from './games';
 import { supabase } from './supabase';
 
 // Zugang der App zu den Aufgaben (Issue #33). Wer sie sehen und ändern darf und was nach dem Start gesperrt ist,
@@ -56,10 +56,10 @@ export async function saveTask(
     const created = await runChange(() => supabase.from('tasks').insert(row).select(COLUMNS).single());
     if (created.data) return { task: fromRow(created.data as TaskRow), error: null };
     const existing = await run(() => supabase.from('tasks').select('id').eq('id', id).maybeSingle());
-    if (!existing.data) return { task: null, error: existing.error ?? created.error };
+    if (!existing.data) return { task: null, error: await orNotPreparing(gameId, existing.error ?? created.error) };
   }
   const { data, error } = await runChange(() => supabase.from('tasks').update(fields).eq('id', id).select(COLUMNS).single());
-  return { task: data ? fromRow(data as TaskRow) : null, error };
+  return { task: data ? fromRow(data as TaskRow) : null, error: await orNotPreparing(gameId, error) };
 }
 
 /**
@@ -91,7 +91,7 @@ export async function deleteTask(gameId: string, id: string): Promise<{ error: A
 /** „Tauschen“: zwei Felder wechseln in einem Schritt den Platz, samt Stichwort und Nachweis (B4). */
 export async function swapCells(gameId: string, from: Cell, to: Cell): Promise<ActionResult> {
   const args = { game: gameId, from_row: from.row, from_column: from.column, to_row: to.row, to_column: to.column };
-  return (await runChange(() => supabase.rpc('swap_cells', args))).error;
+  return orNotPreparing(gameId, (await runChange(() => supabase.rpc('swap_cells', args))).error);
 }
 
 /**
