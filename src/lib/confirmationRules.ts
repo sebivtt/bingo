@@ -83,3 +83,8 @@ export function requestLine(request: OpenRequest, showGame: boolean): string {
 export function bingoLine(bingo: NewBingo): string {
   return `${bingo.playerName} hat ein Bingo · ${bingo.gameTitle}`;
 }
+
+/** Zeile über dem Brett, solange Anfragen offen sind (Issue 135): „2 Anfragen warten auf dich“, „1 Anfrage wartet auf dich“. */
+export function requestCountLine(count: number): string {
+  return `${count}`;
+}
