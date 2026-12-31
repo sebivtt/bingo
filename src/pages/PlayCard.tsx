@@ -3,7 +3,7 @@ import { cellNumber, proofLabel, type Cell, type Task } from '../lib/boardRules'
 import { expiredLabel } from '../lib/expiryRules';
 import type { Noun } from '../lib/photoRules';
 import { PLAY_MESSAGES, allowsProof, canCheckHere, isConfirmed, type BoardCell } from '../lib/playRules';
-import { CardTitle, cardTitleIds } from './CardTitle';
+import { CardTitle, cardTitleIds, openCard } from './CardTitle';
 import { CheckButton, UncheckButton, type SaveAction } from './CardActions';
 import { ConfirmationCard, type ConfirmationActions } from './ConfirmationCard';
 import { OtherPhotoCard, OwnPhotoCard, type PhotoActions } from './PhotoCard';
@@ -46,10 +46,7 @@ export function PlayCard(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog || dialog.open) return;
-    dialog.showModal();
-    // Der Browser rollt zu dem, was den Fokus bekommt; eine sehr lange Aufgabe begänne dann mittendrin (Issue 136, G111).
-    dialog.scrollTop = 0;
+    if (dialog && !dialog.open) openCard(dialog);
   }, []);
 
   return (

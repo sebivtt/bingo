@@ -167,7 +167,8 @@ test.describe('Karte eines Felds', () => {
       await cell(page, 9).click();
       const title = card(page).getByRole('heading', { name: LONG });
       await expect(title).toBeVisible();
-      // Beim Öffnen beginnt die Karte mit der Aufgabe, nicht mittendrin.
+      // Beim Öffnen beginnt die Karte mit der Aufgabe, nicht mittendrin; den Fokus hat sie selbst, kein Knopf weiter unten.
+      await expect(card(page), size).toBeFocused();
       expect(await card(page).evaluate((element) => element.scrollTop), size).toBe(0);
       const cut = await card(page).evaluate((element) => {
         const box = element.getBoundingClientRect();

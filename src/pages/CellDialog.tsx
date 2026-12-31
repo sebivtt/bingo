@@ -12,7 +12,7 @@ import {
 import { PROOF_TYPE_LABELS, toggleProofType, type ProofType } from '../lib/gameRules';
 import { canCheckHere } from '../lib/playRules';
 import { correctTask, deleteTask, saveTask } from '../lib/tasks';
-import { CardTitle, cardTitleIds } from './CardTitle';
+import { CardTitle, cardTitleIds, openCard } from './CardTitle';
 
 /**
  * Was das Fenster erlaubt: vor dem Start alles (`fill`), nach dem Start nur Text und Stichwort (`correct`, BRT-05),
@@ -39,15 +39,14 @@ type Props = Board & {
  */
 export function CellDialog(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const reading = props.mode === 'read';
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog || dialog.open) return;
-    dialog.showModal();
-    // Der Browser rollt zu dem, was den Fokus bekommt; eine sehr lange Aufgabe begänne dann mittendrin (Issue 136, G111).
-    dialog.scrollTop = 0;
-  }, []);
+    if (reading) openCard(dialog);
+    else dialog.showModal();
+  }, [reading]);
   const number = cellNumber(props.cell, props.size);
-  const reading = props.mode === 'read';
 
   return (
     <dialog

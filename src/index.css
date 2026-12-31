@@ -1280,6 +1280,8 @@ button.danger {
   max-height: calc(100dvh - 2 * var(--gutter));
   padding: var(--space-xl) var(--gutter);
   border: none;
+  /* Beim Öffnen hat die Karte selbst den Fokus (Issue 136); ein Rahmen darum sagte nichts. */
+  outline: none;
   border-radius: var(--radius-card);
   color: var(--color-text);
   background: var(--color-card);
@@ -1309,7 +1311,6 @@ button.danger {
 .cell-dialog .card-task {
   margin-bottom: var(--space-xs);
   font-size: max(1.125rem, min(1.75rem, 12vw));
-  outline: none;
 }
 
 .cell-dialog p.card-number {
