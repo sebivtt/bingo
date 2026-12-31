@@ -2,7 +2,9 @@
 // tut, ohne Browser und Datenbank.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { NOTIFICATION_MESSAGES, notificationStep, type DeviceState } from '../../src/lib/notificationRules';
+import type { EndState } from '../../src/lib/gameRules';
+import { gameLinkFromPath } from '../../src/lib/gameLink';
+import { NOTIFICATION_MESSAGES, NOTIFICATION_QUESTION, gameForQuestion, notificationStep, type DeviceState } from '../../src/lib/notificationRules';
 import { decrypt } from '../support/push';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
@@ -74,6 +76,40 @@ describe('Mitteilung auf dem Gerät', () => {
     expect(window.focus).toHaveBeenCalled();
     expect(window.postMessage).toHaveBeenCalledExactlyOnceWith({ open: path });
     expect(worker.clients.openWindow).not.toHaveBeenCalled();
+  });
+});
+
+describe('wohin ein Tipp führt (Issue #118)', () => {
+  const [gameId, requestId] = ['11111111-2222-4333-8444-555555555555', '66666666-7777-4888-8999-000000000000'];
+
+  it('S82 bei einer Anfrage zu genau dieser Anfrage, sonst zum Spiel', () => {
+    expect(gameLinkFromPath(`/spiel/${gameId}/anfrage/${requestId}`)).toEqual({ gameId, requestId });
+    expect(gameLinkFromPath(`/spiel/${gameId}`)).toEqual({ gameId, requestId: null });
+  });
+
+  it('kaputte Adressen führen nirgendwohin', () => {
+    for (const path of ['/', `/spiel/${gameId}/anfrage`, `/spiel/${gameId}/anfrage/abc`, `/spiel/${gameId}/${requestId}`, `/anfrage/${requestId}`]) {
+      expect(gameLinkFromPath(path), path).toBeNull();
+    }
+  });
+});
+
+describe('Frage auf der Startseite (Issue #118, G74)', () => {
+  const now = new Date('2027-03-10T10:00:00Z');
+  const running: EndState = { startedAt: '2027-03-09T10:00:00Z', endsOn: null, endedAt: null };
+  const [waiting, over] = [{ ...running, startedAt: null }, { ...running, endedAt: '2027-03-09T12:00:00Z' }];
+
+  it.each<[string, EndState[], boolean]>([
+    ['ohne Spiel nicht', [], false],
+    ['vor dem Start schon', [waiting], true],
+    ['im laufenden Spiel', [over, running], true],
+    ['nur mit beendeten Spielen nicht', [over], false],
+  ])('%s', (_case, games, expected) => {
+    expect(gameForQuestion(games, now) !== null).toBe(expected);
+  });
+
+  it('Wortlaut aus dem Issue', () => {
+    expect(NOTIFICATION_QUESTION).toBe('Mitteilungen aufs Handy, wenn dich jemand um Bestätigung bittet oder jemand ein Bingo hat?');
   });
 });
 

@@ -119,6 +119,8 @@ async function addRareRows(annaId: string, tomId: string) {
   await add('insert into public.removed_players (game_id, user_id) values ($1, $2)', [gameId, await createAccount(uniqueEmail('ben'), 'Ben')]);
   await add("insert into public.reminder_mails (game_id, user_id, kind) values ($1, $2, 'ended')", [gameId, annaId]);
   await add('insert into public.notification_settings (game_id, user_id, on_start) values ($1, $2, false)', [gameId, annaId]);
+  // Annas erste Reihe hat die Datenbank schon selbst vermerkt (#118); Tom kommt für die zweite Art von Zeile dazu.
+  await add('insert into public.announced_bingos (game_id, user_id, is_winner) values ($1, $2, false)', [gameId, tomId]);
 }
 
 beforeAll(async () => {
@@ -262,6 +264,13 @@ describe('eine Datenbank, in der schon etwas steht', () => {
     expect((await clientFor().auth.refreshSession({ refresh_token: refreshToken })).data.session).toBeNull();
     const again = await signInThere(anna.email);
     expect(await whatSheSees(again.client, again.userId)).toEqual(anna.before);
+  });
+
+  it('G71 (#118) eine Sicherung von vor den gemeldeten Bingos: Alte Bingos gelten als gemeldet (Prüfung zu #118, Befund M3)', async () => {
+    const tables = Object.fromEntries(Object.entries(backup.tables).filter(([name]) => name !== 'announced_bingos'));
+    expect(restore([variant('aelter.json.gz', { tables }), '--ersetzen']).exitCode).toBe(0);
+    const { rows } = await target.query('select user_id, is_winner from public.announced_bingos where game_id = $1', [gameId]);
+    expect(rows).toEqual([{ user_id: anna.id, is_winner: true }]);
   });
 
   it('reißt die Verbindung ganz am Ende ab, behauptet das Programm nicht, es sei nichts geändert (Prüfung, Befund 1)', async () => {

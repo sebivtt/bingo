@@ -1,6 +1,7 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { checkReason, requestLine, type OpenRequest } from '../lib/confirmationRules';
-import { confirmRequest, loadOpenRequests, rejectRequest, type ConfirmationResult } from '../lib/confirmations';
+import { confirmRequest, loadOpenRequests, rejectRequest, whyRequestIsGone, type ConfirmationResult } from '../lib/confirmations';
+import { onReconnect } from '../lib/connection';
 import { ActionMessage, useAction } from './CardActions';
 import { Eyebrow } from './Layout';
 
@@ -32,22 +33,42 @@ type Props = {
   showGame: boolean;
   /** Eine Anfrage ist erledigt: beantwortet, oder jemand anderes war schneller. */
   onDone?: () => void;
+  /** Die Anfrage aus der Mitteilung, auf die jemand getippt hat (Issue 118). */
+  tapped?: string | null;
 };
 
 /**
  * Abschnitt „Bitte bestätigen“ (Issue #8, OFF-02) auf der Startseite und im Spiel. War jemand schneller oder ist die
  * Anfrage zurückgezogen, verschwindet sie, und die Meldung bleibt bis zur nächsten Antwort (G15, G16). Eine erledigte
  * kommt nie wieder; deshalb merkt sich der Baustein sie, falls eine ältere Liste erst danach eintrifft (Prüfung zu #8,
- * Befund 3).
+ * Befund 3). Nach dem Tipp auf eine Mitteilung holt er sich ins Bild; wartet die Anfrage nicht mehr, steht dort, was aus
+ * ihr wurde (Issue 118, S82, G58, G69).
  */
-export function ConfirmationRequests({ requests, showGame, onDone }: Props) {
+export function ConfirmationRequests({ requests, showGame, onDone, tapped = null }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [done, setDone] = useState<string[]>([]);
   const titleId = useId();
+  const section = useRef<HTMLElement>(null);
+  const waiting = requests.some((request) => request.id === tapped);
   const open = requests.filter((request) => !done.includes(request.id));
+  useEffect(() => {
+    if (tapped === null || waiting) return undefined;
+    let active = true;
+    const ask = () => void whyRequestIsGone(tapped).then((reason) => active && reason && setNotice(reason));
+    ask();
+    // Ohne Netz getippt: Die Antwort kommt erst, wenn es zurück ist (Prüfung zu Issue 118, Befund M1).
+    const unsubscribe = onReconnect(ask);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [tapped, waiting]);
+  useEffect(() => {
+    if (tapped !== null) section.current?.scrollIntoView({ block: 'nearest' });
+  }, [tapped, notice, waiting]);
   if (open.length === 0 && !notice) return null;
   return (
-    <section aria-labelledby={titleId}>
+    <section ref={section} aria-labelledby={titleId}>
       <Eyebrow>
         <span id={titleId}>Bitte bestätigen</span>
       </Eyebrow>

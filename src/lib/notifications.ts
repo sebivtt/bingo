@@ -1,15 +1,16 @@
 import { MESSAGES, messageFor, type ActionResult } from './auth';
-import { gameIdFromPath } from './gameLink';
+import { gameLinkFromPath, type GameLink } from './gameLink';
+import type { Game } from './gameRules';
 import { run, runChange } from './games';
 import { thisDevice } from './install';
-import { notificationStep, type NotificationStep } from './notificationRules';
+import { gameForQuestion, notificationStep, type NotificationStep, type NotificationSwitches } from './notificationRules';
 import { supabase } from './supabase';
 
-// Mitteilungen auf diesem Gerät einschalten und die Schalter je Spiel (Issue 117). Die Zustelladresse, die das iPhone
+// Mitteilungen auf diesem Gerät einschalten, die Frage danach und die Schalter je Spiel (Issues 117 und 118). Die Zustelladresse, die das iPhone
 // ausgibt, hängt in der Datenbank an der Anmeldung; mit dem Abmelden ist sie dort gelöscht.
 
 /** „Meine Mitteilungen“ eines Spiels; `publicKey` fehlt, solange der Versand nicht eingerichtet ist (G66). */
-export type NotificationSettings = { publicKey: string | null; onStart: boolean };
+export type NotificationSettings = { publicKey: string | null } & NotificationSwitches;
 
 /** Für wen Mitteilungen auf diesem Gerät eingeschaltet sind; wer sich danach hier anmeldet, schaltet selbst ein (G63). */
 const OWNER_KEY = 'bingo.notifications-for';
@@ -114,28 +115,83 @@ export async function forgetDevice(keepFor: string | null = null): Promise<void>
   await (await currentSubscription().catch(() => null))?.unsubscribe().catch(() => false);
 }
 
-type Row = { public_key: string | null; on_start: boolean };
+/** Wie die Schalter in der Datenbank heißen. */
+const COLUMNS = { onRequest: 'on_request', onBingo: 'on_bingo', onStart: 'on_start' } as const;
+
+type Row = { public_key: string | null; on_request: boolean; on_bingo: boolean; on_start: boolean };
 
 /** Lädt die eigenen Schalter zu einem Spiel. */
 export async function loadNotificationSettings(gameId: string): Promise<{ settings: NotificationSettings | null; error: ActionResult }> {
   const { data, error } = await run(() => supabase.rpc('my_notifications', { game: gameId }));
   const row = (data as Row[] | null)?.[0];
-  return { settings: row ? { publicKey: row.public_key, onStart: row.on_start } : null, error };
+  const settings = row && { publicKey: row.public_key, onRequest: row.on_request, onBingo: row.on_bingo, onStart: row.on_start };
+  return { settings: settings ?? null, error };
 }
 
-/** Speichert den Schalter „Spielstart“, nur für die angemeldete Person. */
-export async function saveOnStart(gameId: string, userId: string, onStart: boolean): Promise<ActionResult> {
-  const row = { game_id: gameId, user_id: userId, on_start: onStart };
+/** Speichert einen Schalter, nur für die angemeldete Person; die anderen bleiben, wie sie sind. */
+export async function saveSwitch(gameId: string, userId: string, name: keyof NotificationSwitches, on: boolean): Promise<ActionResult> {
+  const row = { game_id: gameId, user_id: userId, [COLUMNS[name]]: on };
   return (await runChange(() => supabase.from('notification_settings').upsert(row))).error;
 }
 
-/** Ruft `open` mit dem Spiel auf, wenn jemand bei offener App auf eine Mitteilung tippt (public/sw.js); liefert das Abmelden. */
-export function onNotificationTap(open: (gameId: string) => void): () => void {
+/** Dass eine Person die Frage auf der Startseite auf diesem Gerät beantwortet hat; je Person ein Eintrag. */
+const answeredKey = (userId: string) => `bingo.notifications-question-answered.${userId}`;
+
+/** Gilt, solange die App offen ist, auch wenn der Speicher des Geräts gesperrt ist. */
+const answeredWhileOpen = new Set<string>();
+
+/** Ob diese Person die Frage auf diesem Gerät schon beantwortet hat (G74). */
+export function questionAnswered(userId: string): boolean {
+  if (answeredWhileOpen.has(userId)) return true;
+  try {
+    return localStorage.getItem(answeredKey(userId)) !== null;
+  } catch {
+    // Speicher gesperrt: Dann kommt die Frage beim nächsten Öffnen eben noch einmal.
+    return false;
+  }
+}
+
+/** Merkt sich, dass die Frage beantwortet ist, mit „Später“ oder im Fenster des iPhones. */
+export function rememberAnswer(userId: string) {
+  answeredWhileOpen.add(userId);
+  try {
+    localStorage.setItem(answeredKey(userId), 'yes');
+  } catch {
+    // Ohne Speicher bleibt sie weg, bis die App neu geöffnet wird.
+  }
+}
+
+/** So lange wartet die Startseite höchstens auf die Frage; sonst kommt sie beim nächsten Mal. */
+const QUESTION_PATIENCE_MS = 1000;
+
+/**
+ * Der öffentliche Schlüssel, falls die Startseite fragen soll, sonst `null` (G74). Die Datenbank fragt sie nur, solange die
+ * Antwort auf diesem Gerät noch aussteht. Lädt mit der Startseite statt danach, damit beim Antippen nichts verrutscht; eine
+ * Störung oder langsames Netz kostet aber nur die Frage, nie die Startseite.
+ */
+export function keyForQuestion(userId: string, games: Game[]): Promise<string | null> {
+  const game = gameForQuestion(games, new Date());
+  if (!game || !thisDevice().standalone || questionAnswered(userId)) return Promise.resolve(null);
+  const tooLate = new Promise<null>((resolve) => setTimeout(() => resolve(null), QUESTION_PATIENCE_MS));
+  return Promise.race([openQuestion(userId, game.id).catch(() => null), tooLate]);
+}
+
+async function openQuestion(userId: string, gameId: string): Promise<string | null> {
+  const publicKey = (await loadNotificationSettings(gameId)).settings?.publicKey;
+  if (!publicKey) return null;
+  const step = await loadNotificationStep(userId, publicKey);
+  // Im Spiel schon eingeschaltet oder abgelehnt: Auch das ist eine Antwort.
+  if (step === 'on' || step === 'denied') rememberAnswer(userId);
+  return step === 'off' ? publicKey : null;
+}
+
+/** Ruft `open` mit dem Ziel auf, wenn jemand bei offener App auf eine Mitteilung tippt (public/sw.js); liefert das Abmelden. */
+export function onNotificationTap(open: (link: GameLink) => void): () => void {
   if (!('serviceWorker' in navigator)) return () => undefined;
   const { serviceWorker } = navigator;
   const listener = ({ data }: MessageEvent<{ open?: unknown } | null>) => {
-    const gameId = typeof data?.open === 'string' ? gameIdFromPath(data.open) : null;
-    if (gameId) open(gameId);
+    const link = typeof data?.open === 'string' ? gameLinkFromPath(data.open) : null;
+    if (link) open(link);
   };
   serviceWorker.addEventListener('message', listener);
   return () => serviceWorker.removeEventListener('message', listener);

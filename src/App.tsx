@@ -165,17 +165,17 @@ type View =
   | { page: 'home' }
   | { page: 'name'; returnTo: View }
   | { page: 'new-game' }
-  | { page: 'game'; gameId: string; justCopied?: boolean; tap?: number }
+  | { page: 'game'; gameId: string; justCopied?: boolean; requestId?: string | null; tap?: number }
   | { page: 'join'; code: string }
   | { page: 'invite'; code: string; from: 'link' | 'join' };
 
 /**
- * Erste Seite nach der Anmeldung: ein über den Link einer Erinnerungsmail geöffnetes Spiel (Issue 115), eine über einen Link
+ * Erste Seite nach der Anmeldung: ein über eine Erinnerungsmail (Issue 115) oder Mitteilung geöffnetes Spiel, eine über einen Link
  * geöffnete Einladung (E3), sonst „Meine Spiele“.
  */
 function firstView(): View {
-  const gameId = loadPendingGame();
-  if (gameId) return { page: 'game', gameId };
+  const link = loadPendingGame();
+  if (link) return { page: 'game', ...link };
   const code = loadPendingInvite();
   return code ? { page: 'invite', code, from: 'link' } : { page: 'home' };
 }
@@ -190,7 +190,7 @@ function useView() {
     setView(next);
   };
   // Tipp auf eine Mitteilung bei offener App (Issue 117). Die Zahl lädt das Spiel auch dann neu, wenn es schon offen ist.
-  useEffect(() => onNotificationTap((gameId) => go({ page: 'game', gameId, tap: Date.now() })), []);
+  useEffect(() => onNotificationTap((link) => go({ page: 'game', ...link, tap: Date.now() })), []);
   return { view, go };
 }
 
@@ -312,6 +312,7 @@ function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void
           gameId={view.gameId}
           userId={userId}
           justCopied={view.justCopied ?? false}
+          tappedRequest={view.requestId ?? null}
           onBack={home}
           onDeleted={home}
           onCopied={(gameId) => go({ page: 'game', gameId, justCopied: true })}

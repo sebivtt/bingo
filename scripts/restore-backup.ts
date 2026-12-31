@@ -97,6 +97,15 @@ async function restoreTable(client: pg.Client, table: string, rows: Row[]): Prom
   await client.query(`alter table ${table} enable trigger user`);
 }
 
+/**
+ * Eine Sicherung von vor #118 weiß nicht, welche Bingos schon gemeldet sind. Dann gelten alle als gemeldet, wie in der
+ * Migration 20261231080000_request_and_bingo_notifications.sql; sonst gingen beim nächsten Haken alte Mitteilungen hinaus.
+ */
+async function markBingosAsAnnounced(client: pg.Client): Promise<void> {
+  await client.query(`insert into public.announced_bingos (game_id, user_id, is_winner)
+    select g.id, s.user_id, s.won from public.games g cross join lateral public.game_standings(g.id) s where s.bingos > 0`);
+}
+
 /** Welche Art von Fehler, ohne Inhalte: Die Meldungen der Datenbank können Werte enthalten. */
 function reasonOf(error: unknown): string {
   if (error instanceof pg.DatabaseError && error.code === '28P01') return 'Das Passwort in der Adresse der Datenbank stimmt nicht.';
@@ -114,6 +123,7 @@ async function restore(client: pg.Client, backup: Backup, replace: boolean): Pro
     await makeRoom(client, backup, replace);
     await restoreAccounts(client, backup.accounts);
     for (const [table, rows] of Object.entries(backup.tables)) await restoreTable(client, qualified(table), rows);
+    if (!('announced_bingos' in backup.tables)) await markBingosAsAnnounced(client);
   } catch (error) {
     await client.query('rollback').catch(() => undefined);
     throw error;

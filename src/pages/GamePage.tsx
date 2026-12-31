@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { canEnd } from '../lib/bingoRules';
+import { canEnd, isProvisional } from '../lib/bingoRules';
 import { onReconnect, reloadOpenPages } from '../lib/connection';
 import { canCopy } from '../lib/copyRules';
 import { deleteGame, loadGame, onChange, updateGame } from '../lib/games';
@@ -38,6 +38,8 @@ type Props = {
   userId: string;
   /** Gerade als Kopie angelegt (#13); dann steht oben der Hinweis dazu. */
   justCopied: boolean;
+  /** Die Anfrage aus der Mitteilung, auf die jemand getippt hat (Issue 118). */
+  tappedRequest: string | null;
   onBack: () => void;
   onDeleted: () => void;
   onCopied: (gameId: string) => void;
@@ -158,6 +160,7 @@ type SectionsProps = {
   onShowBoard: (player: BoardOwner) => void;
   /** Zählt hoch, wenn man auf einem fremden Brett etwas geändert hat (#9, S34). */
   otherChanges: number;
+  tappedRequest: Props['tappedRequest'];
 };
 
 /**
@@ -211,6 +214,7 @@ function GameSections({
   onStatusChanged,
   onShowBoard,
   otherChanges,
+  tappedRequest,
 }: SectionsProps) {
   const { standings, open, feed, lastDay, players, refreshResults, refreshAll, error } = useSections(game, loaded, otherChanges);
   const started = game.startedAt !== null;
@@ -220,11 +224,7 @@ function GameSections({
     <>
       {started && <ResultCard game={game} standings={standings} />}
       <DeadlineCard lastDay={lastDay} />
-      <ConfirmationRequests
-        requests={open.requests}
-        showGame={false}
-        onDone={refreshResults}
-      />
+      <ConfirmationRequests requests={open.requests} showGame={false} onDone={refreshResults} tapped={tappedRequest} />
       {/* Einladen nur der Ersteller und nur, solange man noch beitreten kann (Issue #36). */}
       {loaded.inviteCode && !ended && (
         <InviteCard gameId={game.id} code={loaded.inviteCode} title={game.title} onRenewed={onInviteRenewed} />
@@ -323,6 +323,7 @@ function GameSettingsCard(props: CardProps & Pick<SectionsProps, 'onShowBoard' |
         onStatusChanged={onStatusChanged}
         onShowBoard={onShowBoard}
         otherChanges={props.otherChanges}
+        tappedRequest={props.tappedRequest}
       />
       <Eyebrow>Einstellungen</Eyebrow>
       <form
@@ -344,8 +345,8 @@ function GameSettingsCard(props: CardProps & Pick<SectionsProps, 'onShowBoard' |
           showBoardPreview={false}
         />
       </form>
-      {/* Aus einem beendeten Spiel kommt nichts mehr. */}
-      {loaded.notifications && !ended && <NotificationsSection gameId={game.id} userId={userId} settings={loaded.notifications} />}
+      {/* Bis zum Ende der Nachfrist können noch Bestätigungen und Bingos kommen (Issue 118, G70), danach nichts mehr. */}
+      {loaded.notifications && (!ended || isProvisional(game, now)) && <NotificationsSection gameId={game.id} userId={userId} settings={loaded.notifications} />}
       {canCopy(game, userId) && <CopyGame game={game} beforeAsking={saveTyped} onCopied={props.onCopied} />}
       {canEnd(game, userId, now) && <EndGame game={game} onEnded={onStatusChanged} />}
       {editable.delete && (

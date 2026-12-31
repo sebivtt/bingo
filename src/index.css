@@ -383,8 +383,9 @@ input[type='date']::-webkit-date-and-time-value {
   font-weight: 400;
 }
 
-/* „Meine Mitteilungen“ (Issue 117): Der Schalter folgt direkt auf den Knopf und braucht Abstand zu ihm. */
-button + .switch {
+/* „Meine Mitteilungen“ (Issues 117 und 118): Die Schalter brauchen Abstand zum Knopf und zueinander. */
+button + .switch,
+.my-notifications .switch + .switch {
   margin-top: var(--space-m);
 }
 
@@ -660,6 +661,11 @@ button.danger.leave {
   margin-top: var(--space-s);
   padding-top: var(--space-s);
   border-top: 1px solid var(--color-line);
+}
+
+/* Frage nach Mitteilungen (Issue 118): Luft bis zum nächsten Abschnitt der Startseite. */
+.card.notification-question {
+  margin-bottom: var(--space-xl);
 }
 
 /* --- Hinweis zum Home-Bildschirm (#73) --- */
