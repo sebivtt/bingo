@@ -3,7 +3,7 @@
 // Ben und alle Adressen sind erfunden.
 import { devices, expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
-import { addPlayer, createAccount, createGameFor, latestMail, localSupabase, uniqueEmail } from '../support/local-supabase';
+import { addPlayer, adminClient, createAccount, createGameFor, latestMail, localSupabase, uniqueEmail } from '../support/local-supabase';
 import { PUBLIC_KEY } from '../support/notification-key';
 import { fakePhone } from '../support/push';
 
@@ -28,6 +28,9 @@ async function useIphone(page: Page, { standalone = true, answer = 'granted' }: 
       const subscription = {
         endpoint,
         toJSON: () => ({ endpoint, keys }),
+        get options() {
+          return { applicationServerKey: Uint8Array.from(atob(get('key') ?? ''), (character) => character.charCodeAt(0)).buffer };
+        },
         unsubscribe: async () => {
           localStorage.removeItem('iphone.subscribed');
           return true;
@@ -75,6 +78,13 @@ async function ownersOf(endpoint: string): Promise<string[]> {
   } finally {
     await db.end();
   }
+}
+
+/** Wie `signIn`, aber über den Link aus der Mail, während noch jemand anderes angemeldet ist. */
+async function openMailLink(page: Page, email: string, name: string) {
+  const { data } = await adminClient().auth.admin.generateLink({ type: 'magiclink', email });
+  await page.goto(`/?token_hash=${data.properties!.hashed_token}`);
+  await expect(page.getByRole('heading', { name: `Hallo ${name}`, exact: true })).toBeVisible();
 }
 
 async function signIn(page: Page, email: string, name: string) {
@@ -221,6 +231,17 @@ test('S74 eine echte Mitteilung zeigt der Service Worker mit Titel und Satz @chr
   await expect.poll(shown).toEqual([{ title: 'Skiurlaub 2027', body: 'Tom hat ‚Skiurlaub 2027‘ gestartet. Los geht’s!' }]);
 });
 
+test('Kontowechsel ohne Abmelden: Annas Zustelladresse gilt auf diesem iPhone nicht mehr (Prüfung, Befund G1)', async ({ page }) => {
+  await useIphone(page);
+  const { benEmail } = await annaInGame(page);
+  await turnOn(page).click();
+  await expect(section(page).getByText(ON)).toBeVisible();
+  await openMailLink(page, benEmail, 'Ben');
+  await expect.poll(() => stored(page, 'subscribed')).toBeNull();
+  await openGame(page);
+  await expect(turnOn(page)).toBeVisible();
+});
+
 test.describe('ohne Service Worker, damit der Test Antworten austauschen kann', () => {
   test.use({ serviceWorkers: 'block' });
 
@@ -233,6 +254,64 @@ test.describe('ohne Service Worker, damit der Test Antworten austauschen kann', 
     await openGame(page);
     await expect(page.getByText('Einstellungen', { exact: true })).toBeVisible();
     await expect(section(page)).toHaveCount(0);
+  });
+
+  test('M3 scheitert nur die Abfrage zu den Mitteilungen, öffnet sich das Spiel trotzdem (Prüfung, Befund M3)', async ({ page }) => {
+    await page.route('**/rpc/my_notifications', (route) => route.fulfill({ status: 500, json: { code: 'XX000', message: 'gestört' } }));
+    const email = uniqueEmail('tom');
+    await createGameFor(await createAccount(email, 'Tom'), { title: 'Skiurlaub 2027' });
+    await page.goto('/');
+    await signIn(page, email, 'Tom');
+    await openGame(page);
+    await expect(page.getByTestId('brett')).toBeVisible();
+    await expect(section(page)).toHaveCount(0);
+  });
+
+  /** Ohne Service Worker gäbe es keine Zustelladresse; hier steht deshalb ein leerer dafür. */
+  const pretendWorker = (page: Page) =>
+    page.addInitScript(() => {
+      const registration = Object.create(ServiceWorkerRegistration.prototype) as ServiceWorkerRegistration;
+      Object.defineProperty(navigator.serviceWorker, 'getRegistration', { value: async () => registration });
+      Object.defineProperty(navigator.serviceWorker, 'ready', { value: Promise.resolve(registration) });
+    });
+
+  test('M1 kam das Einschalten an, die Antwort aber nicht, bleibt auf dem iPhone nichts zurück (Prüfung, Befund M1)', async ({ page }) => {
+    await useIphone(page);
+    await pretendWorker(page);
+    await annaInGame(page);
+    await page.route('**/rpc/register_device', async (route) => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    });
+    await turnOn(page).click();
+    await expect(section(page).getByRole('alert')).toBeVisible();
+    await expect(turnOn(page)).toBeVisible();
+    await expect.poll(() => stored(page, 'subscribed')).toBeNull();
+  });
+
+  test('M1 auch ein Rest, von dem die App nichts mehr weiß, ist nach dem Abmelden weg (Prüfung, Befund M1)', async ({ page }) => {
+    await useIphone(page);
+    await pretendWorker(page);
+    await annaInGame(page);
+    await page.evaluate(() => localStorage.setItem('iphone.subscribed', 'yes'));
+    await page.getByRole('button', { name: 'Zurück' }).click();
+    await page.getByRole('button', { name: 'Abmelden' }).click();
+    await expect.poll(() => stored(page, 'subscribed')).toBeNull();
+  });
+
+  test('M2 nach einem neuen Schlüssel steht der Knopf wieder da, statt fälschlich „eingeschaltet“ (Prüfung, Befund M2)', async ({ page }) => {
+    await useIphone(page);
+    await pretendWorker(page);
+    await annaInGame(page);
+    await turnOn(page).click();
+    await expect(section(page).getByText(ON)).toBeVisible();
+    const newKey = fakePhone().keys.device_key;
+    await page.route('**/rpc/my_notifications', (route) => route.fulfill({ json: [{ public_key: newKey, on_start: true }] }));
+    await page.reload();
+    await openGame(page);
+    await turnOn(page).click();
+    await expect(section(page).getByText(ON)).toBeVisible();
+    expect(Buffer.from((await stored(page, 'key'))!, 'base64').toString('base64url')).toBe(newKey);
   });
 });
 
