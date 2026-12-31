@@ -230,33 +230,40 @@ test.describe('Grenzfälle', () => {
     await expect(offlineLine(page)).toHaveCount(0);
   });
 
-  test('V79 ein überholtes Nachladen setzt einen Schalter nicht auf den alten Stand zurück', async ({ page }) => {
-    const gameId = await settingsOfTom(page);
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let reads = 0;
-    await page.route(isGames, async (route) => {
-      if (route.request().method() !== 'GET') return route.fallback();
-      reads += 1;
-      if (reads > 1) return route.continue();
-      // Gelesen vor der Änderung, angekommen danach.
-      const response = await route.fetch();
-      await held;
-      return route.fulfill({ response });
+  for (const [name, lost] of [
+    ['', false],
+    [', auch wenn die Antwort aufs Speichern verloren ging (Prüfung M1)', true],
+  ] as const) {
+    test(`V79 ein überholtes Nachladen setzt einen Schalter nicht auf den alten Stand zurück${name}`, async ({ page }) => {
+      const gameId = await settingsOfTom(page);
+      if (lost) await loseFirstAnswer(page);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let reads = 0;
+      let delivered = false;
+      await page.route(isGames, async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        reads += 1;
+        if (reads > 1) return route.continue();
+        // Gelesen vor der Änderung, angekommen danach.
+        const response = await route.fetch();
+        await held;
+        await route.fulfill({ response });
+        delivered = true;
+      });
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await expect.poll(() => reads).toBeGreaterThan(0);
+      await freeCell(page).click();
+      await expect.poll(async () => (await stored(gameId)).free_cell).toBe(true);
+      await afterReaction(page);
+      await expect(freeCell(page)).toBeChecked();
+      release();
+      await expect.poll(() => delivered).toBe(true);
+      await afterReaction(page);
+      await expect(freeCell(page)).toBeChecked();
+      expect((await stored(gameId)).free_cell).toBe(true);
     });
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect.poll(() => reads).toBeGreaterThan(0);
-    const saved = page.waitForResponse((response) => response.request().method() === 'PATCH');
-    await freeCell(page).click();
-    await saved;
-    await expect(freeCell(page)).toBeChecked();
-    const late = page.waitForResponse((response) => isGames(new URL(response.url())) && response.request().method() === 'GET');
-    release();
-    await late;
-    await afterReaction(page);
-    await expect(freeCell(page)).toBeChecked();
-    expect((await stored(gameId)).free_cell).toBe(true);
-  });
+  }
 
   test('ein inzwischen auf einem anderen Gerät geänderter Titel wird beim Umschalten nicht wieder überschrieben', async ({ page }) => {
     const gameId = await settingsOfTom(page);
@@ -267,5 +274,42 @@ test.describe('Grenzfälle', () => {
     await closeSettings(page);
     await expect(heading(page, 'Skiurlaub 2028')).toBeVisible();
     expect((await stored(gameId)).title).toBe('Skiurlaub 2028');
+  });
+
+  test('das gilt auch, wenn man auf „Zurück“ tippt, während der Schalter noch speichert (Prüfung M2)', async ({ page }) => {
+    const gameId = await settingsOfTom(page);
+    await onSave(page, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      return route.continue();
+    });
+    await adminClient().from('games').update({ title: 'Skiurlaub 2028', ends_on: berlinDate(7) }).eq('id', gameId);
+    await freeCell(page).click();
+    await closeSettings(page);
+    await expect(heading(page, 'Skiurlaub 2028')).toBeVisible();
+    expect(await stored(gameId)).toMatchObject({ title: 'Skiurlaub 2028', ends_on: berlinDate(7), free_cell: true });
+  });
+
+  test('ein gerade entferntes Enddatum kommt durch ein Nachladen nicht zurück (Prüfung G1)', async ({ page }) => {
+    const gameId = await settingsOfTom(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await onSave(page, async (route, count) => {
+      if (count > 1) return route.continue();
+      const response = await route.fetch();
+      await held;
+      return route.fulfill({ response });
+    });
+    const endDate = page.getByLabel('Enddatum (freiwillig)');
+    await endDate.fill(berlinDate(7));
+    await expect.poll(async () => (await stored(gameId)).ends_on).toBe(berlinDate(7));
+    await page.getByRole('button', { name: 'Enddatum entfernen' }).click();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await afterReaction(page);
+    release();
+    await expect.poll(async () => (await stored(gameId)).ends_on).toBeNull();
+    await afterReaction(page);
+    await expect(endDate).toHaveValue('');
+    await closeSettings(page);
+    expect((await stored(gameId)).ends_on).toBeNull();
   });
 });
