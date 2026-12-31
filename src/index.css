@@ -313,9 +313,10 @@ button.fold {
 
 .install-card .fold {
   padding: var(--space-xs) 0;
-  /* So passt der Satz bei üblicher Textgröße in eine Zeile; bei großer Schrift bricht er um. */
+  /* So klein und nicht fett passt der Satz bei üblicher Textgröße in eine Zeile, auch mit breiterer Ersatzschrift; bei
+     großer Schrift bricht er um. */
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .screen-work h1:has(+ .install-card),
