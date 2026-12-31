@@ -405,6 +405,50 @@ test.describe('ohne Service Worker, weil Playwright Anfragen einer von ihm geste
     await expect(page.getByLabel('Freifeld in der Mitte')).not.toBeChecked();
     await closeSettings(page);
   });
+
+  for (const [first, second] of [
+    ['Als Vorlage kopieren', 'Zurück'],
+    ['Zurück', 'Spiel beenden'],
+  ] as const) {
+    test(`Prüfung M1: tippt man bei langsamem Netz auf „${first}“ und gleich auf „${second}“, bleibt die App bedienbar`, async ({ page }) => {
+      await game(page, 'Tom');
+      await page.route((url) => url.pathname.endsWith('/rest/v1/games'), async (route) => {
+        if (route.request().method() === 'PATCH') await new Promise((resolve) => setTimeout(resolve, 1000));
+        await route.continue();
+      });
+      await openSettings(page);
+      const saved = page.waitForResponse((response) => response.request().method() === 'PATCH');
+      await page.getByLabel('Titel').fill('Skiurlaub 2028');
+      await button(page, first).click();
+      // Mit der Maus statt `click`: Ein echter Finger wartet nicht, bis der Knopf wieder Tipps annimmt.
+      const target = page.locator('.settings button', { hasText: second });
+      await target.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const box = (await target.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await saved;
+      if (first === 'Als Vorlage kopieren') {
+        await card(page).getByRole('button', { name: 'Abbrechen' }).click();
+        await button(page, 'Zurück').click();
+      }
+      await expect(title(page, 'Skiurlaub 2028')).toBeVisible();
+      await openTab(page, 'Rangliste');
+      await expect(page.getByRole('tab', { selected: true })).toHaveText(['Rangliste']);
+    });
+  }
+
+  test('Prüfung M2: ein Leerzeichen am Ende des Titels hält einen später ohne Netz nicht in den Einstellungen fest', async ({ page, context }) => {
+    await game(page, 'Tom');
+    await openSettings(page);
+    await page.getByLabel('Titel').fill('Skiurlaub 2028 ');
+    await closeSettings(page);
+    await expect(title(page, 'Skiurlaub 2028')).toBeVisible();
+    await context.setOffline(true);
+    await openSettings(page);
+    await expect(page.getByLabel('Titel')).toHaveValue('Skiurlaub 2028');
+    await page.getByLabel('Titel').fill('Skiurlaub 2028 ');
+    await closeSettings(page);
+    await context.setOffline(false);
+  });
 });
 
 for (const viewport of [{ width: 390, height: 844 }, devices['iPhone SE'].viewport]) {
