@@ -1,6 +1,9 @@
 import type { Cell } from './boardRules';
 import { berlinToday, dayAfter, gameStatus, type EndState, type Game } from './gameRules';
 import type { BoardCell } from './playRules';
+import { listNames, winnerText, type GameWinner } from './winnerText';
+
+export type { GameWinner };
 
 // Regeln zu Bingo, Rangliste und Spielende, die ohne Datenbank gelten (Issue #7). Wer gewonnen hat und wer auf welchem
 // Platz steht, rechnet die Datenbank aus (`leaderboard` in supabase/migrations/20261229160000_confirmations.sql); hier stehen der Wortlaut, die
@@ -17,9 +20,6 @@ export type Standing = {
   /** Ob diese Person das früheste noch bestehende Bingo hat. */
   won: boolean;
 };
-
-/** Gewinner eines beendeten Spiels für „Meine Spiele“; mehrere nur bei Gleichstand nach Punkten. */
-export type GameWinner = { names: string[]; byPoints: boolean };
 
 /** Die vollen Reihen eines Bretts: Zeilen, Spalten, Diagonalen; das Freifeld zählt mit (S14, S15). */
 export function fullLines(cells: BoardCell[], size: number, freeCell: boolean): Cell[][] {
@@ -46,16 +46,13 @@ export function standingDetails({ bingos, done }: Standing): string {
 /** „Anna hat gewonnen!“, sobald es ein Bingo gibt; vorher `null`. */
 export function winnerLine(standings: Standing[]): string | null {
   const winner = standings.find((standing) => standing.won);
-  return winner ? `${winner.name} hat gewonnen!` : null;
+  return winner ? winnerText({ names: [winner.name], byPoints: false }) : null;
 }
-
-/** „Anna, Ben und Tom“. */
-const listNames = (names: string[]) => new Intl.ListFormat('de').format(names);
 
 /** Zeile im „Endstand“; ohne Bingo der Sieger nach Punkten, bei völligem Gleichstand alle auf Platz 1 (S18). */
 export function finalLine(standings: Standing[]): string {
   const first = standings.filter((standing) => standing.place === 1).map((standing) => standing.name);
-  return winnerLine(standings) ?? `Kein Bingo – Sieger nach Punkten: ${listNames(first)}`;
+  return winnerLine(standings) ?? winnerText({ names: first, byPoints: true });
 }
 
 /** Der Tag nach dem Spielende; an ihm endet um 12:00 Uhr deutscher Zeit die Nachfrist (SPL-05). */

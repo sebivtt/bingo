@@ -19,7 +19,7 @@ Wie Pisten-Bingo aussieht (NFA-05, Issue #38). Vorlage ist die Vereinspräsentat
 
 Die Bildschirme nutzen nicht diese Farben direkt, sondern Rollen (`--color-page`, `--color-card`, `--color-text`, `--color-link`, `--color-line`, `--color-error`). Die dunkle Darstellung tauscht nur die Rollen; sie folgt der Einstellung des iPhones.
 
-Wo die Farbe nicht aus `src/index.css` kommen kann (`index.html`, `public/manifest.webmanifest`, `public/icon.svg`, Anmelde-Mail), steht derselbe Wert; ein Test (`tests/unit/gestaltung.test.ts`) meldet Abweichungen.
+Wo die Farbe nicht aus `src/index.css` kommen kann (`index.html`, `public/manifest.webmanifest`, `public/icon.svg`, Anmelde-Mail, Erinnerungsmails), steht derselbe Wert; ein Test (`tests/unit/gestaltung.test.ts`) meldet Abweichungen.
 
 ## Bildschirme
 

@@ -55,7 +55,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | NAW-03 | Fotos werden vor dem Hochladen auf dem Handy verkleinert, Videos in der App klein aufgenommen. Videos aus der Mediathek werden nicht verkleinert und dürfen höchstens 25 MB haben. | Muss |
 | NAW-04 | Bestätigung als Nachweis: Das Feld wartet auf Bestätigung, bis irgendein anderer Mitspieler bestätigt. Lehnt er ab, ist das Feld wieder offen und kann erneut angefragt werden. Wer anfragt, kann einen Zeugen nennen; die Anfrage sehen trotzdem alle. Wer ablehnt, wird mit Namen und freiwilligem Grund angezeigt. Offene Anfragen lassen sich zurückziehen; eine gegebene Bestätigung nimmt niemand zurück. Für Bingo und Rangliste zählt der Zeitpunkt der Anfrage. | Muss |
 | NAW-05 | Ein Verlauf zeigt, wer welches Feld erledigt hat, mit Foto oder Video. Ihn sehen nur die Mitspieler dieses Spiels. Der Verlauf zeigt alle erledigten Felder (auch ohne Nachweis und bestätigte) und jedes Bingo; Zurückgenommenes verschwindet. | Muss |
-| NAW-06 | Fotos und Videos werden 30 Tage nach Spielende gelöscht. Bis dahin kann jeder Mitspieler sie herunterladen. | Muss |
+| NAW-06 | Fotos und Videos werden 30 Tage nach Spielende gelöscht. Bis dahin kann jeder Mitspieler sie herunterladen. Gesichert wird jederzeit einzeln in die Mediathek, die eigenen Fotos und Videos auch alle auf einmal. Nach dem Spielende und 7 Tage vor dem Löschen bekommen alle Mitspieler eine Erinnerung per Mail. | Muss |
 
 ## Ohne Netz und Benachrichtigungen (OFF)
 
@@ -104,6 +104,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Beweis | Ein hochgeladenes Foto oder Video. | `evidence`, `add_photo`, `add_video` |
 | Vorschaubild | Kleines Bild aus einem Video; steht im Verlauf und auf der Karte, bis man das Video abspielt. | `thumbnail` |
 | Foto oder Video entfernen | Der Ersteller nimmt ein fremdes Foto oder Video aus dem Spiel; wer es hochgeladen hat, sieht einen Hinweis. | `remove_photo` |
+| Erinnerung | Mail an alle Mitspieler nach dem Spielende und 7 Tage vor dem Löschen der Fotos und Videos (NAW-06). | `reminder`, `due_reminders`, Tabelle `reminder_mails` |
 | Bestätigung | Ein anderer Mitspieler bestätigt, dass ein Feld erledigt ist. | `confirmation` |
 | Anfrage | Bitte an die Mitspieler, ein Feld zu bestätigen; bis zur Antwort wartet das Feld, nach der Nachfrist verfällt sie. | `confirmation_requests`, `request_confirmation` |
 | Zeuge | Mitspieler, den man bei einer Anfrage als „war dabei“ nennt; bei ihm steht sie oben. | `witness` |

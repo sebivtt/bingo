@@ -573,3 +573,20 @@ Teil 2 von NAW-06; Klärung in #12, Szenarien im Issue #43. NAW-06 selbst wird i
 7. **Scheitert der Ablauf, legt er ein Issue an und weist es Sebastian zu;** GitHub schickt dazu eine Mail. Die übliche Mail zu einem roten nächtlichen Lauf geht an das Konto, das den Zeitplan zuletzt geändert hat, und die Commits der KI gehören zu keinem Konto. In mehreren Nächten kommt ein Kommentar dazu statt eines neuen Issues. Issue und Protokoll sind öffentlich: Das Protokoll nennt Anzahlen und bei einem Fehler die Meldung der Datenbank samt Adresse ihres Servers, nie Zugangsdaten.
 8. **Datenschutzerklärung der Vereinsseite:** kein weiteres Issue. Ihr Abschnitt „Bingo“ nennt Dauer und Löschen schon („Foto als Nachweis und Verlauf (#9)“, Nr. 10), und neue Daten, Orte oder Empfänger kommen nicht dazu.
 9. **Befunde der unabhängigen Prüfung:** Befund 1 (gering): Das Protokoll nannte bei jedem Lauf die Adresse des Datenbankservers, obwohl hier „nur Anzahlen“ stand. Behoben; sie steht nur noch bei einem Fehler darin.
+
+## 2026-12-31 Erinnerungsmails (#115)
+
+Teil 3 von NAW-06; Klärung in #12, Szenarien im Issue #115. NAW-06 bekommt in `docs/anforderungen.md` die Sätze aus dem Issue (von Sebastian am 04.12.2026 freigegeben, Nr. 5 im „Protokoll der Klärung (04.12.2026)“ in #12); sie beschreiben auch #42 und #43. Glossar um „Erinnerung“ ergänzt. Einrichten und Betrieb: `docs/betrieb.md`, Schritt D9 und „Erinnerungsmails“.
+
+### Von der KI entschieden
+
+1. **Ein eigener Ablauf auf GitHub, jeden Mittag** (`.github/workflows/erinnern.yml`), wie das nächtliche Löschen (#43). Nicht nachts mit dem Löschen zusammen, weil die Nachfrist erst um 12:00 Uhr endet. Er startet zweimal, weil GitHub in Weltzeit rechnet; der zweite Lauf holt zugleich nach, was beim ersten scheiterte.
+2. **Versand direkt über Resend mit einem dritten Schlüssel** (`bingo-erinnerungen`), Absender wie bei der Anmelde-Mail. Der Mailversand von Supabase kann nur Anmelde-Mails. Einen neuen Schlüssel braucht es, weil Resend vorhandene nicht noch einmal anzeigt; so lässt er sich auch einzeln sperren. Ergänzt „Mailversand (#22)“, KI Nr. 2. Kein neues Paket: Es ist eine einzige Anfrage.
+3. **Wer welche Mail bekommt, entscheidet die Datenbank** (`due_reminders`), mit denselben Regeln für Nachfrist, Frist und Gewinner wie die App. Über die Schnittstelle der App kommt niemand an diese Liste, denn sie enthält Mail-Adressen.
+4. **Einmal je Spiel, Person und Mail:** Eine Tabelle (`reminder_mails`) merkt sich jede angenommene Mail, ohne Adresse und Inhalt. Sie verschwindet mit dem Mitspieler oder dem Spiel. Geht nur die Antwort von Resend verloren, verhindert ein Kennzeichen an der Mail beim nächsten Lauf eine zweite; Resend merkt es sich 24 Stunden.
+5. **Nach einem Ausfall** kommt Mail 1 später, aber nicht mehr, wenn schon Mail 2 dran ist. Mail 2 kommt bis zum Tag vor dem letzten und nennt dann die richtige Zahl („Noch 5 Tage“).
+6. **Höchstens 60 Erinnerungen am Tag,** das Dringendste zuerst: Resend verschickt kostenlos 100 Mails am Tag, und ohne Anmelde-Mail kommt niemand in die App.
+7. **„Zum Spiel“ öffnet das Spiel direkt** (`/spiel/<Kennung>`), bei Bedarf nach der Anmeldung; bisher hatten Spiele keine eigene Adresse. Der Link allein zeigt niemandem etwas. Auf dem iPhone öffnet er Safari, nicht die App auf dem Home-Bildschirm; das lässt iOS nicht anders zu.
+8. **Eine Mail je Person,** damit niemand die Adressen der anderen sieht. Aussehen wie die Anmelde-Mail, mit „Hallo!“ davor.
+9. **Das öffentliche Protokoll** nennt Anzahlen und bei einem Fehler die Art der Ablehnung, nie Adressen, Namen oder Titel. Scheitert etwas, kommt ein Issue wie bei #43, Nr. 7.
+10. **Datenschutzerklärung der Vereinsseite:** Sie nennt die Erinnerungsmails über Resend schon, aber nicht, dass Spieltitel und Gewinner darin stehen und dass Bingo sich verschickte Erinnerungen merkt. Dafür gibt es ein Issue in `sebivtt/scpp-homepage` (Link im Issue #115).
