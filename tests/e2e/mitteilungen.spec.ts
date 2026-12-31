@@ -320,6 +320,20 @@ test.describe('ohne Service Worker, damit der Test Antworten austauschen kann', 
   });
 });
 
+test('außerhalb des Home-Bildschirms fragt die App nie nach einer Zustelladresse, auch wenn der Browser dabei hängen bliebe', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'PushManager', { value: class {} });
+    Object.defineProperty(window, 'Notification', { value: class {} });
+    navigator.serviceWorker.getRegistration = async () => {
+      localStorage.setItem('gefragt', 'yes');
+      return undefined;
+    };
+  });
+  await page.goto('/');
+  await expect(page.getByLabel('Deine Mail-Adresse')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('gefragt'))).toBeNull();
+});
+
 test.describe('Android', () => {
   test.use({ userAgent: devices['Pixel 7'].userAgent });
 
