@@ -7,6 +7,8 @@ import {
   checkTitle,
   editableParts,
   gameStatus,
+  settingFacts,
+  settingsLine,
   isEndDateValid,
   NEW_GAME,
   sortGames,
@@ -163,6 +165,26 @@ describe('Was sich ändern lässt', () => {
 
   it('V1 Mitspieler ändern nichts', () => {
     expect(editableParts(game(), ANNA, NOW)).toEqual({ settings: false, titleAndEndDate: false, delete: false });
+  });
+});
+
+describe('Einstellungen als Text (#133)', () => {
+  it('S100 Mitspieler sehen Größe und Zustand in einer kurzen Zeile', () => {
+    const running = game({ startedAt: '2026-12-05T09:00:00Z' });
+    expect(settingsLine({ ...running, endsOn: '2027-03-12' }, NOW)).toBe('5×5 · läuft bis 12.03.');
+    expect(settingsLine(running, NOW)).toBe('5×5 · läuft');
+    expect(settingsLine(game({ size: 4 }), NOW)).toBe('4×4 · in Vorbereitung');
+    expect(settingsLine({ ...running, endsOn: '2026-12-02' }, NOW)).toBe('5×5 · beendet');
+  });
+
+  it('S102 was der Ersteller nach dem Start nicht mehr ändern kann, mit seinem Wert', () => {
+    expect(settingFacts({ ...settings, defaultProofTypes: ['photo', 'confirmation'] })).toEqual([
+      ['Größe', '5×5'],
+      ['Freifeld in der Mitte', 'Nein'],
+      ['Jeder bekommt eine eigene Anordnung', 'Ja'],
+      ['Mitspieler sehen die Aufgaben schon vor dem Start', 'Nein'],
+      ['Nachweis für neue Felder', 'Foto, Bestätigung'],
+    ]);
   });
 });
 

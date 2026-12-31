@@ -13,6 +13,7 @@ import {
   uniqueEmail,
   type TaskRow,
 } from '../support/local-supabase';
+import { closeSettings, openSettings } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const LIFT: TaskRow = { row_index: 0, column_index: 0, text: 'Als Erster am Lift', proof_types: ['confirmation'] };
@@ -180,14 +181,18 @@ test.describe('erlaubt', () => {
 
   test('B5 volles 5×5 auf 4×4: 9 Aufgaben unter „Nicht mehr auf dem Brett“, zurück auf 5×5 zurückholen', async ({ page }) => {
     const gameId = await openTomsGame(page, {}, fullBoard(5, { keyword: false }));
+    await openSettings(page);
     await page.getByLabel('Größe').selectOption('4');
+    await closeSettings(page);
     const parked = page.getByRole('list', { name: 'Nicht mehr auf dem Brett' }).getByRole('listitem');
     await expect(parked).toHaveCount(9);
     await expect(parked.first()).toContainText('Aufgabe 5');
     // Kein leeres Feld: Zurückholen geht noch nicht.
     await expect(parked.first().getByRole('button', { name: 'Zurückholen' })).toBeDisabled();
 
+    await openSettings(page);
     await page.getByLabel('Größe').selectOption('5');
+    await closeSettings(page);
     await expect(page.getByText('Noch 9 Felder ohne Aufgabe')).toBeVisible();
     await parked.filter({ hasText: 'Aufgabe 25' }).getByRole('button', { name: 'Zurückholen' }).click();
     await expect(parked).toHaveCount(8);
@@ -198,7 +203,9 @@ test.describe('erlaubt', () => {
 
   test('G5 Freifeld zuschalten, während die Mitte eine Aufgabe hat', async ({ page }) => {
     const gameId = await openTomsGame(page, {}, [LIFT, GLÜHWEIN]);
+    await openSettings(page);
     await page.getByLabel('Freifeld in der Mitte').check();
+    await closeSettings(page);
     const parked = page.getByRole('list', { name: 'Nicht mehr auf dem Brett' }).getByRole('listitem');
     await expect(parked).toHaveText([/Glühwein getrunken/]);
     await expect(page.getByTestId('brett').getByText('Frei', { exact: true })).toBeVisible();

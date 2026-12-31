@@ -18,6 +18,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { openTab } from '../support/tabs';
+import { closeSettings, openSettings } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 
@@ -173,8 +174,11 @@ test.describe('Bingo und Rangliste', () => {
     await checkFor(gameId, annaId, [1, 2, 3]);
     await openGame(page);
     await expect(page.getByText('Ben hat gewonnen!')).toBeVisible();
+    await openSettings(page);
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Ben entfernen' }).click();
+    await expect(page.getByRole('button', { name: 'Ben wieder zulassen' })).toBeVisible();
+    await closeSettings(page);
     await expect(page.getByText('Anna hat gewonnen!')).toBeVisible();
     await openTab(page, 'Rangliste');
     await expect(ranking(page)).toHaveText([/Anna/, /Tom/]);
@@ -195,6 +199,7 @@ test.describe('Spielende', () => {
   test('S16 Tom beendet mit Rückfrage; „Abbrechen“ ändert nichts, danach Hinweis zur Nachfrist', async ({ page }) => {
     const { gameId } = await runningGame(page, 'Tom');
     await openGame(page);
+    await openSettings(page);
     await page.getByRole('button', { name: 'Spiel beenden' }).click();
     await expect(card(page)).toContainText('‚Skiurlaub 2027‘ jetzt beenden? Danach lässt sich nichts mehr abhaken.');
     await card(page).getByRole('button', { name: 'Abbrechen' }).click();
@@ -217,6 +222,7 @@ test.describe('Spielende', () => {
   test('G12 ohne Netz bei „Beenden“: Meldung, das Spiel läuft weiter', async ({ page, context }) => {
     const { gameId } = await runningGame(page, 'Tom');
     await openGame(page);
+    await openSettings(page);
     await page.getByRole('button', { name: 'Spiel beenden' }).click();
     await context.setOffline(true);
     await card(page).getByRole('button', { name: 'Beenden' }).click();
@@ -230,10 +236,12 @@ test.describe('Spielende', () => {
   test('V20 Anna sieht kein „Spiel beenden“; beendet Tom, sieht sie es beim Zurückkehren in die App', async ({ page }) => {
     const { gameId } = await runningGame(page, 'Anna');
     await openGame(page);
+    await openSettings(page);
     await expect(page.getByRole('button', { name: 'Spiel beenden' })).toHaveCount(0);
     await adminClient().from('games').update({ ended_at: new Date().toISOString() }).eq('id', gameId);
     await returnToApp(page);
     await expect(page.getByText(/^Spiel beendet\./)).toBeVisible();
+    await openSettings(page);
     await expect(page.getByRole('button', { name: 'Austreten' })).toHaveCount(0);
   });
 
@@ -287,6 +295,7 @@ test.describe('Befunde der unabhängigen Prüfung', () => {
     const { gameId } = await runningGame(page, 'Tom');
     await setEndDate(gameId, berlinDate());
     await openGame(page);
+    await openSettings(page);
     await expect(page.getByRole('button', { name: 'Spiel beenden' })).toBeVisible();
     // Statt der Uhr rückt das Enddatum einen Tag zurück: Mit verstellter Uhr erneuert sich die Anmeldung, und das zeichnet
     // die Seite nebenbei neu; der Fehler bliebe dann unentdeckt.
@@ -294,7 +303,7 @@ test.describe('Befunde der unabhängigen Prüfung', () => {
     await returnToApp(page);
     await expect(page.getByRole('button', { name: 'Spiel beenden' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Ben entfernen' })).toHaveCount(0);
-    await expect(page.getByLabel('Titel')).toBeDisabled();
+    await expect(page.getByText('Titel: Skiurlaub 2027', { exact: true })).toBeVisible();
   });
 
   test('Befund 4: beendet Tom, während Anna „Meine Spiele“ offen hat, steht beim Zurückkehren die Gewinnerin da', async ({

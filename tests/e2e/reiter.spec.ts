@@ -1,4 +1,5 @@
-// Reiter der Spielseite (Issue #132, Szenarien S94–S99, V70, G85–G91), in iPhone-Größe mit WebKit gegen die lokale
+// Reiter der Spielseite (Issue #132, Szenarien S94–S99, V70, G85–G91; verwaltet wird seit #133 in
+// den Einstellungen: einstellungen.spec.ts), in iPhone-Größe mit WebKit gegen die lokale
 // Supabase. Tom, Anna, Ben, alle Adressen, Aufgaben und Fotos sind erfunden.
 // Der mit `@chromium` markierte Test läuft zusätzlich mit Chromium in Android-Größe (Issue #90).
 import { devices, expect, test, type Page } from '@playwright/test';
@@ -151,14 +152,10 @@ test.describe('Anna im laufenden Spiel', () => {
     expect(save!.y + save!.height).toBeLessThanOrEqual(first!.y);
   });
 
-  test('S97 Anna kann unter dem Brett austreten; einen Abschnitt „Mitspieler“ gibt es nicht mehr', async ({ page }) => {
+  test('S97 unter dem Brett steht nichts zum Verwalten mehr, auch kein Abschnitt „Mitspieler“ (#133)', async ({ page }) => {
     await game(page, 'Anna');
     await expect(page.getByText(/^Mitspieler( verwalten)?$/)).toHaveCount(0);
-    const [leave, own] = [await page.getByRole('button', { name: 'Austreten' }).boundingBox(), await board(page).boundingBox()];
-    expect(leave!.y).toBeGreaterThan(own!.y + own!.height);
-    page.once('dialog', (dialog) => void dialog.accept());
-    await page.getByRole('button', { name: 'Austreten' }).click();
-    await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Austreten' })).toHaveCount(0);
   });
 
   test('G91 vorgelesen werden Reiter und Auswahl; ohne Farbe zeigt sie ein Strich; Pfeiltasten wechseln', async ({ page }) => {
@@ -176,41 +173,6 @@ test.describe('Anna im laufenden Spiel', () => {
     await expectTab(page, 'Verlauf');
     expect(await line('Verlauf')).not.toBe('none');
     expect(await line('Brett')).toBe('none');
-  });
-});
-
-test.describe('Tom leitet das laufende Spiel', () => {
-  test('S97 unter dem Brett: einladen, entfernen, wieder zulassen und Einstellungen ändern', async ({ page }) => {
-    const { gameId } = await game(page, 'Tom');
-    const managed = page.getByRole('list', { name: 'Mitspieler verwalten' });
-    await expect(managed.getByRole('listitem')).toHaveCount(2);
-    const own = (await board(page).boundingBox())!;
-    for (const below of [page.getByText(/^Code für die App:/), managed, page.getByLabel('Titel')]) {
-      expect((await below.boundingBox())!.y).toBeGreaterThan(own.y + own.height);
-    }
-    page.once('dialog', (dialog) => void dialog.accept());
-    await page.getByRole('button', { name: 'Ben entfernen' }).click();
-    await page.getByRole('button', { name: 'Ben wieder zulassen' }).click();
-    await expect(page.getByRole('list', { name: 'Entfernt' })).toHaveCount(0);
-    await openTab(page, 'Rangliste');
-    await expect(ranking(page).getByRole('listitem')).toHaveCount(2);
-    await openTab(page, 'Brett');
-    await page.getByLabel('Titel').fill('Skiurlaub 2028');
-    await page.getByLabel('Titel').blur();
-    await expect.poll(async () => (await adminClient().from('games').select('title').eq('id', gameId).single()).data).toEqual({ title: 'Skiurlaub 2028' });
-  });
-
-  test('G87 ein halb getippter Titel ist nach dem Wechsel noch da; „Zurück“ zeigt eine Meldung dazu, auch aus einem anderen Reiter', async ({ page }) => {
-    await game(page, 'Tom');
-    await page.getByLabel('Titel').fill('x'.repeat(61));
-    await openTab(page, 'Verlauf');
-    await openTab(page, 'Brett');
-    await expect(page.getByLabel('Titel')).toHaveValue('x'.repeat(61));
-    await openTab(page, 'Verlauf');
-    await page.getByRole('button', { name: 'Zurück' }).click();
-    await expectTab(page, 'Brett');
-    await expect(page.getByRole('alert')).toBeVisible();
-    await expect(page.getByLabel('Titel')).toHaveValue('x'.repeat(61));
   });
 });
 
@@ -233,7 +195,6 @@ test.describe('Spielende', () => {
       await expect(page.getByText(text)).toBeVisible();
       expect((await page.getByText(text).boundingBox())!.y).toBeLessThan(own.y);
     }
-    await expect(page.getByRole('button', { name: 'Austreten' })).toHaveCount(0);
   });
 
   test('beendet Tom, während Anna den Verlauf offen hat, steht beim Zurückkehren „Brett“ mit dem Ergebnis vorn', async ({ page }) => {

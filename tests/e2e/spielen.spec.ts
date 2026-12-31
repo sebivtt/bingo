@@ -155,7 +155,7 @@ test.describe('starten', () => {
     await client.end();
     await openGame(page);
     await page.getByRole('button', { name: 'Spiel starten' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Das Enddatum ist schon vorbei. Wähle ein neues.');
+    await expect(page.getByRole('alert')).toHaveText('Das Enddatum ist schon vorbei. Wähle in den Einstellungen ein neues.');
     expect(await startedAt(gameId)).toBeNull();
   });
 

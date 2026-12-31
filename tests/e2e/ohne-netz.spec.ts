@@ -20,6 +20,7 @@ import {
 } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
 import { openTab } from '../support/tabs';
+import { closeSettings, openSettings } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const NOTHING_LOADED = 'Ohne Netz · Noch nichts geladen. Öffne die App einmal mit Netz.';
@@ -370,7 +371,9 @@ test.describe('S49 Netz kommt zurück, App offen', () => {
     await expect(page.getByRole('list', { name: 'Rangliste' })).not.toContainText('Anna');
     await openTab(page, 'Brett');
     await expect(page.getByRole('heading', { name: 'Skiurlaub 2028', exact: true })).toBeVisible();
+    await openSettings(page);
     await expect(page.getByLabel('Titel')).toHaveValue('Skiurlaub 2028');
+    await closeSettings(page);
     // „Wer war dabei?“ kennt den neuen Stand der Mitspieler auch (Prüfung zu #132, Befund G3).
     await cell(page, 3).click();
     const witness = card(page).getByLabel('Wer war dabei? (freiwillig)');
@@ -551,6 +554,7 @@ test.describe('V44 ohne Netz bringt jede Aktion die Meldung, nichts ändert sich
     await button(page, 'Schließen').click();
     await expect(page.getByText('1 von 9 erledigt')).toBeVisible();
 
+    await openSettings(page);
     page.once('dialog', (dialog) => void dialog.accept());
     await button(page, 'Austreten').click();
     await expect(page.getByText(OFFLINE).last()).toBeVisible();
@@ -581,12 +585,14 @@ test.describe('V44 ohne Netz bringt jede Aktion die Meldung, nichts ändert sich
     await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
     await button(page, 'Schließen').click();
     page.on('dialog', (dialog) => void dialog.accept());
+    await openSettings(page);
     await page.getByRole('button', { name: 'Ben entfernen' }).click();
     await expect(page.getByText(OFFLINE)).toBeVisible();
     await button(page, 'Spiel beenden').click();
     await button(page, 'Beenden').click();
     await expect(card(page).getByRole('alert')).toHaveText(OFFLINE);
     await button(page, 'Abbrechen').click();
+    await closeSettings(page);
     await button(page, 'Zurück').click();
     await button(page, 'Spiel beitreten').click();
     await page.getByLabel('Code', { exact: true }).fill('K7M3PX');

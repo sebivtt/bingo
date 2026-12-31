@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ownersOf, signIn, stored, useIphone } from '../support/iphone';
 import { addPlayer, addTasks, adminClient, createAccount, createGameFor, endGame, fullBoard, signedInClient, startGame, uniqueEmail } from '../support/local-supabase';
+import { closeSettings, openSettings } from '../support/settings';
 
 const QUESTION = 'Mitteilungen aufs Handy, wenn dich jemand um Bestätigung bittet oder jemand ein Bingo hat?';
 const ON = 'Auf diesem Gerät eingeschaltet.';
@@ -66,6 +67,7 @@ test.describe('Frage auf der Startseite', () => {
     expect(await stored(page, 'asked')).toBe('1');
     expect(await ownersOf(phone.endpoint)).toEqual([carla.id]);
     await openGame(page);
+    await openSettings(page);
     await expect(section(page).getByText(ON)).toBeVisible();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Hallo Carla' })).toBeVisible();
@@ -85,6 +87,7 @@ test.describe('Frage auf der Startseite', () => {
     expect(await stored(page, 'asked')).toBeNull();
     expect(await ownersOf(phone.endpoint)).toEqual([]);
     await openGame(page);
+    await openSettings(page);
     await section(page).getByRole('button', { name: 'Mitteilungen einschalten' }).click();
     await expect(section(page).getByText(ON)).toBeVisible();
   });
@@ -184,8 +187,10 @@ test.describe('ohne Service Worker, damit der Test Antworten austauschen kann', 
     const { carla } = await runningGame();
     await openApp(page, carla, 'Carla');
     await openGame(page);
+    await openSettings(page);
     await section(page).getByRole('button', { name: 'Mitteilungen einschalten' }).click();
     await expect(section(page).getByText(ON)).toBeVisible();
+    await closeSettings(page);
     await page.getByRole('button', { name: 'Zurück' }).click();
     await expect(page.getByRole('button', { name: /^Skiurlaub 2027/ })).toBeVisible();
     await expect.poll(() => page.evaluate((id) => Object.entries(localStorage).some((entry) => entry.join().includes('question') && entry.join().includes(id)), carla.id)).toBe(true);
@@ -197,6 +202,7 @@ test('S80 drei Schalter, alle an; „Bingos“ aus bleibt nach dem Neuladen aus,
   const { carla } = await runningGame();
   await openApp(page, carla, 'Carla');
   await openGame(page);
+  await openSettings(page);
   const names = ['Bestätigungsanfragen', 'Bingos', 'Spielstart'];
   const control = (name: string) => section(page).getByRole('switch', { name, exact: true });
   await expect(section(page).getByRole('switch')).toHaveCount(3);
@@ -206,6 +212,7 @@ test('S80 drei Schalter, alle an; „Bingos“ aus bleibt nach dem Neuladen aus,
   await expect(control('Bingos')).toBeEnabled();
   await page.reload();
   await openGame(page);
+  await openSettings(page);
   await expect(control('Bingos')).not.toBeChecked();
   for (const name of ['Bestätigungsanfragen', 'Spielstart']) await expect(control(name)).toBeChecked();
 });
@@ -215,11 +222,13 @@ test('G70 „Meine Mitteilungen“ steht nach dem Beenden noch da, nach der Nach
   expect((await (await tom.client()).rpc('end_game', { game: gameId })).error).toBeNull();
   await openApp(page, carla, 'Carla');
   await openGame(page);
+  await openSettings(page);
   await expect(section(page)).toBeVisible();
   await endGame(gameId, 2);
   await page.reload();
   await openGame(page);
   await expect(page.getByText('Endstand')).toBeVisible();
+  await openSettings(page);
   await expect(section(page)).toHaveCount(0);
 });
 

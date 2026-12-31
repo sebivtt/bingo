@@ -144,6 +144,16 @@ export function summaryLine(game: Game, userId: string, now: Date, winner: strin
   return parts.join(' · ');
 }
 
+/** Was Mitspieler von den Einstellungen sehen: Größe und Zustand (Issue 133, S100). Noch leeres Gerüst. */
+export function settingsLine(_game: Game, _now: Date): string {
+  return '';
+}
+
+/** Was der Ersteller nach dem Start nicht mehr ändern kann, als Bezeichnung und Wert (Issue 133). Noch leeres Gerüst. */
+export function settingFacts(_settings: GameSettings): [string, string][] {
+  return [];
+}
+
 const STATUS_ORDER: Record<GameStatus, number> = { running: 0, preparation: 1, ended: 2 };
 
 /** Reihenfolge in „Meine Spiele“: laufende, dann in Vorbereitung, dann beendete, darin die neuesten zuerst (A8). */

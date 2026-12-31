@@ -20,6 +20,7 @@ import {
 import { cameraPhoto } from '../support/photo';
 import { fakeShareMenu, refuseSharing } from '../support/waiting';
 import { openTab } from '../support/tabs';
+import { closeSettings, openSettings } from '../support/settings';
 
 // Farben aus dem Issue, wie der Browser sie meldet. Absichtlich ausgeschrieben: geprüft wird gegen das Issue.
 const VIOLET = 'rgb(97, 107, 249)';
@@ -126,10 +127,14 @@ async function visitGamePages(page: Page, userId: string, check: (where: string)
   await check('Neues Spiel mit Meldung');
   await page.getByRole('button', { name: 'Zurück' }).click();
   await page.getByRole('listitem').filter({ hasText: title }).getByRole('button').click();
+  await openSettings(page);
   await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible();
   await check('Einstellungen vor dem Start');
+  await closeSettings(page);
+  await check('Spiel vor dem Start');
   await page.getByRole('button', { name: 'Zurück' }).click();
   await page.getByRole('listitem').filter({ hasText: 'Läuft schon' }).getByRole('button').click();
+  await openSettings(page);
   await expect(page.getByLabel('Titel')).toBeVisible();
   await check('Einstellungen nach dem Start');
   // #13: Rückfrage und danach das neue Spiel mit seinem Hinweis.

@@ -9,7 +9,7 @@ describe('Wortlaut', () => {
     expect(copyQuestion('Skiurlaub 2027')).toBe(
       'Neues Spiel aus ‚Skiurlaub 2027‘ anlegen? Aufgaben und Einstellungen werden übernommen, Mitspieler, Haken und Fotos nicht.',
     );
-    expect(COPY_MESSAGES.copied).toBe('Kopie angelegt. Pass Titel und Enddatum an.');
+    expect(COPY_MESSAGES.copied).toBe('Kopie angelegt. Pass Titel und Enddatum in den Einstellungen an.');
   });
 });
 
