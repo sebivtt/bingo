@@ -4,7 +4,6 @@ import { expiredLabel } from '../lib/expiryRules';
 import { FEED_MESSAGES, FEED_PAGE, feedLine, feedTime, refreshAmount, type FeedEntry } from '../lib/feedRules';
 import { photoLabel } from '../lib/photoRules';
 import { ActionMessage, useAction } from './CardActions';
-import { Eyebrow } from './Layout';
 import { Photo, PhotoViewer, usePhotoLinks, type LinkOf } from './Photo';
 import { VideoButton, filesOfVideo } from './Video';
 
@@ -68,17 +67,14 @@ type Props = {
   children?: ReactNode;
 };
 
-/** Abschnitt „Verlauf“ (Issue #9, NAW-05): was alle geschafft haben, neueste zuerst; ein Tipp zeigt das Foto groß oder spielt das Video (#10). */
-export function FeedSection({ page, onMore, children }: Props) {
+/** Der Reiter „Verlauf“ (Issue #9, NAW-05): was alle geschafft haben, neueste zuerst; ein Tipp zeigt das Foto groß oder spielt das Video (#10). */
+export function FeedCard({ page, onMore, children }: Props) {
   const { message, busy, act } = useAction();
   const [viewing, setViewing] = useState<{ entry: FeedEntry; link: string } | null>(null);
   const linkOf = usePhotoLinks(page.entries.flatMap(filesOfEntry), page);
   const now = new Date();
   return (
-    <section aria-labelledby="feed-title">
-      <Eyebrow>
-        <span id="feed-title">Verlauf</span>
-      </Eyebrow>
+    <>
       <div className="card">
         {children}
         {page.entries.length === 0 && <p>{FEED_MESSAGES.empty}</p>}
@@ -107,7 +103,7 @@ export function FeedSection({ page, onMore, children }: Props) {
           onClose={() => setViewing(null)}
         />
       )}
-    </section>
+    </>
   );
 }
 

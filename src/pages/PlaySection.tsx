@@ -1,4 +1,5 @@
 import { useEffect, useState, type ComponentProps } from 'react';
+import { createPortal } from 'react-dom';
 import { fullLines } from '../lib/bingoRules';
 import { cellNumber, isFreeCell, taskAt, type Cell, type Task } from '../lib/boardRules';
 import { uncheckCell } from '../lib/boards';
@@ -15,7 +16,7 @@ import { useOpenCell } from './BoardSection';
 import { CellDialog } from './CellDialog';
 import { CellText } from './CellText';
 import type { ConfirmationActions, Witness } from './ConfirmationCard';
-import { Eyebrow, WorkScreen } from './Layout';
+import { WorkScreen } from './Layout';
 import { PlayCard, type CardMode } from './PlayCard';
 import { ProofIcons } from './ProofIcons';
 import { usePhotos } from './usePhotos';
@@ -274,7 +275,8 @@ const CELEBRATION_TIME = 3000;
 
 /**
  * „Bingo!“, kurz eingeblendet, wenn ein eigener Haken eine Reihe schließt (S10). Der Rahmen ist immer da, damit die
- * Vorlesefunktion den Text ansagt, sobald er erscheint; Tippen geht durch ihn hindurch.
+ * Vorlesefunktion den Text ansagt, sobald er erscheint; Tippen geht durch ihn hindurch. Er liegt außerhalb des Bretts,
+ * damit er auch erscheint, wenn beim Ende des Hochladens ein anderer Reiter offen ist (Issue 132).
  */
 function Celebration({ count }: { count: number }) {
   const [hidden, setHidden] = useState(0);
@@ -283,10 +285,11 @@ function Celebration({ count }: { count: number }) {
     const timer = setTimeout(() => setHidden(count), CELEBRATION_TIME);
     return () => clearTimeout(timer);
   }, [count]);
-  return (
+  return createPortal(
     <div className="celebration" role="status">
       {count > hidden && <p>Bingo!</p>}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -431,10 +434,10 @@ function PlayBoard(props: BoardProps) {
 }
 
 /**
- * Neuladen eines Bretts ist gescheitert (etwa ohne Netz beim Zurückkehren in die App): Meldung mit „Nochmal
+ * Neuladen ist gescheitert (etwa ohne Netz beim Zurückkehren in die App): Meldung mit „Nochmal
  * versuchen“. Der zuletzt geladene Stand bleibt darüber stehen; ein gelungenes Neuladen nimmt die Meldung weg.
  */
-function ReloadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function ReloadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <>
       <p className="message" role="alert">
@@ -463,7 +466,7 @@ type OwnProps = {
 };
 
 /**
- * Das eigene Brett nach dem Start (Issue #6), auf der Spielseite an der Stelle des Bretts aus #33. Zeigt auch, wenn die
+ * Das eigene Brett nach dem Start (Issue #6), im Reiter „Brett“ (Issue 132). Zeigt auch, wenn die
  * Rangliste oder die Anfragen nicht neu laden, damit ohne Netz nur eine Meldung dasteht; „Nochmal versuchen“ lädt alles.
  */
 export function OwnBoard({ game, userId, initial, ranking, witnesses, onCells }: OwnProps) {
@@ -474,10 +477,7 @@ export function OwnBoard({ game, userId, initial, ranking, witnesses, onCells }:
   }, [cells, onCells]);
   const message = error ?? ranking.error;
   return (
-    <section aria-labelledby="board-title">
-      <Eyebrow>
-        <span id="board-title">Brett</span>
-      </Eyebrow>
+    <section aria-label="Brett">
       {state && (
         <PlayBoard
           game={game}
@@ -495,7 +495,7 @@ export function OwnBoard({ game, userId, initial, ranking, witnesses, onCells }:
   );
 }
 
-/** Wessen Brett man ansieht; aus der Mitspielerliste oder der Rangliste. */
+/** Wessen Brett man ansieht; aus der Rangliste. */
 export type BoardOwner = { userId: string; name: string };
 
 type OtherProps = {

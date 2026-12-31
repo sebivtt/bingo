@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { canEnd, isProvisional } from '../lib/bingoRules';
 import { onReconnect, reloadOpenPages } from '../lib/connection';
 import { canCopy } from '../lib/copyRules';
@@ -22,16 +22,17 @@ import { ConfirmationRequests, useOpenRequests } from './ConfirmationRequests';
 import { CopiedNotice, CopyGame } from './CopyGame';
 import { DeadlineCard, useDeadline } from './Deadline';
 import { EndGame } from './EndGame';
-import { FeedSection, useFeed } from './FeedSection';
+import { FeedCard, useFeed } from './FeedSection';
 import { GameSettingsFields, type FieldMessage } from './GameSettingsFields';
+import { GameTabs, useGameTab, type GameTab } from './GameTabs';
 import { InstallCard } from './InstallHints';
 import { InviteCard } from './InviteCard';
 import { Eyebrow, WorkScreen } from './Layout';
-import { OtherBoardScreen, type BoardOwner } from './PlaySection';
+import { OtherBoardScreen, ReloadFailed, type BoardOwner } from './PlaySection';
 import { NotificationsSection } from './NotificationsSection';
 import { PlayersSection } from './PlayersSection';
 import { SaveOwn } from './Saving';
-import { RankingSection, ResultCard, useStandings } from './Ranking';
+import { RankingCard, ResultCard, useStandings } from './Ranking';
 
 type Props = {
   gameId: string;
@@ -161,18 +162,23 @@ type SectionsProps = {
   /** Zählt hoch, wenn man auf einem fremden Brett etwas geändert hat (#9, S34). */
   otherChanges: number;
   tappedRequest: Props['tappedRequest'];
+  /** Nach dem Start: der gewählte Reiter (Issue 132). */
+  tab: GameTab;
+  onSelectTab: (tab: GameTab) => void;
+  /** Einstellungen samt Mitteilungen und Knöpfen; sie stehen ganz unten. */
+  children: ReactNode;
 };
 
 /**
- * Rangliste, offene Anfragen (#8), Verlauf (#9), Frist der Fotos und Videos (#43) und Mitspieler; `refreshAll` lädt alles neu, auch wenn man auf einem
- * fremden Brett etwas geändert hat. `error` zeigt das Brett.
+ * Rangliste, offene Anfragen (#8), Verlauf (#9), Frist der Fotos und Videos (#43) und Mitspieler; `refreshAll` lädt
+ * alles neu, auch wenn man auf einem fremden Brett etwas geändert hat. `error` zeigen alle Reiter.
  */
 function useSections(game: Game, loaded: GameParts, otherChanges: number) {
   const { standings, error, refresh } = useStandings(game.id, loaded.standings);
   const open = useOpenRequests(game.id, loaded.requests);
   const feed = useFeed(game.id, loaded.feed);
   const deadline = useDeadline(game.id, loaded.lastDay ?? null);
-  // Für „Wer war dabei?“ und die Mitspielerliste.
+  // Für „Wer war dabei?“ und den Abschnitt „Mitspieler“.
   const [players, setPlayers] = useState(loaded.players);
   const refreshResults = () => {
     void refresh();
@@ -202,33 +208,27 @@ function useSections(game: Game, loaded: GameParts, otherChanges: number) {
   return { standings, open, feed, lastDay, players, refreshResults, refreshAll, error: failed };
 }
 
-/** Ergebnis, Frist der Fotos und Videos (#43), offene Anfragen (#8), Einladen (nur Ersteller), Brett, Rangliste, Verlauf (#9) und Mitspieler eines Spiels, über den Einstellungen. */
-function GameSections({
-  game,
-  loaded,
-  userId,
-  draft,
-  ended,
-  onInviteRenewed,
-  onLeft,
-  onStatusChanged,
-  onShowBoard,
-  otherChanges,
-  tappedRequest,
-}: SectionsProps) {
-  const { standings, open, feed, lastDay, players, refreshResults, refreshAll, error } = useSections(game, loaded, otherChanges);
+/**
+ * Alles zwischen Titel und Fußzeile. Vor dem Start untereinander: Einladen, Brett, Mitspieler, Einstellungen. Nach dem
+ * Start in drei Reitern (Issue 132): „Brett“ mit allem, was man beim Öffnen sehen soll, und darunter dem Verwalten,
+ * „Rangliste“ und „Verlauf“.
+ */
+function GameSections(props: SectionsProps) {
+  const { game, loaded, userId, draft, ended, onStatusChanged, onShowBoard, tab, onSelectTab, children } = props;
+  const { standings, open, feed, lastDay, players, refreshResults, refreshAll, error } = useSections(game, loaded, props.otherChanges);
   const started = game.startedAt !== null;
   // Das eigene Brett, wie es gerade zu sehen ist; daraus ergibt sich, was es zu sichern gibt (#42).
   const [ownCells, setOwnCells] = useState(loaded.cells);
-  return (
+  // Einladen nur der Ersteller und nur, solange man noch beitreten kann (Issue #36).
+  const invite = loaded.inviteCode && !ended && (
+    <InviteCard gameId={game.id} code={loaded.inviteCode} title={game.title} onRenewed={props.onInviteRenewed} />
+  );
+  const board = (
     <>
       {started && <ResultCard game={game} standings={standings} />}
       <DeadlineCard lastDay={lastDay} />
-      <ConfirmationRequests requests={open.requests} showGame={false} onDone={refreshResults} tapped={tappedRequest} />
-      {/* Einladen nur der Ersteller und nur, solange man noch beitreten kann (Issue #36). */}
-      {loaded.inviteCode && !ended && (
-        <InviteCard gameId={game.id} code={loaded.inviteCode} title={game.title} onRenewed={onInviteRenewed} />
-      )}
+      <ConfirmationRequests requests={open.requests} showGame={false} onDone={refreshResults} tapped={props.tappedRequest} />
+      {!started && invite}
       <BoardSection
         game={game}
         initial={{ tasks: loaded.tasks, cells: loaded.cells }}
@@ -240,27 +240,40 @@ function GameSections({
         onCells={setOwnCells}
         witnesses={players.filter((player) => !player.removed && player.userId !== userId)}
       />
-      {started && <RankingSection standings={standings} userId={userId} onShowBoard={onShowBoard} />}
-      {started && (
-        <FeedSection page={feed.page} onMore={feed.more}>
-          <SaveOwn gameId={game.id} userId={userId} cells={ownCells} />
-        </FeedSection>
-      )}
+      {started && invite}
       <PlayersSection
         gameId={game.id}
         initialPlayers={players}
         userId={userId}
         creatorId={game.creatorId}
+        started={started}
         ended={ended}
-        onLeft={onLeft}
+        onLeft={props.onLeft}
         onRemoved={() => {
           if (started) refreshAll();
         }}
-        // Bretter der anderen gibt es erst nach dem Start (S7).
-        onShowBoard={started ? onShowBoard : null}
       />
+      {children}
     </>
   );
+  if (!started) return board;
+  // Das Brett zeigt die Meldung selbst; sie soll auch sehen, wer beim Zurückkehren einen anderen Reiter offen hat.
+  const failed = error && <ReloadFailed message={error} onRetry={refreshAll} />;
+  const ranking = (
+    <>
+      <RankingCard standings={standings} userId={userId} onShowBoard={onShowBoard} />
+      {failed}
+    </>
+  );
+  const history = (
+    <>
+      <FeedCard page={feed.page} onMore={feed.more}>
+        <SaveOwn gameId={game.id} userId={userId} cells={ownCells} />
+      </FeedCard>
+      {failed}
+    </>
+  );
+  return <GameTabs selected={tab} onSelect={onSelectTab} panels={{ board, ranking, feed: history }} />;
 }
 
 type DeleteProps = { game: Game; onDeleted: () => void; onError: (message: string) => void };
@@ -280,6 +293,37 @@ function DeleteGame({ game, onDeleted, onError }: DeleteProps) {
   );
 }
 
+type FormProps = { editable: ReturnType<typeof editableParts>; autoSave: ReturnType<typeof useAutoSave> };
+
+/** Abschnitt „Einstellungen“; was `editable` nicht erlaubt, ist gesperrt. */
+function SettingsForm({ editable, autoSave }: FormProps) {
+  const { draft, setDraft, message, change, titleDone } = autoSave;
+  return (
+    <>
+      <Eyebrow>Einstellungen</Eyebrow>
+      <form
+        className="card"
+        noValidate
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          titleDone();
+        }}
+      >
+        <GameSettingsFields
+          settings={draft}
+          editable={editable}
+          message={message}
+          onChange={change}
+          onTitleInput={(title) => setDraft((current) => ({ ...current, title }))}
+          onTitleDone={titleDone}
+          minEndDate={firstAllowedEndDate(new Date())}
+          showBoardPreview={false}
+        />
+      </form>
+    </>
+  );
+}
+
 type CardProps = Omit<Props, 'gameId'> & {
   game: Game;
   loaded: GameParts;
@@ -289,20 +333,29 @@ type CardProps = Omit<Props, 'gameId'> & {
 };
 
 /**
- * Brett, Mitspieler und Einstellungen eines geladenen Spiels; nur der Ersteller ändert, Mitspieler sehen die
- * Einstellungen gesperrt (Szenario V1) und das Brett nur lesend (#33).
+ * Titel, Reiter bzw. Brett und Einstellungen eines geladenen Spiels; nur der Ersteller ändert, Mitspieler sehen die
+ * Einstellungen gesperrt (Szenario V1) und das Brett vor dem Start nur lesend (#33).
  */
 function GameSettingsCard(props: CardProps & Pick<SectionsProps, 'onShowBoard' | 'otherChanges'>) {
   const { game, loaded, userId, onSaved, onInviteRenewed, onStatusChanged, onShowBoard, onBack, onDeleted } = props;
   const now = new Date();
   const editable = editableParts(game, userId, now);
   const ended = gameStatus(game, now) === 'ended';
-  const { draft, setDraft, message, setMessage, change, titleDone, saveTyped } = useAutoSave(game, onSaved);
+  const autoSave = useAutoSave(game, onSaved);
+  const { draft, setMessage, saveTyped } = autoSave;
+  const { tab, selectTab } = useGameTab(ended);
 
   async function back() {
-    // Scheitert das Speichern von Titel oder Enddatum, bleibt die Seite mit der Meldung und dem Eingetippten stehen.
-    if (await saveTyped()) onBack();
+    if (await saveTyped()) return onBack();
+    // Scheitert das Speichern von Titel oder Enddatum, bleibt die Seite stehen; Meldung und Eingetipptes sind bei „Brett“.
+    selectTab('board');
   }
+
+  const started = game.startedAt !== null;
+  // Bis zum Ende der Nachfrist können noch Bestätigungen und Bingos kommen (Issue 118, G70), danach nichts mehr.
+  const notifications = loaded.notifications && (!ended || isProvisional(game, now)) && (
+    <NotificationsSection gameId={game.id} userId={userId} settings={loaded.notifications} />
+  );
 
   return (
     <WorkScreen stand={SAVED.game(game.id)}>
@@ -324,34 +377,18 @@ function GameSettingsCard(props: CardProps & Pick<SectionsProps, 'onShowBoard' |
         onShowBoard={onShowBoard}
         otherChanges={props.otherChanges}
         tappedRequest={props.tappedRequest}
-      />
-      <Eyebrow>Einstellungen</Eyebrow>
-      <form
-        className="card"
-        noValidate
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          titleDone();
-        }}
+        tab={tab}
+        onSelectTab={selectTab}
       >
-        <GameSettingsFields
-          settings={draft}
-          editable={editable}
-          message={message}
-          onChange={change}
-          onTitleInput={(title) => setDraft((current) => ({ ...current, title }))}
-          onTitleDone={titleDone}
-          minEndDate={firstAllowedEndDate(now)}
-          showBoardPreview={false}
-        />
-      </form>
-      {/* Bis zum Ende der Nachfrist können noch Bestätigungen und Bingos kommen (Issue 118, G70), danach nichts mehr. */}
-      {loaded.notifications && (!ended || isProvisional(game, now)) && <NotificationsSection gameId={game.id} userId={userId} settings={loaded.notifications} />}
-      {canCopy(game, userId) && <CopyGame game={game} beforeAsking={saveTyped} onCopied={props.onCopied} />}
-      {canEnd(game, userId, now) && <EndGame game={game} onEnded={onStatusChanged} />}
-      {editable.delete && (
-        <DeleteGame game={game} onDeleted={onDeleted} onError={(text) => setMessage({ field: 'settings', text })} />
-      )}
+        {started && notifications}
+        <SettingsForm editable={editable} autoSave={autoSave} />
+        {!started && notifications}
+        {canCopy(game, userId) && <CopyGame game={game} beforeAsking={saveTyped} onCopied={props.onCopied} />}
+        {canEnd(game, userId, now) && <EndGame game={game} onEnded={onStatusChanged} />}
+        {editable.delete && (
+          <DeleteGame game={game} onDeleted={onDeleted} onError={(text) => setMessage({ field: 'settings', text })} />
+        )}
+      </GameSections>
     </WorkScreen>
   );
 }
@@ -491,7 +528,7 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
 }
 
 /**
- * Ein Spiel (Issues #32, #33, #36, #37, #6, #7, #8, #9): laden, dann Brett, Rangliste, Verlauf, Mitspieler und Einstellungen; ohne Netz
+ * Ein Spiel (Issues #32, #33, #36, #37, #6, #7, #8, #9): laden, dann Reiter bzw. Brett und Mitspieler, dazu die Einstellungen; ohne Netz
  * Meldung mit „Nochmal versuchen“.
  */
 export function GamePage({ gameId, ...props }: Props) {
