@@ -9,8 +9,8 @@ import { localSupabase } from './local-supabase';
 /** Eine Mail, wie sie bei Resend ankäme; `key` und `auth` stehen im Kopf der Anfrage. */
 export type SentMail = { from: string; to: string[]; subject: string; html: string; text: string; key: string; auth: string };
 
-/** Antwort des nachgestellten Resend auf eine Mail; ohne Angabe nimmt es alles an. */
-export type Answer = (mail: SentMail) => { status: number; name: string } | null;
+/** Antwort des nachgestellten Resend auf eine Mail; `null` heißt angenommen, `'getrennt'` reißt die Verbindung ab. */
+export type Answer = (mail: SentMail) => { status: number; name: string } | 'getrennt' | null;
 
 type Run = { exitCode: number | null; output: string; mails: SentMail[] };
 
@@ -28,6 +28,7 @@ export async function sendReminders({ answer = () => null, env = {} }: { answer?
       };
       mails.push(mail);
       const refused = answer(mail);
+      if (refused === 'getrennt') return request.socket.destroy();
       response.writeHead(refused?.status ?? 200, { 'content-type': 'application/json' });
       response.end(JSON.stringify(refused ? { name: refused.name, message: `Abgelehnt: ${mail.to[0]}` } : { id: 'erfunden' }));
     });

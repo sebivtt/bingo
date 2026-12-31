@@ -225,6 +225,56 @@ describe('Ausfälle', () => {
     expect(keyOf(retry.mails)).toBe(keyOf(failed.mails));
   });
 
+  it('reißt bei einer Mail die Verbindung ab, kommen die anderen trotzdem an (Prüfung, Befund 3)', async () => {
+    const { title } = await endedGame(2);
+    const failed = await sendReminders({ answer: (mail) => (mail.to[0] === people.Anna.email ? 'getrennt' : null) });
+    expect(failed.exitCode).toBe(1);
+    expect(recipients(about((await sendReminders()).mails, title))).toEqual(emails('Anna'));
+  });
+
+  it('ist Resend gar nicht zu erreichen, hört das Programm nach drei Versuchen auf (Prüfung, Befund 3)', async () => {
+    await endedGame(2);
+    await endedGame(2);
+    const run = await sendReminders({ answer: () => 'getrennt' });
+    expect(run.exitCode).toBe(1);
+    expect(run.mails).toHaveLength(3);
+  });
+
+  it('hat der Gewinner keinen Anzeigenamen, bekommen trotzdem alle ihre Mail, auch die anderer Spiele (Prüfung, Befund 1)', async () => {
+    const nameless = await createAccount(uniqueEmail('namenlos'));
+    const [first, second] = [await endedGame(3, { bingo: false }), await endedGame(2)];
+    // So entsteht es nur an der App vorbei: Sie fragt immer nach dem Namen.
+    await db.query('delete from public.players where game_id = $1 and user_id = any($2)', [first.gameId, [people.Anna.id]]);
+    await runSql('insert into public.players (game_id, user_id) values ($1, $2)', [first.gameId, nameless], { skipTriggers: true });
+    await runSql(
+      `insert into public.board_cells (game_id, user_id, task_id, row_index, column_index, checked_at, arrived_at)
+       select game_id, $2, task_id, row_index, column_index, now() - interval '4 days', now() - interval '4 days'
+       from public.board_cells where game_id = $1 and user_id = $3`,
+      [first.gameId, nameless, people.Tom.id],
+      { skipTriggers: true },
+    );
+    const task = await db.query<{ id: string }>('select id from public.tasks where game_id = $1 limit 1', [first.gameId]);
+    await runSql('insert into public.evidence (game_id, user_id, task_id, path) values ($1, $2, $3, $4)', [
+      first.gameId, nameless, task.rows[0]!.id, `${first.gameId}/${nameless}/${task.rows[0]!.id}/${randomUUID()}.jpg`,
+    ], { skipTriggers: true });
+    const { exitCode, mails } = await sendReminders();
+    expect(exitCode).toBe(0);
+    expect(about(mails, first.title)).toHaveLength(3);
+    expect(about(mails, first.title)[0]?.text).toContain('– hat gewonnen!');
+    expect(about(mails, second.title)).toHaveLength(3);
+  });
+
+  it('kennt Resend die Mail schon mit anderem Inhalt, kam sie an; sie gilt als verschickt (Prüfung, Befund 5)', async () => {
+    const { title } = await endedGame(24);
+    const run = await sendReminders({ answer: () => ({ status: 409, name: 'invalid_idempotent_request' }) });
+    expect(run.exitCode).toBe(0);
+    expect(about(run.mails, title)).toHaveLength(3);
+    expect(about((await sendReminders()).mails, title)).toEqual([]);
+    // „Läuft noch“ heißt dagegen nicht, dass sie ankommt.
+    await endedGame(24);
+    expect((await sendReminders({ answer: () => ({ status: 409, name: 'concurrent_idempotent_requests' }) })).exitCode).toBe(1);
+  });
+
   it('ist die Tagesmenge bei Resend erreicht oder der Schlüssel falsch, hört das Programm sofort auf und endet rot', async () => {
     await endedGame(2);
     for (const refusal of [{ status: 429, name: 'daily_quota_exceeded' }, { status: 403, name: 'invalid_api_key' }]) {

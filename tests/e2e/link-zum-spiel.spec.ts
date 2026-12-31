@@ -1,7 +1,7 @@
 // „Zum Spiel“ aus den Erinnerungsmails (Issue #115) öffnet genau dieses Spiel, in iPhone-Größe mit WebKit gegen die lokale
 // Supabase. Tom, Anna, Dora und alle Adressen sind erfunden.
 import { expect, test, type Page } from '@playwright/test';
-import { addPlayer, createAccount, createGameFor, latestMail, uniqueEmail } from '../support/local-supabase';
+import { addPlayer, adminClient, createAccount, createGameFor, latestMail, uniqueEmail } from '../support/local-supabase';
 
 async function signIn(page: Page, email: string) {
   await page.getByLabel('Deine Mail-Adresse').fill(email);
@@ -56,4 +56,24 @@ test('V52 wer nicht im Spiel ist, sieht über den Link nur „Meine Spiele“, n
   await signIn(page, email);
   await expect(home(page, 'Dora')).toBeVisible();
   await expect(page.getByText('Skiurlaub 2027')).toHaveCount(0);
+});
+
+test('es gilt der zuletzt geöffnete Link, ob Einladung oder Spiel (Prüfung, Befund 2)', async ({ page }) => {
+  const { gameId, email } = await annasGames();
+  const invited = await createGameFor(await createAccount(uniqueEmail('tom'), 'Tom'), { title: 'Neue Runde' });
+  const { data } = await adminClient().from('game_invites').select('code').eq('game_id', invited).single();
+  const invitation = `/einladung/${(data as { code: string }).code}`;
+  const invitePage = page.getByText('Tom lädt dich zu ‚Neue Runde‘ ein');
+
+  await page.goto(`/spiel/${gameId}`);
+  await expect(page.getByLabel('Deine Mail-Adresse')).toBeVisible();
+  await page.goto(invitation);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await signIn(page, email);
+  await expect(invitePage).toBeVisible();
+  // Die Einladung ist noch offen; der Link zum Spiel ist jetzt der neuere.
+  await page.goto(`/spiel/${gameId}`);
+  await expect(gamePage(page)).toBeVisible();
+  await page.reload();
+  await expect(home(page, 'Anna')).toBeVisible();
 });
