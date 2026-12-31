@@ -11,6 +11,8 @@ type Options = {
   userId: string;
   /** Die Felder, wie sie zu sehen sind, samt Wartendem. */
   shown: BoardCell[];
+  /** Gesendet, oder es wartet auf Netz: Eine gesehene Meldung zu einem anderen Feld ist damit überholt (Issue 76). */
+  onAccepted: () => void;
   /** Der Server hat es angenommen: Rangliste und Verlauf laden neu. */
   onChanged?: () => void;
   /** Inzwischen gilt etwas anderes: Brett neu laden. */
@@ -42,7 +44,7 @@ function closesLine(cells: BoardCell[], taskId: string, { size, freeCell }: Game
  * `celebrate` zählt hoch, wenn das eine Reihe schließt (#7, S10), auch solange es noch wartet (S55); beim späteren Senden
  * nicht noch einmal.
  */
-export function useSubmit({ game, userId, shown, onChanged, onStale }: Options): { send: Submit; celebrate: number } {
+export function useSubmit({ game, userId, shown, onAccepted, onChanged, onStale }: Options): { send: Submit; celebrate: number } {
   const [celebrate, setCelebrate] = useState(0);
   // Während eines langen Hochladens kann man weiterspielen; danach zählt der Stand von dann.
   const latest = useRef(shown);
@@ -68,6 +70,7 @@ export function useSubmit({ game, userId, shown, onChanged, onStale }: Options):
       if (result.stale) onStale();
       return result;
     }
+    onAccepted();
     if (kind !== 'request' && !wasDone && closesLine(latest.current, task.id, game)) setCelebrate((count) => count + 1);
     if (result.status === 'sent') onChanged?.();
     return result;

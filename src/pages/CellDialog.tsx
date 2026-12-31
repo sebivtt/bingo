@@ -36,6 +36,8 @@ type Props = Board & {
   onCleared: (id: string, outdated: boolean, late: boolean) => void;
   /** Speichern oder Leeren ist gescheitert; ist das Fenster noch offen, bleibt es das, mit der Meldung. */
   onFailed: (message: string, late: boolean) => void;
+  /** Irgendein Feld wird noch gespeichert; Tauschen wartet so lange (Issue 76). */
+  swapBlocked?: boolean;
   onSwap: () => void;
   onClose: () => void;
 };
@@ -205,7 +207,7 @@ function TaskForm(props: Props) {
         Speichern und weiter
       </button>
       {props.mode === 'fill' && props.task && (
-        <FillButtons busy={props.busy} onSwap={props.onSwap} onClear={() => void form.clear()} />
+        <FillButtons busy={props.busy} swapBlocked={props.swapBlocked ?? false} onSwap={props.onSwap} onClear={() => void form.clear()} />
       )}
       <button type="button" className="cancel" onClick={props.onClose}>
         Abbrechen
@@ -233,10 +235,10 @@ function KeywordField({ value, onChange, message }: { value: string; onChange: (
 }
 
 /** „Tauschen“ und „Feld leeren“; beides nur vor dem Start und nur bei einem gefüllten Feld. */
-function FillButtons({ busy, onSwap, onClear }: { busy: boolean; onSwap: () => void; onClear: () => void }) {
+function FillButtons({ busy, swapBlocked, onSwap, onClear }: { busy: boolean; swapBlocked: boolean; onSwap: () => void; onClear: () => void }) {
   return (
     <>
-      <button type="button" className="neutral" disabled={busy} onClick={onSwap}>
+      <button type="button" className="neutral" disabled={busy || swapBlocked} onClick={onSwap}>
         Tauschen
       </button>
       <button type="button" className="danger" disabled={busy} onClick={onClear}>

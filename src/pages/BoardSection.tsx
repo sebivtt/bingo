@@ -96,14 +96,16 @@ function useTasks(game: Game, initial: Task[], settingsSaved: number) {
     setTasks(next);
   };
   const failed = failure?.settingsSaved === settingsSaved ? failure.text : null;
-  return { tasks, setTasks: change, error: failed ?? loadError, reload };
+  /** Lädt neu und lässt stehen, woran eine Änderung gescheitert ist. */
+  const refresh = () => setAttempt((count) => count + 1);
+  return { tasks, setTasks: change, error: failed ?? loadError, reload, refresh };
 }
 
 type Board = {
   tasks: Task[];
   setTasks: (change: (tasks: Task[]) => Task[], late: boolean) => void;
-  /** Lädt die Aufgaben neu; nur vor dem Start nötig, danach leert niemand mehr ein Feld. */
-  reload?: () => void;
+  /** Lädt die Aufgaben neu und lässt Meldungen stehen; nur vor dem Start nötig, danach leert niemand mehr ein Feld. */
+  refresh?: () => void;
   size: number;
   freeCell: boolean;
 };
@@ -133,20 +135,13 @@ function useLateFailures(size: number, freeCell: boolean) {
   };
 }
 
-/** Eine späte Antwort darf eine inzwischen getauschte Aufgabe nicht auf ihr altes Feld zurücklegen (Issue 76, V81). */
-function withSaved(tasks: Task[], saved: Task): Task[] {
-  const known = tasks.find((entry) => entry.id === saved.id);
-  const placed = known ? { ...saved, row: known.row, column: known.column } : saved;
-  return [...tasks.filter((entry) => entry.id !== saved.id), placed];
-}
-
 /**
  * Welches Feld gerade im Fenster offen ist; „Speichern und weiter“ öffnet das nächste (B1). Nach dem Start lassen sich
  * nur gefüllte Felder korrigieren, deshalb springt es dann zum nächsten gefüllten. Nach dem Start (#6) bekommt es die
  * Aufgaben so, wie sie auf dem eigenen Brett liegen. `late` heißt: Das Fenster, aus dem gespeichert wurde, ist schon
  * zu; dann bleibt, was jetzt offen ist (Issue 76).
  */
-export function useOpenCell({ tasks, setTasks, reload, size, freeCell }: Board, onlyFilled: boolean) {
+export function useOpenCell({ tasks, setTasks, refresh, size, freeCell }: Board, onlyFilled: boolean) {
   const [open, setOpen] = useState<Cell | null>(null);
   const [busyCells, setBusyCells] = useState<Cell[]>([]);
   const failures = useLateFailures(size, freeCell);
@@ -161,10 +156,11 @@ export function useOpenCell({ tasks, setTasks, reload, size, freeCell }: Board, 
   const dialogFor = (cell: Cell) => ({
     // Geht das Fenster wieder auf, wartet „Speichern“ auf die erste Antwort; sonst könnte sie die neuere überholen (G128).
     busy: busyCells.some((entry) => sameCell(entry, cell)),
+    swapBlocked: busyCells.length > 0,
     onBusy: (busy: boolean) =>
       setBusyCells((current) => [...current.filter((entry) => !sameCell(entry, cell)), ...(busy ? [cell] : [])]),
     onSaved: (task: Task, next: boolean, late: boolean) => {
-      setTasks((current) => withSaved(current, task), late);
+      setTasks((current) => [...current.filter((entry) => entry.id !== task.id), task], late);
       failures.succeeded(cell);
       if (!late) setOpen(next ? following(cell) : null);
     },
@@ -173,7 +169,7 @@ export function useOpenCell({ tasks, setTasks, reload, size, freeCell }: Board, 
       failures.succeeded(cell);
       if (!late) setOpen(null);
       // Auf dem anderen Gerät kann inzwischen eine neue Aufgabe auf dem Feld stehen (Issue 60).
-      if (outdated) reload?.();
+      if (outdated) refresh?.();
     },
     onFailed: (message: string, late: boolean) => {
       if (late) failures.add(cell, message);
@@ -186,7 +182,9 @@ export function useOpenCell({ tasks, setTasks, reload, size, freeCell }: Board, 
     setOpen(cell);
   };
 
-  return { open, setOpen, tap, dialogFor, failures };
+  // Was Felder verschiebt oder das Spiel startet, wartet so lange: Sonst überholte eine ältere Eingabe eine neuere, oder
+  // ein Scheitern bliebe nach dem Start ungesagt (Issue 76, Prüfung M1 und M2).
+  return { open, setOpen, tap, dialogFor, failures, waiting: busyCells.length > 0 };
 }
 
 /** Tauschen (B4): erst „Tauschen“ im Fenster, dann das andere Feld antippen; dasselbe Feld noch einmal bricht ab. */
@@ -249,9 +247,9 @@ function useOutdated(dialogOpen: boolean, onOutdated: Props['onOutdated']) {
 
 /** Das Brett vor dem Start (Issue #33): füllen, tauschen, zurückholen, starten (#6); Mitspieler nur lesend. */
 function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, onOutdated, settingsSaved, witnesses }: Props) {
-  const { tasks, setTasks, error, reload } = useTasks(game, initial.tasks, settingsSaved);
+  const { tasks, setTasks, error, reload, refresh } = useTasks(game, initial.tasks, settingsSaved);
   const mode = modeOf(game, userId);
-  const { open, setOpen, tap, dialogFor, failures } = useOpenCell({ tasks, setTasks, reload, size, freeCell }, mode !== 'fill');
+  const { open, setOpen, tap, dialogFor, failures, waiting } = useOpenCell({ tasks, setTasks, refresh, size, freeCell }, mode !== 'fill');
   const foundOutdated = useOutdated(open !== null, onOutdated);
   // Nach Tauschen und Zurückholen; ist die Seite veraltet, zeigt die Spielseite die Meldung (Issue 80).
   const moved = (failed: string | null) => {
@@ -282,8 +280,9 @@ function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, on
           tasks={tasks}
           size={size}
           freeCell={freeCell}
-          swapping={swap.from !== null}
-          onCancelSwap={swap.cancel}
+          swap={swap}
+          waiting={waiting}
+          onPlace={failures.seen}
           onPlaced={moved}
           onStarted={onStarted}
         />
@@ -417,8 +416,11 @@ type FillProps = {
   tasks: Task[];
   size: number;
   freeCell: boolean;
-  swapping: boolean;
-  onCancelSwap: () => void;
+  swap: ReturnType<typeof useSwap>;
+  /** Ein Feld wird noch gespeichert oder geleert (Issue 76). */
+  waiting: boolean;
+  /** Beim Antippen von „Zurückholen“. */
+  onPlace: () => void;
   /** Nach „Zurückholen“, mit der Meldung, falls es gescheitert ist. */
   onPlaced: (error: string | null) => void;
   onStarted: () => void;
@@ -428,29 +430,30 @@ type FillProps = {
  * Für den Ersteller vor dem Start: wie viel noch fehlt oder, wenn nichts mehr fehlt, „Spiel starten“ (#6); der Hinweis
  * beim Tauschen und „Nicht mehr auf dem Brett“.
  */
-function FillStatus({ game, tasks, size, freeCell, swapping, onCancelSwap, onPlaced, onStarted }: FillProps) {
+function FillStatus({ game, tasks, size, freeCell, swap, waiting, ...on }: FillProps) {
   const missing = missingLabel(missingCount(tasks, size, freeCell));
   const parked = offBoardTasks(tasks, size, freeCell);
   const empty = firstEmptyCell(tasks, size, freeCell);
 
   async function bringBack(task: Task) {
     if (!empty) return;
-    onPlaced(await placeTask(game.id, task.id, empty));
+    on.onPlace();
+    on.onPlaced(await placeTask(game.id, task.id, empty));
   }
 
   return (
     <>
-      {swapping ? (
+      {swap.from ? (
         <div className="swap-hint" role="status">
           <p>{TASK_MESSAGES.pickSwapTarget}</p>
-          <button type="button" className="cancel" onClick={onCancelSwap}>
+          <button type="button" className="cancel" onClick={swap.cancel}>
             Abbrechen
           </button>
         </div>
       ) : (
         <div className="board-status">
           <p>Nötig sind {tasksNeeded(size, freeCell)} Aufgaben.</p>
-          {missing ? <p>{missing}</p> : <StartGame game={game} parkedCount={parked.length} onStarted={onStarted} />}
+          {missing ? <p>{missing}</p> : <StartGame game={game} parkedCount={parked.length} waiting={waiting} onStarted={on.onStarted} />}
         </div>
       )}
       {parked.length > 0 && (
@@ -462,7 +465,7 @@ function FillStatus({ game, tasks, size, freeCell, swapping, onCancelSwap, onPla
             {parked.map((task) => (
               <li key={task.id}>
                 <span>{task.text}</span>
-                <button type="button" className="neutral" disabled={!empty} onClick={() => void bringBack(task)}>
+                <button type="button" className="neutral" disabled={!empty || waiting} onClick={() => void bringBack(task)}>
                   Zurückholen
                 </button>
               </li>

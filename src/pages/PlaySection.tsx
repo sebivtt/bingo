@@ -383,7 +383,7 @@ function PlayBoard(props: BoardProps) {
   const cells = useShownCells(props);
   const own = cells.find((cell) => cell.taskId === task?.id);
   const close = () => setOpen(null);
-  const { send, celebrate } = useSubmit({ game, userId, shown: cells, onChanged: props.onChanged, onStale: props.onStale });
+  const { send, celebrate } = useSubmit({ ...props, shown: cells, onAccepted: failures.succeeded });
   const { check, uncheck, changed } = useCheck(props, task, send, close);
   const confirming = useConfirming(props, task, own, send, close);
   const photos = useBoardPhotos(props, { placed, cells }, send, changed, setOpen);
