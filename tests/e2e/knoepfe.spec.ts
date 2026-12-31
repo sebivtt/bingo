@@ -117,6 +117,12 @@ async function openCell(page: Page, number: number) {
 /** Tippt auf „Abbrechen“ in der Rückfrage auf der Karte oder im Fenster. */
 const cancel = (page: Page) => dialog(page).getByRole('button', { name: 'Abbrechen', exact: true }).click();
 
+/** Zwei Knöpfe, die sonst nebeneinander stehen, stehen untereinander. */
+async function expectBelow(page: Page, first: string, second: string) {
+  const [upper, lower] = [(await button(page, first).boundingBox())!, (await button(page, second).boundingBox())!];
+  expect(lower.y, second).toBeGreaterThanOrEqual(upper.y + upper.height);
+}
+
 test.describe('erlaubt', () => {
   test('S87 „Speichern“ ist grün, „Abbrechen“ rot umrandet; beim Antippen hebt sich „Abbrechen“ hervor, dann schließt sich das Fenster @chromium', async ({ page }) => {
     await tomBeforeStart(page);
@@ -264,9 +270,8 @@ async function visitBeforeStart(page: Page) {
   await check(page, 'Rückfrage zum Kopieren');
 }
 
-/** Was Carla im laufenden Spiel sieht: Anfragen, alle Karten mit ihren Rückfragen, Kamera, Verlauf und Einstellungen. */
+/** Was Carla im laufenden Spiel sieht: Anfragen, alle Karten mit ihren Rückfragen, Verlauf und Einstellungen. */
 async function visitRunning(page: Page) {
-  await fakeCamera(page);
   await fakeShareMenu(page);
   const game = await runningGame();
   await requestFrom(game, game.ben.email, game.carla.id);
@@ -290,10 +295,6 @@ async function visitRunning(page: Page) {
 
   await openCell(page, VIDEO);
   await check(page, 'Karte für ein Video');
-  await button(page, 'Video aufnehmen').click();
-  await expect(button(page, 'Kamera wechseln')).toBeEnabled();
-  await check(page, 'Kamera');
-  await page.getByRole('dialog', { name: 'Video aufnehmen' }).getByRole('button', { name: 'Abbrechen' }).click();
   await button(page, 'Schließen').click();
 
   await openCell(page, REQUEST);
@@ -411,7 +412,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     test('Anmeldung, Startseite, Profil und Einladung', async ({ page }) => visitAccountPages(page));
     test('Spiel vor dem Start', async ({ page }) => visitBeforeStart(page));
-    test('laufendes Spiel: Karten, Kamera, Verlauf, Foto auf Nachtblau', async ({ page }) => {
+    test('laufendes Spiel: Karten, Verlauf, Foto auf Nachtblau', async ({ page }) => {
       // Nur ein iPhone, das Mitteilungen kann, sieht die Frage danach.
       await useIphone(page);
       await visitRunning(page);
@@ -420,6 +421,41 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('ohne Netz und nicht angenommen', async ({ page, context }) => visitQueue(page, context));
   });
 }
+
+// Eigene Tests: WebKit unter Linux kann nicht aufnehmen, dort öffnet sich die Kamera nicht (tests/support/video-support.ts).
+test.describe('Kamera', () => {
+  const openCamera = async (page: Page) => {
+    await fakeCamera(page);
+    const { anna } = await runningGame();
+    await signIn(page, anna.email, 'Anna');
+    await needsRecording(page);
+    await gameEntry(page).click();
+    await openCell(page, VIDEO);
+    await button(page, 'Video aufnehmen').click();
+    await expect(button(page, 'Kamera wechseln')).toBeEnabled();
+  };
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`S92 Kamera und aufgenommenes Video, auch „Verwenden“ und „Neu aufnehmen“ (${colorScheme === 'light' ? 'hell' : 'dunkel'}) @chromium`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await openCamera(page);
+      await check(page, 'Kamera');
+      await button(page, 'Aufnahme starten').click();
+      await page.waitForTimeout(1500);
+      await button(page, 'Aufnahme stoppen').click();
+      await expect(button(page, 'Verwenden')).toBeVisible();
+      await check(page, 'Aufgenommenes Video');
+    });
+  }
+
+  test('G82 mit großer Schrift auf dem iPhone SE rutscht „Kamera wechseln“ unter „Abbrechen“ @chromium', async ({ page }) => {
+    await page.setViewportSize(SE);
+    await openCamera(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await expectBelow(page, 'Abbrechen', 'Kamera wechseln');
+    expect(await sticksOut(page.getByRole('dialog', { name: 'Video aufnehmen' }))).toEqual([]);
+  });
+});
 
 test.describe('verboten', () => {
   test('V69 ein gesperrter Knopf sieht gesperrt aus, hebt sich nicht hervor und tut nichts @chromium', async ({ page }) => {
@@ -496,21 +532,6 @@ test.describe('Grenzfälle', () => {
     }
   });
 
-  test('nach der Aufnahme ist „Verwenden“ grün, „Neu aufnehmen“ neutral (unabhängige Prüfung, G1) @chromium', async ({ page }) => {
-    await fakeCamera(page);
-    const { anna } = await runningGame();
-    await signIn(page, anna.email, 'Anna');
-    await needsRecording(page);
-    await gameEntry(page).click();
-    await openCell(page, VIDEO);
-    await button(page, 'Video aufnehmen').click();
-    await button(page, 'Aufnahme starten').click();
-    await page.waitForTimeout(1500);
-    await button(page, 'Aufnahme stoppen').click();
-    await expect(button(page, 'Verwenden')).toBeVisible();
-    await check(page, 'Aufgenommenes Video');
-  });
-
   test('G80 mit „Bewegung reduzieren“ hebt sich der Knopf ohne Bewegung hervor', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
@@ -527,24 +548,15 @@ test.describe('Grenzfälle', () => {
 
   test('G82 große Schrift auf dem iPhone SE: Knöpfe rutschen untereinander, nichts steht über', async ({ page }) => {
     await page.setViewportSize(SE);
-    await fakeCamera(page);
     const game = await runningGame();
     await requestFrom(game, game.ben.email, game.carla.id);
     await signIn(page, game.carla.email, 'Carla');
     await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
-    const below = async (first: string, second: string) => {
-      const [upper, lower] = [(await button(page, first).boundingBox())!, (await button(page, second).boundingBox())!];
-      expect(lower.y, second).toBeGreaterThanOrEqual(upper.y + upper.height);
-    };
-    await below('Bestätigen', 'Ablehnen');
+    await expectBelow(page, 'Bestätigen', 'Ablehnen');
     expect(await sticksOut(page.locator('main'))).toEqual([]);
     await gameEntry(page).click();
+    await expect(page.getByTestId('brett')).toBeVisible();
     expect(await sticksOut(page.locator('main').filter({ visible: true }))).toEqual([]);
-    await openCell(page, VIDEO);
-    await button(page, 'Video aufnehmen').click();
-    await expect(button(page, 'Kamera wechseln')).toBeVisible();
-    await below('Abbrechen', 'Kamera wechseln');
-    expect(await sticksOut(page.getByRole('dialog', { name: 'Video aufnehmen' }))).toEqual([]);
   });
 
   test('G83 unterstrichene Namen in der Rangliste und Links sehen aus wie bisher', async ({ page }) => {

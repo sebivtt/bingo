@@ -316,11 +316,18 @@ button.fold {
 }
 
 .install-card .fold {
-  padding: var(--space-xs) var(--space-s);
+  gap: var(--space-xs);
+  padding: var(--space-xs);
   /* So klein und nicht fett passt der Satz bei üblicher Textgröße in eine Zeile, auch mit breiterer Ersatzschrift; bei
      großer Schrift bricht er um. */
   font-size: 0.8125rem;
   font-weight: 400;
+}
+
+/* Kleiner als in den anderen Zeilen: Was der Rand der Fläche an Breite kostet, bekommt der Satz so zurück (Issue 112). */
+.install-card .fold svg {
+  width: min(1rem, 8vw);
+  height: min(1rem, 8vw);
 }
 
 .screen-work h1:has(+ .install-card) {
