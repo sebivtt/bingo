@@ -110,8 +110,13 @@ test.describe('erlaubt', () => {
     await dialog(page).getByRole('button', { name: 'Kopieren' }).click();
     await expect(page.getByText(COPIED)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible();
+    // Nach dem Start hat der Hinweis keinen Zweck mehr.
+    await page.getByRole('button', { name: 'Spiel starten' }).click();
+    await dialog(page).getByRole('button', { name: 'Starten' }).click();
+    await expect(page.getByRole('button', { name: 'Spiel beenden' })).toBeVisible();
+    await expect(page.getByText(COPIED)).toHaveCount(0);
     await page.getByRole('button', { name: 'Zurück' }).click();
-    await expect(entry(page, 'Skiurlaub 2027 (Kopie)')).toContainText('In Vorbereitung · 5×5 · Du leitest');
+    await expect(entry(page, 'Skiurlaub 2027 (Kopie)')).toContainText('Läuft · 5×5 · Du leitest');
     expect(await gamesOf(annaId)).toHaveLength(1);
   });
 
@@ -142,6 +147,27 @@ test.describe('verboten', () => {
 });
 
 test.describe('Grenzfälle', () => {
+  for (const [name, title, message] of [
+    ['ohne Netz', 'Skiurlaub am Arlberg', OFFLINE],
+    ['mit leerem Titel', '', 'Bitte gib einen Titel ein.'],
+  ] as const) {
+    test(`Prüfung M1: lässt sich der getippte Titel ${name} nicht speichern, ist die Meldung zu sehen`, async ({ page, context }) => {
+      // So hoch wie Safari mit seinen Leisten; das Titelfeld liegt dann über dem Bildrand.
+      await page.setViewportSize({ width: 390, height: 664 });
+      await toms5x5(page, 'Tom');
+      await openGame(page);
+      await page.getByLabel('Titel').fill(title);
+      if (message === OFFLINE) await context.setOffline(true);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await copyButton(page).click();
+      const alert = page.locator('form').getByRole('alert');
+      await expect(alert).toHaveText(message);
+      await expect(alert).toBeInViewport();
+      await expect(dialog(page)).toHaveCount(0);
+      await context.setOffline(false);
+    });
+  }
+
   test('G54 zweimal schnell auf „Kopieren“ getippt: genau eine Kopie', async ({ page }) => {
     const { tomId } = await toms5x5(page, 'Tom');
     await openGame(page);

@@ -19,6 +19,7 @@ import {
   uniqueEmail,
   untilWaiting,
 } from '../support/local-supabase';
+import { runSql } from '../support/sign-in';
 
 type Person = { id: string; client: SupabaseClient };
 let tom: Person;
@@ -81,6 +82,17 @@ async function rowsOf(table: string, gameId: string) {
   return data;
 }
 
+/** Ein Foto von Tom zu Aufgabe 1, oder was davon nach 30 Tagen übrig bleibt. */
+async function addEvidence(gameId: string, { expired = false } = {}) {
+  await runSql(
+    `insert into public.evidence (game_id, user_id, task_id, path, expired)
+     select t.game_id, $2::uuid, t.id, case when not $3::boolean then concat_ws('/', t.game_id, $2::uuid, t.id, 'foto.jpg') end, $3::boolean
+     from public.tasks t where t.game_id = $1::uuid and t.text = 'Aufgabe 1'`,
+    [gameId, tom.id, expired],
+  );
+  expect(await rowsOf('evidence', gameId)).toHaveLength(1);
+}
+
 async function expectRefused(who: { client: SupabaseClient }, game: string) {
   const { id, error } = await copy(who, game);
   expect(error?.code).toBe('42501');
@@ -140,9 +152,10 @@ describe('erlaubt', () => {
     expect(texts).not.toContain('Aufgabe 1');
   });
 
-  it('S72 Tom kopiert ein vor einem Jahr beendetes Spiel, beliebig oft', async () => {
+  it('S72 Tom kopiert ein vor einem Jahr beendetes Spiel, dessen Fotos schon gelöscht sind, beliebig oft', async () => {
     const source = await tomsGame();
     await startGame(source);
+    await addEvidence(source, { expired: true });
     await endGame(source, 365);
     const [first, second] = [await copied(tom, source), await copied(tom, source)];
     expect(first).not.toBe(second);
@@ -199,6 +212,7 @@ describe('verboten', () => {
     expect(checked.error).toBeNull();
     const { data: asked } = await adminClient().from('tasks').select('id').eq('game_id', source).eq('text', 'Aufgabe 2').single();
     expect((await anna.client.rpc('request_confirmation', { task: asked!.id })).error).toBeNull();
+    await addEvidence(source);
     await adminClient().from('removed_players').insert({ game_id: source, user_id: ben.id });
 
     const id = await copied(tom, source);

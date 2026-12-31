@@ -30,6 +30,12 @@ describe('Titel der Kopie', () => {
     expect(checkTitle(title).ok).toBe(true);
   });
 
+  it('G52 auch ein Titel aus langen Emojis passt mit Zusatz in die Datenbank (höchstens 240 interne Zeichen)', () => {
+    const title = copyTitle('👨‍👩‍👧‍👦'.repeat(34));
+    expect(title).toBe(`${'👨‍👩‍👧‍👦'.repeat(33)} (Kopie)`);
+    expect([...title].length).toBeLessThanOrEqual(240);
+  });
+
   it('G52 endet der gekürzte Titel mit einem Leerzeichen, steht vor „(Kopie)“ nur eins', () => {
     expect(copyTitle(`${'a'.repeat(51)} ${'b'.repeat(8)}`)).toBe(`${'a'.repeat(51)} (Kopie)`);
   });
