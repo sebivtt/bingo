@@ -226,9 +226,14 @@ test('S74 eine echte Mitteilung zeigt der Service Worker mit Titel und Satz @chr
   await session.send('ServiceWorker.enable');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   const data = JSON.stringify({ title: 'Skiurlaub 2027', body: 'Tom hat ‚Skiurlaub 2027‘ gestartet. Los geht’s!', path: '/' });
+  // Der kleine Testbrowser auf GitHub zeigt nie Mitteilungen an; deshalb zählt, was der Service Worker anzeigen will.
+  const worker = context.serviceWorkers()[0]!;
+  await worker.evaluate(() => {
+    const scope = globalThis as unknown as { shown?: string[]; registration: ServiceWorkerRegistration };
+    scope.registration.showNotification = async (title, options) => void (scope.shown = [title, options?.body ?? '']);
+  });
   await session.send('ServiceWorker.deliverPushMessage', { origin: new URL(page.url()).origin, registrationId: await registered, data });
-  const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(({ title, body }) => ({ title, body })));
-  await expect.poll(shown).toEqual([{ title: 'Skiurlaub 2027', body: 'Tom hat ‚Skiurlaub 2027‘ gestartet. Los geht’s!' }]);
+  await expect.poll(() => worker.evaluate(() => (globalThis as unknown as { shown?: string[] }).shown)).toEqual(['Skiurlaub 2027', 'Tom hat ‚Skiurlaub 2027‘ gestartet. Los geht’s!']);
 });
 
 test('Kontowechsel ohne Abmelden: Annas Zustelladresse gilt auf diesem iPhone nicht mehr (Prüfung, Befund G1)', async ({ page }) => {
