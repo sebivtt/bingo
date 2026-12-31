@@ -26,7 +26,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | BRT-04 | Der Nachweis wird je Feld eingestellt: keiner oder einer oder mehrere aus Foto, Video und Bestätigung durch einen Mitspieler; sind mehrere gewählt, genügt einer davon. Das Brett hat eine Voreinstellung, die für neue Felder gilt. | Muss |
 | BRT-05 | Bis zum Start ist alles änderbar. Danach darf der Ersteller nur noch den Text einer Aufgabe korrigieren, keine Felder tauschen, hinzufügen oder die Größe ändern. Titel und Enddatum bleiben änderbar, solange das Spiel läuft. | Muss |
 | BRT-06 | Der Ersteller kann ein optionales Enddatum festlegen. | Muss |
-| BRT-07 | Ein Brett lässt sich als Vorlage für ein neues Spiel kopieren. | Soll |
+| BRT-07 | Ein Brett lässt sich als Vorlage für ein neues Spiel kopieren. Kopieren darf der Ersteller und jeder Mitspieler, der die Aufgaben sehen darf; wer kopiert, wird Ersteller des neuen Spiels. Übernommen werden Aufgaben und Einstellungen, nicht Mitspieler, Haken, Beweise und Enddatum. | Soll |
 
 ## Einladen (EIN)
 
@@ -98,6 +98,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Ersteller | Wer das Spiel angelegt hat; spielt mit. | `creator` |
 | Mitspieler | Jede Person im Spiel, der Ersteller eingeschlossen. | `player` |
 | Nachweis | Was ein Feld zum Abhaken verlangt: keiner, Foto, Video, Bestätigung. | `proof_type` |
+| Als Vorlage kopieren | Aus einem Spiel ein neues in Vorbereitung machen, mit denselben Aufgaben und Einstellungen (BRT-07). | `copy_game` |
 | Starten | Der Ersteller beendet die Vorbereitung; danach hat jeder sein eigenes Brett. | `start_game` |
 | Abhaken | Ein Feld auf dem eigenen Brett als erledigt markieren, mit Zeitpunkt (der Haken). | `check_cell`, `checked_at` |
 | Haken zurücknehmen | „Doch nicht erledigt“: Das Feld ist wieder offen. | `uncheck_cell` |

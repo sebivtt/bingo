@@ -63,7 +63,8 @@ export const GAME_MESSAGES = {
   endDateNotFuture: 'Das Enddatum muss in der Zukunft liegen.',
 } as const;
 
-const TITLE_MAX = 60;
+/** Höchstlänge eines Titels in sichtbaren Zeichen. */
+export const TITLE_MAX = 60;
 
 /** Ergebnis der Prüfung eines Titels; bei Erfolg ohne Leerzeichen am Rand. */
 export type TitleCheck = { ok: true; title: string } | { ok: false; message: string };
