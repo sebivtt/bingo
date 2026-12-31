@@ -618,3 +618,20 @@ Teil 1 der Sicherung für NFA-03: Programm und Zurückspielen, nur lokal und mit
 10. **Die Datenmenge passt** (lokal in der Umgebung von Supabase gemessen): Fünf volle 7×7-Spiele mit je 30 Personen brauchen etwa 0,2 Sekunden Rechenzeit (erlaubt sind 2) und zusammen mit der Umgebung selbst 160 MB Speicher (erlaubt sind 256). Zwanzig solche Spiele brauchten 0,3 Sekunden, kamen aber mit 262 MB bei mehreren Läufen hintereinander an die Grenze beim Speicher. Für den Urlaub reicht das weit; danach mit #70 im Blick behalten.
 11. **Echtheit der Datenbank:** Beim Zurückspielen ins Internet prüft das Programm das Zertifikat (den Ausweis des Rechners) von Supabase; die beiden Stammzertifikate dafür stammen aus dem Werkzeug `supabase`, das im Projekt schon steckt.
 12. **Befunde der unabhängigen Prüfung,** alle behoben: Befund 1 (mittel): Riss beim Zurückspielen die Verbindung ab, stürzte das Programm ohne Auskunft ab; jetzt sagt es, ob nichts geändert ist oder ob es unklar ist. Befund 2 (mittel): Die Anleitung sagte nicht, dass seit der Sicherung Entfernte und Ausgetretene wieder dabei sind. Befund 3 (gering): Falsches Passwort und unlesbare Adresse nennt es jetzt beim Namen. Befund 4 (gering): Ohne `--ersetzen` zeigt es, was in der Datenbank und was in der Sicherung steht, und die Anleitung sieht erst damit nach. Befund 5 (gering): Der Probelauf legt jetzt für jede gesicherte Tabelle selbst etwas an. Befunde 6 bis 8 (gering): `npm install`, Time Machine und doppelte Erinnerungsmails in der Anleitung.
+
+## 2026-12-31 Sicherung läuft jede Nacht (#116)
+
+Teil 2 der Sicherung für NFA-03, nach „Sicherung der Spielstände (#23)“; dort steht, warum sie bei Supabase entsteht und was darin steht. Ersetzt dort KI Nr. 5 (Ablage nur auf dem eigenen Rechner). Szenarien im Issue #116. Einrichten und Betrieb: `docs/betrieb.md`, Schritt F und „Nächtliche Sicherung“.
+
+### Von Sebastian noch zu entscheiden
+
+Vor der ersten echten Sicherung; Fragen und Empfehlungen stehen in den Kommentaren von #116: ein Halbsatz in der Datenschutzerklärung, die Sperre für `lokal/sicherungen` und ein eigenes Cloudflare-Konto für die Sicherungen. Cloudflare verlangt für den Speicher außerdem eine Zahlungsart.
+
+### Von der KI entschieden
+
+1. **Die Datenbank startet das Programm jede Nacht um 1:47 Uhr Weltzeit** (`start_backup`), genau wie bei den Erinnerungsmails (#115, KI Nr. 3): mit eigenem Geheimnis aus dem Vault und fest in Frankfurt. Fehlen die Angaben, passiert nichts; so sichert die Testdatenbank nie. Meldet Supabase, dass das Programm woanders läuft, sichert es nichts.
+2. **Das Programm kennt nur die Adresse für Speicher in der EU.** Einen Speicher ohne Festlegung auf die EU findet Cloudflare dort nicht. Ein Fehler beim Anlegen fällt so sofort auf, statt dass Daten außerhalb der EU landen.
+3. **Die Unterschrift für Cloudflare rechnet das Programm selbst aus,** ohne Paket: Es muss eine einzelne Datei bleiben, die Sebastian im Dashboard einsetzt. Das Verfahren ist genormt; geprüft ist es mit einer zweiten, unabhängigen Rechnung im Test und einmalig von Hand gegen den Speicher der lokalen Supabase, der dasselbe Verfahren verlangt. Gegen Cloudflare selbst zeigt es erst Schritt F10.
+4. **GitHub sieht jeden Morgen um 5:23 Uhr Weltzeit nach,** mehr als zwei Stunden nach dem Start der Sicherung. Dadurch ist nach einer ausgefallenen Nacht die letzte Sicherung sicher älter als 26 Stunden. Startet GitHub den Ablauf verspätet, stört das nicht. Scheitert die Prüfung, kommt ein Issue wie bei #43, Nr. 7.
+5. **Das Programm löscht selbst nichts.** Das Löschen nach 29 Tagen macht die Regel bei Cloudflare; ob sie greift, steht als Punkt in der Generalprobe. Nachteil: Eine vergessene Regel fiele sonst nicht auf.
+6. **Auf dem Mac legt `npm run db:backup` weiter in einen Ordner ab;** dafür stellt es Cloudflare nach, statt dass das Programm selbst einen zweiten Weg kennt.
