@@ -544,7 +544,8 @@ button.danger.leave {
 }
 
 /* Bis wann Fotos und Videos noch da sind (#43). */
-.card.deadline p {
+.card.deadline p,
+.card.copied p {
   margin: 0;
 }
 

@@ -8,7 +8,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 export function CopiedNotice({ game }: { game: Game }) {
   if (game.startedAt !== null) return null;
   return (
-    <section className="card">
+    <section className="card copied">
       <p role="status">{COPY_MESSAGES.copied}</p>
     </section>
   );
