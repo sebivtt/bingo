@@ -63,7 +63,7 @@ export function PlayCard(props: Props) {
     >
       <CardTitle id="play-card-title" title={props.task?.text ?? 'Freifeld'} number={cellNumber(props.cell, props.size)} />
       {props.task ? <TaskCard {...props} task={props.task} /> : <p>{PLAY_MESSAGES.freeCell}</p>}
-      <button type="button" className="secondary" onClick={props.onClose}>
+      <button type="button" className="neutral" onClick={props.onClose}>
         Schließen
       </button>
     </dialog>
@@ -81,7 +81,7 @@ function TaskCard(props: Props & { task: Task }) {
       {mode === 'ended' && <p>{PLAY_MESSAGES.gameOver}</p>}
       <ProofPart {...props} task={task} checked={checked} />
       {mode === 'play' && onCorrect && (
-        <button type="button" className="secondary" onClick={onCorrect}>
+        <button type="button" className="neutral" onClick={onCorrect}>
           Aufgabe korrigieren
         </button>
       )}

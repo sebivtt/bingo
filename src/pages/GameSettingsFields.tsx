@@ -134,7 +134,7 @@ function EndDateField({ settings, editable, message, onChange, minEndDate }: Pro
       />
       {alert}
       {settings.endsOn !== null && (
-        <button type="button" className="secondary" onClick={() => onChange({ endsOn: null })}>
+        <button type="button" className="neutral" onClick={() => onChange({ endsOn: null })}>
           Enddatum entfernen
         </button>
       )}

@@ -517,7 +517,7 @@ export function OtherBoardScreen({ game, userId, player, onChanged, onBack }: Ot
   }, []);
   return (
     <WorkScreen stand={SAVED.board(game.id, player.userId)}>
-      <button type="button" className="back" onClick={onBack}>
+      <button type="button" className="neutral back" onClick={onBack}>
         Zurück
       </button>
       <h1>Brett von {player.name}</h1>

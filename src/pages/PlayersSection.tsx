@@ -30,7 +30,7 @@ function PlayerList({ label, players, action }: ListProps) {
           {action && (
             <button
               type="button"
-              className="outline"
+              className="neutral"
               disabled={action.busy}
               aria-label={`${player.name} ${action.spoken}`}
               onClick={() => action.onTap(player)}

@@ -168,7 +168,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
     <WorkScreen stand={SAVED.game(game.id)}>
       <div hidden={settings.isOpen}>
         <div className="page-nav">
-          <button type="button" className="back" onClick={props.onBack}>
+          <button type="button" className="neutral back" onClick={props.onBack}>
             Zurück
           </button>
           <SettingsButton onClick={settings.open} />
@@ -373,7 +373,7 @@ export function GamePage({ gameId, ...props }: Props) {
   }
   return (
     <WorkScreen stand={SAVED.game(gameId)}>
-      <button type="button" className="back" onClick={props.onBack}>
+      <button type="button" className="neutral back" onClick={props.onBack}>
         Zurück
       </button>
       <div className="card" aria-busy={!error || undefined}>

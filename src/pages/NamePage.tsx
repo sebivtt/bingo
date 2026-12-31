@@ -54,12 +54,12 @@ export function NamePage({ userId, initialName, onSaved, onCancel }: Props) {
             {message}
           </p>
         )}
-        <button type="submit" disabled={busy}>
+        <button type="submit" className={onCancel ? 'confirm' : undefined} disabled={busy}>
           {onCancel ? 'Speichern' : 'Weiter'}
         </button>
       </form>
       {onCancel && (
-        <button type="button" className="secondary" onClick={onCancel}>
+        <button type="button" className="cancel" onClick={onCancel}>
           Abbrechen
         </button>
       )}

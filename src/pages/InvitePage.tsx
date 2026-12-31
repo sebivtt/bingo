@@ -85,7 +85,7 @@ export function InvitePage({ code, name, onOpenGame, onChangeName, onBack }: Pro
 
   return (
     <WorkScreen>
-      <button type="button" className="back" onClick={onBack}>
+      <button type="button" className="neutral back" onClick={onBack}>
         Zurück
       </button>
       <h1>Einladung</h1>
@@ -129,7 +129,7 @@ function OpenInviteContent({ state, code, name, busy, onJoin, onChangeName }: Op
           <button type="button" onClick={onChangeName}>
             Name ändern
           </button>
-          <button type="button" className="outline" disabled={busy} onClick={() => void onJoin(true)}>
+          <button type="button" className="neutral" disabled={busy} onClick={() => void onJoin(true)}>
             So lassen
           </button>
         </div>

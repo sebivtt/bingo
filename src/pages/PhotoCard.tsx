@@ -56,10 +56,10 @@ function CardEvidence({ photo, seconds, text }: EvidenceProps) {
   return <CardVideo video={photo} seconds={seconds} text={text} />;
 }
 
-type FileButtonProps = { label: string; accept: string; outline: boolean; onFile: (file: File) => void };
+type FileButtonProps = { label: string; accept: string; neutral: boolean; onFile: (file: File) => void };
 
 /** Knopf, der die Auswahl des Geräts öffnet. */
-function FileButton({ label, accept, outline, onFile }: FileButtonProps) {
+function FileButton({ label, accept, neutral, onFile }: FileButtonProps) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -75,7 +75,7 @@ function FileButton({ label, accept, outline, onFile }: FileButtonProps) {
           if (file) onFile(file);
         }}
       />
-      <button type="button" className={outline ? 'outline' : undefined} onClick={() => input.current?.click()}>
+      <button type="button" className={neutral ? 'neutral' : undefined} onClick={() => input.current?.click()}>
         {label}
       </button>
     </>
@@ -87,7 +87,7 @@ type ChooseProps = { replacing: boolean; onChoose: (source: EvidenceSource) => v
 /** „Foto hinzufügen“ bzw. „Foto ersetzen“; das iPhone bietet dort „Foto aufnehmen“ und „Fotomediathek“ an (S31). */
 function ChoosePhoto({ replacing, onChoose }: ChooseProps) {
   const label = replacing ? 'Foto ersetzen' : 'Foto hinzufügen';
-  return <FileButton label={label} accept="image/*" outline={replacing} onFile={(photo) => onChoose({ photo })} />;
+  return <FileButton label={label} accept="image/*" neutral={replacing} onFile={(photo) => onChoose({ photo })} />;
 }
 
 /**
@@ -104,7 +104,7 @@ function ChooseVideo({ replacing, onChoose, besidePhoto }: ChooseProps & { besid
   }, []);
   if (replacing && !open) {
     return (
-      <button type="button" className="outline" onClick={() => setOpen(true)}>
+      <button type="button" className="neutral" onClick={() => setOpen(true)}>
         Video ersetzen
       </button>
     );
@@ -124,7 +124,7 @@ function ChooseVideo({ replacing, onChoose, besidePhoto }: ChooseProps & { besid
       <FileButton
         label={besidePhoto ? 'Video aus Mediathek wählen' : 'Aus Mediathek wählen'}
         accept="video/*"
-        outline
+        neutral
         onFile={(file) => onChoose({ video: { file, seconds: null } })}
       />
       {recording && (
@@ -150,6 +150,7 @@ function DeleteEvidence({ text, playing, noun, onRemove }: DeleteProps) {
       label={playing ? 'Doch nicht erledigt' : `${noun} löschen`}
       question={deletePhotoQuestion(text, !playing, noun)}
       confirmLabel="Löschen"
+      final
       onConfirm={onRemove}
     />
   );
@@ -251,6 +252,7 @@ export function OtherPhotoCard({ text, photo, seconds, ownerName, ended, onRemov
           label={`${noun} entfernen`}
           question={removePhotoQuestion(ownerName, ended, noun)}
           confirmLabel="Entfernen"
+          final
           onConfirm={onRemove}
         />
       )}

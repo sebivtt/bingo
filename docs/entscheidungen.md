@@ -803,3 +803,21 @@ Für SPL-02, SPL-03 und NAW-04; die Anforderungen selbst ändern sich nicht, nur
 5. **„Das Spiel läuft weiter.“ steht klein in einer eigenen Zeile,** und der Satz darüber ist etwas kleiner als „Tom hat gewonnen!“. So passt das Brett darunter weiter ganz ins Bild (#135), außer bei sehr langen Namen.
 6. **Die Karte beginnt beim Öffnen immer oben,** auch bei langer Aufgabe und großer Schrift. Dafür bekommt die Karte selbst den Fokus und nicht der erste Knopf; sonst rollte der Browser dorthin, und der Anfang der Aufgabe wäre nicht zu sehen.
 7. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Schon mit einem Namen wie „Johannes“ brach der neue Satz um, und das Brett passte nicht mehr ganz ins Bild; der Satz ist jetzt kleiner. G1 (gering): In `docs/gestaltung.md` fehlte, dass fremde Bretter den verlangten Nachweis nicht nennen; ergänzt. G2 (gering): Die Beschreibung des Pull Requests war noch nicht vollständig; ergänzt.
+
+## 2026-12-31 Knöpfe immer als Knöpfe erkennbar (#112)
+
+Für NFA-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #112, die Arten von Knöpfen in `docs/gestaltung.md`, „Knöpfe“. **Ersetzt aus „Anfragen und Home-Bildschirm-Hinweis als Zeilen (#135)“, KI Nr. 5,** dass der Hinweis zum Home-Bildschirm ohne Fläche dasteht; kleiner geschrieben bleibt er.
+
+### Von Sebastian entschieden
+
+1. **Übernehmen ist grün, „Abbrechen“ rot umrandet, Endgültiges rot gefüllt, die Hauptknöpfe bleiben blauviolett, alles Übrige ist eine graue Fläche mit Rahmen** (31.12.2026, Protokoll im Issue).
+2. **„Schließen“ ist neutral,** weil dabei nichts verloren geht (31.12.2026, Nachtrag zum Protokoll).
+
+### Von der KI entschieden
+
+1. **Zahnrad, Profil und die Zeilen zum Aufklappen sind neutrale Knöpfe,** denn auch sie bestanden nur aus Schrift oder Zeichen (G84). Nur die Reiter sind ausgenommen.
+2. **„Abmelden“ ist in der Rückfrage rot gefüllt,** weil sie nur kommt, wenn dabei etwas verloren geht (#41); der Knopf im Profil bleibt neutral (#134).
+3. **„Zurücknehmen“ bleibt blauviolett:** Der Haken lässt sich gleich wieder setzen. Hängt ein Foto oder Video daran, heißt der Knopf „Löschen“ und ist rot.
+4. **„Name ändern“ ist bei einem doppelten Namen in der Einladung ein Hauptknopf, im Profil neutral,** wie es die Tabelle über das bisherige Aussehen festlegt.
+5. **Ein kurzer Tipp klingt eine Viertelsekunde nach,** sonst sähe man ihn kaum.
+6. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Ein Tipp ganz am Rand konnte ins Leere gehen, weil der Knopf beim Antippen etwas schrumpft; seine Fläche zum Antippen bleibt jetzt gleich groß. G1 (gering): Der Test besuchte die Ansicht nach einer Videoaufnahme nicht; ergänzt. G2 (gering): Mit „Bewegung reduzieren“ klang die Hervorhebung nicht aus; jetzt schon, nur ohne Bewegung.

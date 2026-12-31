@@ -89,7 +89,7 @@ export function FeedCard({ page, onMore, children }: Props) {
         </ul>
         <ActionMessage message={message} />
         {page.more && (
-          <button type="button" className="outline" disabled={busy} onClick={() => void act(onMore)}>
+          <button type="button" className="neutral" disabled={busy} onClick={() => void act(onMore)}>
             Mehr laden
           </button>
         )}

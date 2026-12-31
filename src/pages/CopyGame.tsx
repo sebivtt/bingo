@@ -51,13 +51,14 @@ export function CopyGame({ game, beforeAsking, onCopied }: Props) {
 
   return (
     <>
-      <button type="button" className="outline" onClick={() => void ask()}>
+      <button type="button" className="neutral" onClick={() => void ask()}>
         Als Vorlage kopieren
       </button>
       {asking && (
         <ConfirmDialog
           lines={[copyQuestion(game.title)]}
           confirmLabel="Kopieren"
+          look="confirm"
           busy={busy}
           message={message}
           onConfirm={() => void copy()}

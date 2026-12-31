@@ -24,7 +24,7 @@ export function JoinPage({ initialCode, onFound, onBack }: Props) {
 
   return (
     <WorkScreen>
-      <button type="button" className="back" onClick={onBack}>
+      <button type="button" className="neutral back" onClick={onBack}>
         Zurück
       </button>
       <h1>Spiel beitreten</h1>

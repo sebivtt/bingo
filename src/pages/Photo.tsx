@@ -100,7 +100,7 @@ export function PhotoViewer({ photo, link, label, title, onClose }: ViewerProps)
     <FullScreen title={title} onClose={onClose}>
       <Photo link={link} label={label} className="photo-full" />
       <SaveButton path={photo} />
-      <button type="button" className="secondary" onClick={onClose}>
+      <button type="button" className="neutral" onClick={onClose}>
         Schließen
       </button>
     </FullScreen>

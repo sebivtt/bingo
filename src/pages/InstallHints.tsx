@@ -91,7 +91,7 @@ export function OpenInSafariHint() {
   return (
     <div className="safari-hint">
       <p>Öffne diese Seite am besten in Safari. Hier bleibst du nicht angemeldet.</p>
-      <button type="button" className="outline" onClick={() => void copy()}>
+      <button type="button" className="neutral" onClick={() => void copy()}>
         Link kopieren
       </button>
       {copied === 'yes' && <p role="status">Kopiert. Füge ihn in Safari ein.</p>}

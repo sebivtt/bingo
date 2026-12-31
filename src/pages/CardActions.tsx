@@ -38,7 +38,7 @@ export function CheckButton({ onCheck }: { onCheck: SaveAction }) {
   return (
     <>
       <ActionMessage message={message} />
-      <button type="button" disabled={busy} onClick={() => void act(onCheck)}>
+      <button type="button" className="confirm" disabled={busy} onClick={() => void act(onCheck)}>
         Erledigt
       </button>
     </>
@@ -50,6 +50,8 @@ type ConfirmedProps = {
   question: string;
   /** Beschriftung des Knopfs, der die Rückfrage bestätigt. */
   confirmLabel: string;
+  /** Danach ist etwas endgültig weg: Der Knopf in der Rückfrage ist rot. */
+  final?: boolean;
   onConfirm: SaveAction;
 };
 
@@ -57,7 +59,7 @@ type ConfirmedProps = {
  * Ein Knopf mit Rückfrage in der Karte selbst, damit nicht zwei Fenster übereinanderliegen (#6). Steht darüber ein Foto,
  * läge sie unter dem Rand der Karte; deshalb rückt sie ins Bild (#41).
  */
-export function ConfirmedAction({ label, question, confirmLabel, onConfirm }: ConfirmedProps) {
+export function ConfirmedAction({ label, question, confirmLabel, final, onConfirm }: ConfirmedProps) {
   const { message, busy, act } = useAction();
   const [confirming, setConfirming] = useState(false);
   const lastButton = useRef<HTMLButtonElement>(null);
@@ -66,7 +68,7 @@ export function ConfirmedAction({ label, question, confirmLabel, onConfirm }: Co
   }, [confirming]);
   if (!confirming) {
     return (
-      <button type="button" className="outline" onClick={() => setConfirming(true)}>
+      <button type="button" className="neutral" onClick={() => setConfirming(true)}>
         {label}
       </button>
     );
@@ -75,10 +77,10 @@ export function ConfirmedAction({ label, question, confirmLabel, onConfirm }: Co
     <>
       <p>{question}</p>
       <ActionMessage message={message} />
-      <button type="button" disabled={busy} onClick={() => void act(onConfirm)}>
+      <button type="button" className={final ? 'danger' : undefined} disabled={busy} onClick={() => void act(onConfirm)}>
         {confirmLabel}
       </button>
-      <button ref={lastButton} type="button" className="secondary" disabled={busy} onClick={() => setConfirming(false)}>
+      <button ref={lastButton} type="button" className="cancel" disabled={busy} onClick={() => setConfirming(false)}>
         Abbrechen
       </button>
     </>

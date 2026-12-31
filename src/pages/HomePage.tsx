@@ -229,7 +229,7 @@ export function HomePage(props: Props) {
         <button type="button" onClick={onNewGame}>
           Neues Spiel
         </button>
-        <button type="button" className="outline" onClick={onJoinGame}>
+        <button type="button" className="neutral" onClick={onJoinGame}>
           Spiel beitreten
         </button>
       </div>

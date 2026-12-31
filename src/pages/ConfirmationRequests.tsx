@@ -165,10 +165,10 @@ function RequestEntry({ request, showGame, tapped, onDone }: EntryProps) {
         <>
           <ActionMessage message={message} />
           <div className="request-actions">
-            <button type="button" disabled={busy} onClick={() => void act(async () => finish(await confirmRequest(request.id)))}>
+            <button type="button" className="confirm" disabled={busy} onClick={() => void act(async () => finish(await confirmRequest(request.id)))}>
               Bestätigen
             </button>
-            <button type="button" className="outline" disabled={busy} onClick={() => setRejecting(true)}>
+            <button type="button" className="neutral" disabled={busy} onClick={() => setRejecting(true)}>
               Ablehnen
             </button>
           </div>
@@ -198,7 +198,7 @@ function RejectForm({ message, busy, onReject, onCancel }: RejectProps) {
         <button type="submit" disabled={busy}>
           Ablehnen
         </button>
-        <button type="button" className="outline" disabled={busy} onClick={onCancel}>
+        <button type="button" className="cancel" disabled={busy} onClick={onCancel}>
           Abbrechen
         </button>
       </div>

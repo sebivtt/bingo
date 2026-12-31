@@ -5,6 +5,8 @@ type Props = {
   lines: string[];
   /** Beschriftung des Knopfs, der bestätigt, z. B. „Starten“. */
   confirmLabel: string;
+  /** Farbe dieses Knopfs: grün, wenn er etwas anlegt, rot, wenn danach etwas endgültig weg oder vorbei ist. */
+  look?: 'confirm' | 'danger';
   busy: boolean;
   message: string | null;
   onConfirm: () => void;
@@ -16,7 +18,7 @@ type Props = {
  * und „Abbrechen“; das Hinweisfenster des Geräts (`confirm`) kann das nicht. Eine Meldung (z. B. ohne Netz) steht im
  * Fenster, das dann offen bleibt.
  */
-export function ConfirmDialog({ lines, confirmLabel, busy, message, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ lines, confirmLabel, look, busy, message, onConfirm, onCancel }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -43,10 +45,10 @@ export function ConfirmDialog({ lines, confirmLabel, busy, message, onConfirm, o
           {message}
         </p>
       )}
-      <button type="button" disabled={busy} onClick={onConfirm}>
+      <button type="button" className={look} disabled={busy} onClick={onConfirm}>
         {confirmLabel}
       </button>
-      <button type="button" className="secondary" disabled={busy} onClick={onCancel}>
+      <button type="button" className="cancel" disabled={busy} onClick={onCancel}>
         Abbrechen
       </button>
     </dialog>

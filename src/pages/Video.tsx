@@ -38,7 +38,7 @@ function VideoViewer({ video, link, title, onClose }: ViewerProps) {
         />
       )}
       <SaveButton path={video} />
-      <button type="button" className="secondary" onClick={onClose}>
+      <button type="button" className="neutral" onClick={onClose}>
         Schließen
       </button>
     </FullScreen>

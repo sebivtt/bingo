@@ -318,7 +318,7 @@ function FillStatus({ game, tasks, size, freeCell, swapping, onCancelSwap, onErr
       {swapping ? (
         <div className="swap-hint" role="status">
           <p>{TASK_MESSAGES.pickSwapTarget}</p>
-          <button type="button" className="secondary" onClick={onCancelSwap}>
+          <button type="button" className="cancel" onClick={onCancelSwap}>
             Abbrechen
           </button>
         </div>
@@ -337,7 +337,7 @@ function FillStatus({ game, tasks, size, freeCell, swapping, onCancelSwap, onErr
             {parked.map((task) => (
               <li key={task.id}>
                 <span>{task.text}</span>
-                <button type="button" className="secondary" disabled={!empty} onClick={() => void bringBack(task)}>
+                <button type="button" className="neutral" disabled={!empty} onClick={() => void bringBack(task)}>
                   Zurückholen
                 </button>
               </li>

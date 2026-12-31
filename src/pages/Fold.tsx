@@ -15,7 +15,7 @@ export function Fold({ label, open, onToggle, children }: Props) {
   const contentId = useId();
   return (
     <>
-      <button type="button" className="fold" aria-expanded={open} aria-controls={contentId} onClick={onToggle}>
+      <button type="button" className="neutral fold" aria-expanded={open} aria-controls={contentId} onClick={onToggle}>
         <span>{label}</span>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M6 9l6 6l6-6" />
