@@ -174,7 +174,7 @@ Danach den Ablauf „Vorschau“ eines offenen Pull Requests neu starten („Act
    3. „Authentication“ → „URL Configuration“: Im Projekt `bingo` ist „Site URL“ `https://bingo.scpisteundprosecco.de`, keine weiteren „Redirect URLs“. Im Projekt `bingo-test` ist „Site URL“ `http://localhost:5173` und unter „Redirect URLs“ steht `https://pr-*-bingo.scpisteundprosecco.workers.dev/**`. Der Link in der Mail führt so zur Vorschau zurück, von der aus der Code angefordert wurde; eine Adresse, die hier nicht steht, ersetzt Supabase durch die „Site URL“.
    4. Probe im Projekt `bingo-test` über die Vorschau eines Pull Requests: Code anfordern; die Mail „Dein Pisten-Bingo-Code: …“ kommt an, Code und Link führen in die App.
 
-**E. Erinnerungsmails** (mit #115), einmalig, gleich nachdem #115 übernommen und „Veröffentlichen“ grün ist. Alles nur im Projekt `bingo`, **nie in `bingo-test`**: Dort passiert ohne diese Angaben nichts, und so soll es bleiben. Solange E nicht erledigt ist, geht keine Erinnerung hinaus, und GitHub weist dir täglich ein Issue zu. Die Knöpfe bei Supabase hat die KI nur nachgelesen, nicht selbst gesehen; heißt einer anders, der KI ein Bildschirmfoto ohne Schlüssel schicken.
+**E. Erinnerungsmails** (mit #115), einmalig, sobald zweierlei erledigt ist: #115 ist übernommen und „Veröffentlichen“ grün, und der Text aus https://github.com/sebivtt/scpp-homepage/issues/138 steht in der Datenschutzerklärung. Ab Schritt 4 gehen echte Mails hinaus. Alles nur im Projekt `bingo`, **nie in `bingo-test`**: Dort passiert ohne diese Angaben nichts, und so soll es bleiben. Solange E nicht erledigt ist, geht keine Erinnerung hinaus, und GitHub meldet das jeden Tag in einem Issue; das ist bis dahin in Ordnung. Die Knöpfe bei Supabase hat die KI nur nachgelesen, nicht selbst gesehen; heißt einer anders, der KI ein Bildschirmfoto ohne Schlüssel schicken.
 
 1. **Schlüssel bei Resend:** https://resend.com/api-keys öffnen → „Create API Key“: Name `bingo-erinnerungen`, Permission „Sending access“, Domain `scpisteundprosecco.de` → „Add“. Zu sehen ist einmalig ein Schlüssel, der mit `re_` beginnt. Kopieren und für Schritt 4 bereithalten, nirgends sonst ablegen.
 2. **Programm einsetzen:** https://supabase.com/dashboard → Projekt `bingo` → „Edge Functions“ → „Deploy a new function“ → „Via Editor“.
@@ -202,10 +202,10 @@ Danach den Ablauf „Vorschau“ eines offenen Pull Requests neu starten („Act
    Eine Minute warten, dann diese Zeile:
 
    ```sql
-   select * from public.last_run('reminders');
+   select ran_at at time zone 'Europe/Berlin' as lauf, ok from public.last_run('reminders');
    ```
 
-   Zu sehen ist eine Zeile mit der Uhrzeit von eben und `true`. Kommt keine Zeile: Schritt 2 und 3 prüfen (Name, `KENNUNG`, Schalter, dasselbe Geheimnis). Steht dort `false`: „Edge Functions“ → `send-reminders` → „Logs“, dort steht der Grund.
+   Zu sehen ist eine Zeile mit der Uhrzeit von eben und `true`. Kommt keine Zeile oder eine alte Uhrzeit: Schritt 2 bis 4 prüfen (Name, `KENNUNG`, Schalter, dasselbe Geheimnis an beiden Stellen). Wer Schritt 3 wiederholt, bekommt ein neues Geheimnis und trägt es auch in Schritt 4 neu ein. Steht dort `false`: „Edge Functions“ → `send-reminders` → „Logs“, dort steht der Grund.
 6. **GitHub nachsehen lassen:** GitHub → „Actions“ → links „Erinnerungsmails prüfen“ → „Run workflow“ → „Run workflow“. Nach etwa einer Minute ist der Lauf grün.
 
 ## Mailversand: Grenzen und Einstellungen
@@ -387,7 +387,7 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
 
 - **Nächtliches Löschen gescheitert** (GitHub weist dir das Issue „Nächtliches Löschen der Fotos und Videos gescheitert“ zu): Einmalig ist das harmlos, die nächste Nacht holt es nach. Kommt am nächsten Morgen ein Kommentar dazu, zuerst nachsehen, ob das Projekt `bingo` schläft (oben). Sonst den Link im Issue öffnen → „Re-run jobs“; bleibt es rot, der KI den Link geben. Ist ein späterer Lauf grün, das Issue schließen. Unter „Storage“ nichts von Hand löschen.
 - **Erinnerungsmails nicht verschickt** (GitHub weist dir das Issue „Erinnerungsmails nicht verschickt“ zu): Der nächste Lauf holt nach, was fehlt, bis zum Tag vor dem Löschen. Den Link im Issue öffnen und die rote Zeile lesen:
-  - „Es gab noch keinen Lauf“ oder „heute keiner“: Schritt E ist nicht oder nicht ganz erledigt; dort mit Nr. 5 ausprobieren.
+  - „Es gab noch keinen Lauf“ oder „danach ist einer ausgefallen“: Schritt E ist nicht oder nicht ganz erledigt; dort mit Nr. 5 ausprobieren.
   - „nicht alle Mails“: Supabase → Projekt `bingo` → „Edge Functions“ → `send-reminders` → „Logs“. „RESEND_API_KEY fehlt“ oder „invalid_api_key“: Schritt E1 und E4 wiederholen. „429 …“: Die Menge bei Resend ist erreicht, am nächsten Tag geht es weiter.
   - „Die Datenbank antwortet nicht“: meist schläft das Projekt (oben).
 

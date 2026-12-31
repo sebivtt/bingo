@@ -27,6 +27,11 @@ const MAX_SILENT = 3;
 /** Pause vor jeder weiteren Mail: Resend nimmt nur wenige je Sekunde an, je nach Angabe 2 bis 10. */
 const PAUSE_MS = 500;
 
+/** So lange wartet das Programm, wenn Resend gerade zu viele Anfragen auf einmal bekommt; dann versucht es die Mail noch einmal. */
+const RATE_LIMIT_PAUSE_MS = 1500;
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** Danach beginnt keine neue Mail mehr: Supabase beendet das Programm nach 150 Sekunden. Der Rest folgt im nächsten Lauf. */
 const MAX_RUNTIME_MS = 100_000;
 
@@ -134,7 +139,7 @@ async function callDatabase(name: string, values: Record<string, unknown>): Prom
 // --- Versand.
 
 /** Warum eine Mail nicht hinausging; `status` fehlt, wenn keine Antwort kam. */
-type Refusal = { status?: number; reason: string };
+type Refusal = { status?: number; reason: string; tooFast?: boolean };
 
 /** Verschickt eine Mail; `null`, wenn Resend sie angenommen hat, sonst die Antwort ohne deren Text, der die Adresse nennen kann. */
 async function send(row: Row, apiKey: string): Promise<Refusal | null> {
@@ -166,7 +171,8 @@ async function send(row: Row, apiKey: string): Promise<Refusal | null> {
   if (response.ok) return null;
   // Dieselbe Mail kam schon früher an, nur mit anderem Inhalt, etwa „Noch 7 Tage“ statt „Noch 6 Tage“.
   if (response.status === 409 && answer?.name === 'invalid_idempotent_request') return null;
-  return { status: response.status, reason: `${response.status} ${typeof answer?.name === 'string' ? answer.name : ''}`.trim() };
+  const tooFast = answer?.name === 'rate_limit_exceeded';
+  return { status: response.status, tooFast, reason: `${response.status} ${typeof answer?.name === 'string' ? answer.name : ''}`.trim() };
 }
 
 /** Verschickt alles, was fällig ist; wirft, wenn etwas davon nicht hinausging. Liefert die Anzahl. */
@@ -178,12 +184,16 @@ async function sendAll(): Promise<number> {
   let sent = 0;
   let silent = 0;
   for (const [index, row] of rows.entries()) {
-    if (index > 0) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+    if (index > 0) await pause(PAUSE_MS);
     if (Date.now() - began > MAX_RUNTIME_MS) {
       refusals.add('Zeit abgelaufen');
       break;
     }
-    const refusal = await send(row, apiKey);
+    let refusal = await send(row, apiKey);
+    if (refusal?.tooFast) {
+      await pause(RATE_LIMIT_PAUSE_MS);
+      refusal = await send(row, apiKey);
+    }
     if (refusal) {
       refusals.add(refusal.reason);
       silent = refusal.status === undefined ? silent + 1 : 0;

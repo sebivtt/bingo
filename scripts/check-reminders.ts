@@ -2,9 +2,7 @@
 // (.github/workflows/erinnerungen.yml) mit dem öffentlichen Schlüssel der App und erfährt nur, wann der letzte Lauf bei
 // Supabase war und ob er gelang. Endet sonst mit einem Fehler; dann bekommt Sebastian Bescheid.
 import { createClient } from '@supabase/supabase-js';
-
-/** Die Prüfung kommt 1,5 Stunden nach dem letzten Lauf des Tages; der von gestern ist dann 25,5 Stunden her. */
-const MAX_AGE_HOURS = 25;
+import { isUpToDate } from './reminder-schedule.ts';
 
 function setting(name: string): string {
   const value = process.env[name];
@@ -20,10 +18,11 @@ async function main(): Promise<void> {
   if (error) throw new Error('Die Datenbank antwortet nicht. Schläft das Projekt?');
   const run = (data as { ran_at: string; ok: boolean }[])[0];
   if (!run) throw new Error('Es gab noch keinen Lauf. Ist alles eingerichtet?');
-  const hours = (Date.now() - Date.parse(run.ran_at)) / 3_600_000;
-  if (hours > MAX_AGE_HOURS) throw new Error(`Der letzte Lauf war am ${run.ran_at}, heute keiner.`);
+  const ranAt = new Date(run.ran_at);
+  const shown = ranAt.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });
+  if (!isUpToDate(ranAt, new Date())) throw new Error(`Der letzte Lauf war am ${shown} Uhr, danach ist einer ausgefallen.`);
   if (!run.ok) throw new Error('Beim letzten Lauf gingen nicht alle Mails hinaus.');
-  console.log(`In Ordnung. Letzter Lauf: ${run.ran_at}`);
+  console.log(`In Ordnung. Letzter Lauf: ${shown} Uhr`);
 }
 
 try {
