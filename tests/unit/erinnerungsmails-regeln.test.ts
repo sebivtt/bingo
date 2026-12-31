@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Reminder } from '../../supabase/functions/send-reminders/index';
 import { finalLine, type Standing } from '../../src/lib/bingoRules';
+import { isUpToDate } from '../../scripts/reminder-schedule';
 import { gameIdFromPath } from '../../src/lib/gameLink';
 
 // Das Programm meldet sich beim Laden bei Supabase an; im Test nimmt das niemand entgegen.
@@ -84,6 +85,25 @@ describe('Aufbau', () => {
     const colors = html.match(/#[0-9a-f]{6}/gi) ?? [];
     expect(colors.length).toBeGreaterThan(0);
     for (const color of colors) expect(signIn).toContain(color);
+  });
+});
+
+describe('Nachsehen auf GitHub (zweite Prüfung, Befund 1)', () => {
+  // Weltzeit; die beiden Läufe beginnen um 10:07 und 11:07 Uhr.
+  const upToDate = (ranAt: string, now: string) => isUpToDate(new Date(ranAt), new Date(now));
+
+  it('gut ist nur ein Lauf ab dem zweiten Start des Tages; im Winter verschickt erst der Mail 1', () => {
+    expect(upToDate('2027-03-13T11:07:04Z', '2027-03-13T12:37:00Z')).toBe(true);
+    expect(upToDate('2027-03-13T10:07:04Z', '2027-03-13T12:37:00Z')).toBe(false);
+    expect(upToDate('2027-03-12T11:07:04Z', '2027-03-13T12:37:00Z')).toBe(false);
+  });
+
+  it('das gilt auch, wenn GitHub Stunden später nachsieht oder jemand am Vormittag von Hand startet', () => {
+    expect(upToDate('2027-03-13T11:07:04Z', '2027-03-14T02:00:00Z')).toBe(true);
+    expect(upToDate('2027-03-13T10:07:04Z', '2027-03-14T02:00:00Z')).toBe(false);
+    expect(upToDate('2027-03-13T11:07:04Z', '2027-03-14T08:00:00Z')).toBe(true);
+    // Der Lauf von eben ist vielleicht noch nicht fertig.
+    expect(upToDate('2027-03-13T11:07:04Z', '2027-03-14T11:09:00Z')).toBe(true);
   });
 });
 

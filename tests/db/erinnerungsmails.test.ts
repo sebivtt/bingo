@@ -293,6 +293,21 @@ describe('Ausfälle', () => {
     for (const [index, mail] of mails.slice(1).entries()) expect(mail.at - mails[index]!.at).toBeGreaterThanOrEqual(480);
   });
 
+  it('nimmt Resend gerade zu viele auf einmal nicht an, kommt die Mail nach kurzem Warten im selben Lauf (zweite Prüfung, Befund 3)', async () => {
+    const { title } = await endedGame(2);
+    let refused = false;
+    const run = await sendReminders({
+      answer: (mail) => {
+        if (refused || mail.to[0] !== people.Anna.email) return null;
+        refused = true;
+        return { status: 429, name: 'rate_limit_exceeded' };
+      },
+    });
+    expect(run.status).toBe(200);
+    expect(recipients(about(run.mails, title))).toEqual([...emails('Tom', 'Anna', 'Ben'), people.Anna.email].sort());
+    expect(about((await sendReminders()).mails, title)).toEqual([]);
+  });
+
   it('ist die Tagesmenge bei Resend erreicht oder der Schlüssel falsch, hört das Programm sofort auf und endet rot', async () => {
     await endedGame(2);
     for (const refusal of [{ status: 429, name: 'daily_quota_exceeded' }, { status: 403, name: 'invalid_api_key' }]) {
