@@ -6,8 +6,8 @@ import type { AddressInfo } from 'node:net';
 import { callFunction } from './edge-function';
 import { localSupabase } from './local-supabase';
 
-/** Eine Mail, wie sie bei Resend ankäme; `key` und `auth` stehen im Kopf der Anfrage. */
-export type SentMail = { from: string; to: string[]; subject: string; html: string; text: string; key: string; auth: string };
+/** Eine Mail, wie sie bei Resend ankäme; `key` und `auth` stehen im Kopf der Anfrage, `at` ist die Ankunft. */
+export type SentMail = { from: string; to: string[]; subject: string; html: string; text: string; key: string; auth: string; at: number };
 
 /** Antwort des nachgestellten Resend auf eine Mail; `null` heißt angenommen, `'getrennt'` reißt die Verbindung ab. */
 export type Answer = (mail: SentMail) => { status: number; name: string } | 'getrennt' | null;
@@ -30,6 +30,7 @@ export async function sendReminders({ answer = () => null, env = {}, secret = SE
         ...(JSON.parse(body) as SentMail),
         key: String(request.headers['idempotency-key']),
         auth: String(request.headers.authorization),
+        at: Date.now(),
       };
       mails.push(mail);
       const refused = answer(mail);

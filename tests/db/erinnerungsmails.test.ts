@@ -286,6 +286,13 @@ describe('Ausfälle', () => {
     expect((await sendReminders({ answer: () => ({ status: 409, name: 'concurrent_idempotent_requests' }) })).status).toBe(500);
   });
 
+  it('zwischen zwei Mails liegt eine halbe Sekunde, sonst weist Resend sie wegen zu vieler auf einmal ab', async () => {
+    await endedGame(2);
+    const { mails } = await sendReminders();
+    expect(mails.length).toBeGreaterThanOrEqual(3);
+    for (const [index, mail] of mails.slice(1).entries()) expect(mail.at - mails[index]!.at).toBeGreaterThanOrEqual(480);
+  });
+
   it('ist die Tagesmenge bei Resend erreicht oder der Schlüssel falsch, hört das Programm sofort auf und endet rot', async () => {
     await endedGame(2);
     for (const refusal of [{ status: 429, name: 'daily_quota_exceeded' }, { status: 403, name: 'invalid_api_key' }]) {
