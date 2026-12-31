@@ -258,6 +258,47 @@ test.describe('Spielende', () => {
   });
 });
 
+test.describe('Befunde der unabhängigen Prüfung', () => {
+  // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
+  test.use({ serviceWorkers: 'block' });
+
+  test('M1 verstreicht das Enddatum, während im Verlauf ein Foto groß offen ist, lässt es sich schließen, und die Reiter gehen', async ({ page }) => {
+    const { gameId } = await game(page, 'Anna');
+    await setEndDate(gameId, berlinDate());
+    await page.reload();
+    await openGame(page);
+    await cell(page, 1).click();
+    const chooser = page.waitForEvent('filechooser');
+    await card(page).getByRole('button', { name: 'Foto hinzufügen' }).click();
+    await (await chooser).setFiles({ name: 'IMG_0001.JPG', mimeType: 'image/jpeg', buffer: await cameraPhoto(page) });
+    await expect(cell(page, 1)).toHaveAccessibleName(/erledigt/);
+    await openTab(page, 'Verlauf');
+    await feed(page).getByRole('button', { name: /groß zeigen$/ }).click();
+    await expect(card(page)).toBeVisible();
+    await setEndDate(gameId, berlinDate(-2));
+    await returnToApp(page);
+    await expect(page.locator('#panel-board').getByText('Endstand')).toBeVisible();
+    await card(page).getByRole('button', { name: 'Schließen' }).click();
+    await openTab(page, 'Rangliste');
+    await expectTab(page, 'Rangliste');
+  });
+
+  test('M2 „Nochmal versuchen“ im Verlauf lädt auch das Brett neu', async ({ page }) => {
+    const { gameId, ids } = await game(page, 'Anna');
+    await openTab(page, 'Verlauf');
+    await page.route(/\/rest\/v1\//, (route) => route.fulfill({ status: 500, json: { code: 'XX000', message: 'gestört' } }));
+    await returnToApp(page);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.unrouteAll();
+    await checkFor(gameId, ids.Anna, [4]);
+    await page.getByRole('button', { name: 'Nochmal versuchen' }).click();
+    await expect(feed(page).getByRole('listitem')).toHaveCount(1);
+    await openTab(page, 'Brett');
+    await expect(page.getByText('1 von 9 erledigt')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});
+
 test('S99 Ben tippt bei offenem Verlauf auf die Mitteilung zu Annas Anfrage: „Brett“ mit „Bitte bestätigen“', async ({ page }) => {
   const { gameId, emails } = await game(page, 'Ben');
   await openTab(page, 'Verlauf');

@@ -371,6 +371,11 @@ test.describe('S49 Netz kommt zurück, App offen', () => {
     await openTab(page, 'Brett');
     await expect(page.getByRole('heading', { name: 'Skiurlaub 2028', exact: true })).toBeVisible();
     await expect(page.getByLabel('Titel')).toHaveValue('Skiurlaub 2028');
+    // „Wer war dabei?“ kennt den neuen Stand der Mitspieler auch (Prüfung zu #132, Befund G3).
+    await cell(page, 3).click();
+    const witness = card(page).getByLabel('Wer war dabei? (freiwillig)');
+    await expect(witness).toContainText('Ben');
+    await expect(witness).not.toContainText('Anna');
   });
 
   test('auf dem Brett von Ben lädt es ebenfalls neu', async ({ page: first, context }) => {
