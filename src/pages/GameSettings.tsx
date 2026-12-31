@@ -174,6 +174,8 @@ export function useSettingsPage(gameId: string, autoSave: ReturnType<typeof useA
   const scroll = useRef(0);
   const next = useRef<Leave | null>(null);
   const [saving, setSaving] = useState(false);
+  // Bleibt nach „Als Vorlage kopieren“ bis zum nächsten „Zurück“ gemerkt, denn die Spielseite weiß es noch nicht (Prüfung G1).
+  const over = useRef(false);
   // Auch beim Aufbau der Seite, damit nach „Spiel beenden“ das Ergebnis zu sehen ist (G95).
   useLayoutEffect(() => {
     window.scrollTo(0, isOpen ? 0 : scroll.current);
@@ -187,15 +189,15 @@ export function useSettingsPage(gameId: string, autoSave: ReturnType<typeof useA
     setSaving(true);
     const outcome = await autoSave.saveTyped();
     setSaving(false);
+    if (outcome === 'over') over.current = true;
     return outcome;
   }
 
   async function close() {
-    const outcome = await save();
-    if (outcome === 'failed') return;
-    const over = outcome === 'over';
-    if (next.current) return next.current(over ? gameId : undefined);
-    if (over) {
+    if ((await save()) === 'failed') return;
+    if (next.current) return next.current(over.current ? gameId : undefined);
+    if (over.current) {
+      over.current = false;
       autoSave.setMessage(null);
       // Der Satz steht oben im Spiel.
       scroll.current = 0;

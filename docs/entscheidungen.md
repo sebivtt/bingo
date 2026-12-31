@@ -858,3 +858,5 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 2. **Das gilt auch für einen leeren oder zu langen Titel,** den die App sonst gar nicht erst abschickt; sonst säße man damit weiter fest.
 3. **Tipp auf eine Mitteilung:** Führt sie zu demselben Spiel, steht der Satz dort. Führt sie zu einem anderen, steht er nicht da, denn dort wäre er falsch.
 4. **„Als Vorlage kopieren“ hing genauso fest.** Jetzt erscheint beim ersten Tippen der Satz am Titel, und der gespeicherte Titel gilt wieder; beim nächsten Tippen kommt die Rückfrage. Die App kopiert nicht sofort, damit niemand den neuen Titel in der Kopie erwartet.
+5. **Kommt binnen 5 Sekunden keine Antwort, ob das Spiel vorbei ist,** gilt es als nicht vorbei, und die Seite bleibt mit der Meldung offen.
+6. **Befunde der unabhängigen Prüfung,** keiner „hoch“, alle behoben: M1 (mittel): Blieb bei schlechtem Netz diese Antwort aus, ließ sich ein leerer Titel nicht mehr ausfüllen; daher Nr. 5. G1 (gering): Nach „Als Vorlage kopieren“ und „Zurück“ sah das beendete Spiel weiter laufend aus. G2 (gering): Ein Test für die Uhr nach Mitternacht fehlte.
