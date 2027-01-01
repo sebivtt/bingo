@@ -13,10 +13,12 @@ import {
   type Cell,
   type Task,
 } from '../lib/boardRules';
+import { answerWithin } from '../lib/connection';
 import { tasksNeeded, type Game } from '../lib/gameRules';
 import { isNoLongerPreparing } from '../lib/games';
 import type { PlayState } from '../lib/lastState';
 import type { BoardCell } from '../lib/playRules';
+import { PATIENCE_MS } from '../lib/savedRules';
 import { CELL_TAKEN, loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
 import { CellText } from './CellText';
 import { CellDialog, type DialogMode, type LateAnswer } from './CellDialog';
@@ -60,6 +62,9 @@ function modeOf(game: Game, userId: string): DialogMode {
   return game.creatorId === userId ? 'fill' : 'read';
 }
 
+/** Folgt, sobald das Brett neu geladen ist; `loaded` ist falsch, wenn das scheiterte oder zu lange dauert. */
+type AfterLoad = (loaded: boolean) => void;
+
 /**
  * Lädt die Aufgaben neu, sobald sich das Spiel ändert (z. B. Größe oder Freifeld gespeichert, weil die Datenbank dann
  * Aufgaben nach „Nicht mehr auf dem Brett“ verschiebt) und nach Tauschen oder Zurückholen. Beim ersten Zeichnen nicht:
@@ -73,19 +78,34 @@ function useTasks(game: Game, initial: Task[], settingsSaved: number) {
   const [failure, setFailure] = useState<{ text: string; settingsSaved: number } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const first = useRef(true);
+  const waiting = useRef<AfterLoad[]>([]);
+  const loadingNow = useRef(false);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
     let active = true;
-    void loadTasks(game.id).then((result) => {
-      if (!active) return;
+    loadingNow.current = true;
+    const queue = waiting.current;
+    // Nur wer vor dieser Abfrage wartete, bekommt ihre Antwort; überholt sie eine neuere, wartet er auf die.
+    const mine = queue.splice(0);
+    const settle = (loaded: boolean) => {
+      for (const done of mine.splice(0)) done(loaded);
+    };
+    const loading = loadTasks(game.id).then((result) => {
+      if (!active) return result;
+      loadingNow.current = false;
       setLoadError(result.error);
       if (!result.error) setTasks(result.tasks);
+      settle(!result.error);
+      return result;
     });
+    // Bei wackligem Netz wartet niemand auf alle Wiederholungen; das Brett zeigt die Antwort, sobald sie doch kommt.
+    if (mine.length > 0) void answerWithin(loading, PATIENCE_MS).then((answer) => answer ?? settle(false));
     return () => {
       active = false;
+      queue.push(...mine.splice(0));
     };
   }, [game, attempt]);
   const reload = (failed: string | null = null) => {
@@ -96,18 +116,23 @@ function useTasks(game: Game, initial: Task[], settingsSaved: number) {
   const change = (next: (tasks: Task[]) => Task[], late: boolean) => {
     if (!late) setFailure(null);
     setTasks(next);
+    // Was gerade lädt, kann vor dieser Änderung gelesen sein und nähme sie wieder vom Brett (Issue 168, Prüfung M2).
+    if (loadingNow.current) setAttempt((count) => count + 1);
   };
   const failed = failure?.settingsSaved === settingsSaved ? failure.text : null;
-  /** Lädt neu und lässt stehen, woran eine Änderung gescheitert ist. */
-  const refresh = () => setAttempt((count) => count + 1);
+  /** Lädt neu und lässt stehen, woran eine Änderung gescheitert ist; `done` folgt genau einmal, zusammen mit dem neuen Stand. */
+  const refresh = (done?: AfterLoad) => {
+    if (done) waiting.current.push(done);
+    setAttempt((count) => count + 1);
+  };
   return { tasks, setTasks: change, error: failed ?? loadError, reload, refresh };
 }
 
 type Board = {
   tasks: Task[];
   setTasks: (change: (tasks: Task[]) => Task[], late: boolean) => void;
-  /** Lädt die Aufgaben neu und lässt Meldungen stehen; nur vor dem Start nötig, danach leert niemand mehr ein Feld. */
-  refresh?: () => void;
+  /** Lädt die Aufgaben neu und lässt Meldungen stehen; nur vor dem Start nötig, danach leert oder tauscht niemand mehr. */
+  refresh?: (done?: AfterLoad) => void;
   size: number;
   freeCell: boolean;
 };
@@ -146,6 +171,11 @@ function useLateFailures(size: number, freeCell: boolean) {
 export function useOpenCell({ tasks, setTasks, refresh, size, freeCell }: Board, onlyFilled: boolean) {
   const [open, setOpen] = useState<Cell | null>(null);
   const [busyCells, setBusyCells] = useState<Cell[]>([]);
+  // Als Ref, weil das Brett zwischen „Speichern“ und der Antwort neu geladen haben kann (Issue 168, Prüfung M1).
+  const latest = useRef(tasks);
+  useEffect(() => {
+    latest.current = tasks;
+  }, [tasks]);
   const failures = useLateFailures(size, freeCell);
   const [lateAnswers, setLateAnswers] = useState<LateAnswer[]>([]);
   const answeredLate = (answer: LateAnswer) =>
@@ -157,19 +187,40 @@ export function useOpenCell({ tasks, setTasks, refresh, size, freeCell }: Board,
     return next;
   }
 
+  const setBusy = (cell: Cell, busy: boolean) =>
+    setBusyCells((current) => [...current.filter((entry) => !sameCell(entry, cell)), ...(busy ? [cell] : [])]);
+
+  /**
+   * Die gespeicherte Aufgabe liegt inzwischen auf einem anderen Feld als hier gezeigt (Issue 168). Was wo steht, weiß dann
+   * nur die Datenbank: Bis das Brett neu geladen ist, bleibt das Fenster offen, und erst danach geht es zu oder weiter.
+   * Scheitert das, geht es nur zu, damit die Meldung am Brett zu sehen ist. Ein inzwischen geöffnetes Fenster bleibt.
+   */
+  function reloadMoved(cell: Cell, next: boolean) {
+    setBusy(cell, true);
+    refresh?.((loaded) => {
+      setBusy(cell, false);
+      // Verglichen wird das Objekt selbst: Ist dasselbe Feld zu und wieder auf, ist es ein anderes.
+      setOpen((current) => (current !== cell ? current : next && loaded ? following(cell) : null));
+    });
+  }
+
   /** Für das Fenster dieses Felds; was es meldet, gilt für dieses Feld, auch wenn inzwischen ein anderes offen ist. */
   const dialogFor = (cell: Cell) => ({
     // Geht das Fenster wieder auf, wartet „Speichern“ auf die erste Antwort; sonst könnte sie die neuere überholen (G128).
     busy: busyCells.some((entry) => sameCell(entry, cell)),
     swapBlocked: busyCells.length > 0,
     lateAnswer: lateAnswers.find((entry) => sameCell(entry.cell, cell)) ?? null,
-    onBusy: (busy: boolean) =>
-      setBusyCells((current) => [...current.filter((entry) => !sameCell(entry, cell)), ...(busy ? [cell] : [])]),
+    onBusy: (busy: boolean) => setBusy(cell, busy),
     onSaved: (task: Task, next: boolean, late: boolean) => {
-      setTasks((current) => [...current.filter((entry) => entry.id !== task.id), task], late);
+      const shown = latest.current.find((entry) => entry.id === task.id) ?? cell;
+      const moved = refresh !== undefined && !(shown.row === task.row && shown.column === task.column);
+      // Bis neu geladen ist, bleibt die Aufgabe auf ihrem alten Platz; sonst sähe er so lange leer aus (V97).
+      const entry = moved ? { ...task, row: shown.row, column: shown.column } : task;
+      setTasks((current) => [...current.filter(({ id }) => id !== task.id), entry], late);
       failures.succeeded(cell);
       if (late) answeredLate({ cell, task });
-      else setOpen(next ? following(cell) : null);
+      if (moved) reloadMoved(cell, next);
+      else if (!late) setOpen(next ? following(cell) : null);
     },
     onCleared: (id: string, outdated: boolean, late: boolean) => {
       setTasks((current) => current.filter((entry) => entry.id !== id), late);
