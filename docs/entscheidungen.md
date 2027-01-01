@@ -1006,3 +1006,13 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 2. **Es kommt keine zusätzliche Meldung,** wie beim Löschen eines schon gelöschten Spiels (#60).
 3. **Bei „Als Vorlage kopieren“ bleibt die Seite mit der Meldung stehen,** denn es gibt nichts mehr zu kopieren. „Zurück“ führt danach in jedem Fall hinaus, auch wenn man inzwischen den alten Titel wieder eingetippt hat.
 4. **Befunde der unabhängigen Prüfung,** keiner „hoch“, beide behoben: M1 (mittel): Tippte man bei langsamem Netz auf „Zurück“ und gleich danach auf eine Mitteilung zu einem anderen Spiel, öffnete sich dieses zweimal. G1 (gering): Ein Test für „Zurück“ ohne Netz nach „Als Vorlage kopieren“ fehlte.
+
+## 2027-01-01 Eine Aufgabe ändern, die auf einem anderen Gerät getauscht wurde (#168)
+
+Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #168. Ersetzt „Eine Aufgabe ändern, die auf einem anderen Gerät geleert wurde (#150)“, Nr. 4, soweit es um das falsch aussehende Brett geht.
+
+### Von der KI entschieden
+
+1. **Der neue Text folgt der Aufgabe auf ihr neues Feld, ohne Meldung.** Nach dem Speichern lädt das Brett neu, aber nur, wenn die Aufgabe woanders liegt als hier gezeigt.
+2. **Bis das Brett neu geladen ist, bleibt das Fenster offen,** höchstens 5 Sekunden. „Speichern und weiter“ öffnet das nächste Feld erst danach; sonst ginge es womöglich mit einer Aufgabe auf, die dort nicht mehr steht.
+3. **Scheitert das Neuladen, geht das Fenster zu, auch bei „Speichern und weiter“.** Gespeichert ist schon; das Brett zeigt die Aufgabe mit dem neuen Text so lange auf dem alten Feld und dazu „Keine Verbindung …“. Ist das Netz zurück, stimmt es von selbst.

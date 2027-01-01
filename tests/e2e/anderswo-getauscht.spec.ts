@@ -221,8 +221,10 @@ test.describe('Grenzfälle', () => {
         return route.abort('internetdisconnected');
       });
       await button(page, tap).click();
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-      await expect(alert(page)).toHaveText(OFFLINE);
+      // Mitten in der Abfrage abgerissen: Das Fenster wartet höchstens 5 Sekunden (`PATIENCE_MS`), die Meldung kommt nach
+      // den üblichen Wiederholungen (rund 7 Sekunden).
+      await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 6500 });
+      await expect(alert(page)).toHaveText(OFFLINE, { timeout: 15_000 });
       await expect(page.locator('[data-cell]').filter({ hasText: 'leer' })).toHaveCount(0);
       await page.unroute(/\/rest\/v1\/tasks/);
       await context.setOffline(false);
