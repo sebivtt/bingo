@@ -56,7 +56,7 @@ export async function saveTask(
     const created = await runChange(() => supabase.from('tasks').insert(row).select(COLUMNS).single());
     if (created.data) return { task: fromRow(created.data as TaskRow), error: null };
     const existing = await run(() => supabase.from('tasks').select('id').eq('id', id).maybeSingle());
-    if (!existing.data) return { task: null, error: created.error };
+    if (!existing.data) return { task: null, error: existing.error ?? created.error };
   }
   const { data, error } = await runChange(() => supabase.from('tasks').update(fields).eq('id', id).select(COLUMNS).single());
   return { task: data ? fromRow(data as TaskRow) : null, error };

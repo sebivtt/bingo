@@ -2,6 +2,7 @@
 // eine eigene, leere Datenbank auf demselben Rechner; danach meldet sich Anna dort an und sieht dieselben Spiele.
 // Startet dafür eine zweite Supabase (tests/support/empty-supabase.ts), das dauert je nach Rechner bis zu ein paar Minuten.
 import { spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer, type AddressInfo } from 'node:net';
@@ -271,6 +272,18 @@ describe('eine Datenbank, in der schon etwas steht', () => {
     expect(restore([variant('aelter.json.gz', { tables }), '--ersetzen']).exitCode).toBe(0);
     const { rows } = await target.query('select user_id, is_winner from public.announced_bingos where game_id = $1', [gameId]);
     expect(rows).toEqual([{ user_id: anna.id, is_winner: true }]);
+  });
+
+  it('auch mehr Spiele und Aufgaben, als sich neu anlegen ließen, kommen zurück (#57)', async () => {
+    const [game, task] = [backup.tables.games!.find((row) => row.id === gameId)!, backup.tables.tasks!.find((row) => row.game_id === gameId)!];
+    const games = Array.from({ length: 60 }, () => ({ ...game, id: randomUUID() }));
+    const tasks = Array.from({ length: 210 }, () => ({ ...task, id: randomUUID(), row_index: null, column_index: null }));
+    const tables = { ...backup.tables, games: [...backup.tables.games!, ...games], tasks: [...backup.tables.tasks!, ...tasks] };
+    const run = restore([variant('viele.json.gz', { tables }), '--ersetzen']);
+    expect(run.exitCode, run.output).toBe(0);
+    const { rows } = await target.query('select count(*)::int as count from public.tasks where game_id = $1', [gameId]);
+    expect(rows[0].count).toBeGreaterThan(210);
+    expect((await counts()).games).toBe(tables.games.length);
   });
 
   it('reißt die Verbindung ganz am Ende ab, behauptet das Programm nicht, es sei nichts geändert (Prüfung, Befund 1)', async () => {

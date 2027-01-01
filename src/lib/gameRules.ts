@@ -65,11 +65,13 @@ export const NEW_GAME: GameSettings = {
   endsOn: null,
 };
 
-/** Wortlaut der Meldungen (Issue #32, „Beispiel“). */
+/** Wortlaut der Meldungen (Issue #32, „Beispiel“; die Obergrenzen, die die Datenbank prüft: Issue #57). */
 export const GAME_MESSAGES = {
   titleMissing: 'Bitte gib einen Titel ein.',
   titleTooLong: 'Der Titel darf höchstens 60 Zeichen haben.',
   endDateNotFuture: 'Das Enddatum muss in der Zukunft liegen.',
+  tooManyGames: 'Mehr als 50 Spiele gehen nicht. Lösch erst eins, das noch nicht gestartet ist.',
+  tooManyTasks: 'Mehr als 200 Aufgaben gehen in einem Spiel nicht.',
 } as const;
 
 /** Höchstlänge eines Titels in sichtbaren Zeichen. */

@@ -2,7 +2,7 @@
 // G5, M1–M8). Läuft gegen die lokale Supabase (`npm run db:start`); Tom, Anna und Carla sind erfunden.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import pg from 'pg';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addPlayer,
   addTasks,
@@ -63,7 +63,8 @@ function swap(client: SupabaseClient, gameId: string, from: [number, number], to
 const LIFT = { row_index: 0, column_index: 0, text: 'Als Erster am Lift', keyword: 'Lift', proof_types: ['confirmation'] };
 const GLÜHWEIN = { row_index: 2, column_index: 2, text: 'Glühwein getrunken', keyword: 'Glühwein', proof_types: ['none'] };
 
-beforeAll(async () => {
+// Je Test neue Konten: Zusammen legen die Tests mehr als die 50 Spiele an, die ein Konto haben darf (#57).
+beforeEach(async () => {
   const emails = [uniqueEmail('tom'), uniqueEmail('anna'), uniqueEmail('carla')] as const;
   tomId = await createAccount(emails[0], 'Tom');
   annaId = await createAccount(emails[1], 'Anna');

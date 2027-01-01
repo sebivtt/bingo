@@ -58,13 +58,16 @@ function toRow(settings: Partial<GameSettings>): Partial<GameRow> {
 }
 
 /**
- * Meldung zu einem Fehler der Datenbank. Einen eigenen Satz bekommen ein abgelehntes Enddatum (z. B. kurz nach Mitternacht)
- * und ein Spiel, das inzwischen vorbei ist, etwa auf einer über Mitternacht offenen Seite (Issue 60, G115).
+ * Meldung zu einem Fehler der Datenbank. Einen eigenen Satz bekommen ein abgelehntes Enddatum (z. B. kurz nach Mitternacht),
+ * ein Spiel, das inzwischen vorbei ist, etwa auf einer über Mitternacht offenen Seite (Issue 60, G115), und die
+ * Obergrenzen für Spiele und Aufgaben (Issue 57).
  */
 function gameMessage(error: unknown): string {
   const { message } = (error ?? {}) as { message?: unknown };
   if (message === 'ends_on_not_in_future') return GAME_MESSAGES.endDateNotFuture;
   if (message === 'game_ended') return INVITE_MESSAGES.ended;
+  if (message === 'too_many_games') return GAME_MESSAGES.tooManyGames;
+  if (message === 'too_many_tasks') return GAME_MESSAGES.tooManyTasks;
   return messageFor(error, MESSAGES.failed);
 }
 
@@ -153,13 +156,14 @@ export async function lookUpGame(id: string): Promise<Game | null> {
 /**
  * Legt ein Spiel an. Die Kennung `id` erzeugt die App vorher und behält sie bei Wiederholungen: Kam ein erster
  * Versuch an, obwohl die Antwort im Funkloch verloren ging, scheitert der zweite an der Kennung, und es bleibt bei
- * einem Spiel (Szenario G4). Dann wird das schon angelegte Spiel geladen.
+ * einem Spiel (Szenario G4). Dann wird das schon angelegte Spiel geladen. Scheitert auch das, gilt dessen Meldung: Der
+ * Satz zur Obergrenze wäre falsch, wenn das 50. Spiel schon da ist (Issue 57, G136).
  */
 export async function createGame(id: string, settings: GameSettings): Promise<{ game: Game | null; error: ActionResult }> {
   const created = await runChange(() => supabase.from('games').insert({ id, ...toRow(settings) }).select(COLUMNS).single());
   if (created.data) return { game: fromRow(created.data as GameRow), error: null };
   const existing = await loadGame(id);
-  return existing.game ? existing : { game: null, error: created.error };
+  return existing.game ? existing : { game: null, error: existing.error ?? created.error };
 }
 
 /**
@@ -171,7 +175,8 @@ export async function copyGame(source: Game, id: string): Promise<ActionResult> 
   const { error } = await runChange(() => supabase.rpc('copy_game', args));
   // Ohne Verbindung gleich die Meldung: Nachsehen dauerte im Funkloch rund 7 Sekunden (siehe `run`), der nächste Versuch klärt es.
   if (!error || error === MESSAGES.offline) return error;
-  return (await loadGame(id)).game ? null : error;
+  const existing = await loadGame(id);
+  return existing.game ? null : (existing.error ?? error);
 }
 
 /** Speichert nur die geänderten Einstellungen, damit zwei Geräte sich nicht gegenseitig überschreiben (G4). */

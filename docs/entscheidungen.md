@@ -873,3 +873,19 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 4. **Ein Stand, der vor der eigenen Änderung gelesen wurde, aber erst danach ankommt, zählt nicht;** die App liest dann noch einmal. Sonst setzte er den Schalter auf den alten Stand zurück.
 5. **Ein auf einem anderen Gerät geänderter Titel oder ein geändertes Enddatum gilt nicht als hier eingetippt.** Bisher überschrieb „Zurück“ nach dem Umschalten eines Schalters den neuen Titel mit dem alten.
 6. **Befunde der unabhängigen Prüfung,** keiner „hoch“, alle behoben: M1 (mittel): Nr. 4 galt noch nicht, wenn die Antwort aufs eigene Speichern verloren ging. M2 (mittel): Nr. 5 galt noch nicht, wenn man auf „Zurück“ tippte, während der Schalter noch speicherte. G1 (gering, schon vorher vorhanden): Ein gerade entferntes Enddatum konnte durch ein Nachladen zurückkommen.
+
+## 2026-12-31 Obergrenzen für Spiele und Aufgaben (#57)
+
+Für BRT-01 und BRT-07; die Anforderungen selbst ändern sich nicht. Klärung und Szenarien im Issue #57. Schützt davor, dass ein einziges Konto die Datenbank füllt und dann niemand mehr etwas speichern kann.
+
+### Von Sebastian entschieden
+
+1. **Höchstens 50 selbst angelegte Spiele je Konto und 200 Aufgaben je Spiel** (31.12.2026, Protokoll im Issue).
+
+### Von der KI entschieden
+
+1. **Gezählt wird, was es noch gibt:** auch beendete und kopierte Spiele und Aufgaben unter „Nicht mehr auf dem Brett“. Gelöschtes zählt nicht, Spiele, in denen man nur mitspielt, auch nicht.
+2. **Die Grenzen gelten nur beim Anlegen.** Was schon darüber liegt, bleibt und lässt sich ändern; eine Sicherung lässt sich weiter zurückspielen.
+3. **Legen zwei Geräte gleichzeitig an, wartet das zweite kurz auf das erste.** Sonst zählten beide den alten Stand, und beide kämen durch.
+4. **Ging beim 50. Spiel nur die Antwort verloren, öffnet der nächste Versuch dieses Spiel.** Reißt das Netz dabei wieder ab, steht „Keine Verbindung …“ da und nicht der Satz zur Grenze; der wäre dann falsch. Dasselbe gilt beim Kopieren und bei Aufgaben.
+5. **Befund der unabhängigen Prüfung,** nur einer, „gering“, behoben: G1: Für das Kopieren und für Aufgaben fehlte der Test zu Nr. 4; der Code stimmte schon.
