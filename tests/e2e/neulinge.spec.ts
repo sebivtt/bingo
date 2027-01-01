@@ -86,9 +86,13 @@ test.describe('Schrift auf dem Brett', () => {
       const tasks = fullBoard(size).map((task, index) => ({ ...task, text: index === 1 ? LONG : 'Glühwein' }));
       const { tom } = await carlaPlays(page, tasks, { size });
       expect(tom).toBeTruthy();
+      // Ohne die Schrift des iPhones nimmt der Testbrowser auf GitHub eine viel breitere (DejaVu); darin hat „Glühwein“ beim
+      // 5×5 wirklich keinen Platz. Arial ist etwa so breit wie die Schrift des iPhones.
+      await page.addStyleTag({ content: '.cell-text { font-family: Arial, "Liberation Sans"; }' });
       await page.evaluate(() => (document.documentElement.style.fontSize = '17px'));
       const before = 17 * 0.7;
-      expect(await fontSize(page, 1)).toBeGreaterThan(before * 1.1);
+      // Die App misst nach, sobald sich die Größe ändert.
+      await expect.poll(() => fontSize(page, 1)).toBeGreaterThan(before * 1.1);
       expect(await fontSize(page, 1)).toBeLessThanOrEqual(17.01);
       expect(await fontSize(page, 2)).toBeCloseTo(before, 1);
       // Auf Toms Brett bleibt alles, wie es war.

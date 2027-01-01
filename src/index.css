@@ -1318,7 +1318,7 @@ button.back {
   padding-inline: 3px;
   overflow-wrap: normal;
   font-size: min(1rem, var(--cell-growth) * var(--cell-font));
-  /* Wie bei kurzen Stichwörtern, damit auch „Glühwein“ beim 5×5 Platz zum Wachsen hat. */
+  /* Wie bei kurzen Stichwörtern, damit mehr Wörter ungetrennt in größerer Schrift hineinpassen. */
   letter-spacing: -0.04em;
   -webkit-hyphens: manual;
   hyphens: manual;
