@@ -87,6 +87,7 @@ Ist etwas dringend, das hier nicht steht: Screenshot ohne Namen und Fotos andere
 | Nachsehen, ob die Erinnerungsmails liefen | GitHub, `.github/workflows/erinnerungen.yml` | jeden Tag gegen 13:30 Uhr (Winter) bzw. 14:30 Uhr (Sommer), manchmal später |
 | Spielstände sichern | Supabase, Projekt `bingo`: Programm `create-backup` in Frankfurt, gestartet von der Datenbank; abgelegt bei Cloudflare (Speicher „R2“, auf die EU festgelegt) | jede Nacht um 2:47 Uhr (Winter) bzw. 3:47 Uhr (Sommer), sobald Schritt F erledigt ist |
 | Nachsehen, ob die Sicherung gelang | GitHub, `.github/workflows/sicherung.yml` | jeden Morgen gegen 6:30 Uhr (Winter) bzw. 7:30 Uhr (Sommer), manchmal später |
+| Fehlversuche mit Einladungscodes nach 15 Minuten löschen | Supabase, Projekte `bingo` und `bingo-test`: macht die Datenbank selbst, ohne Einrichten | alle 5 Minuten |
 | Mitteilungen aufs Handy verschicken | Supabase, Projekt `bingo` (und `bingo-test` für Vorschauen): Programm `send-notifications` in Frankfurt, gestartet von der Datenbank; zugestellt von Apple | sobald ein Spiel startet, nach Schritt G |
 
 Die Hauptadresse `scpisteundprosecco.de` bleibt frei für die Vereinsseite (#24).

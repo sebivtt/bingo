@@ -946,3 +946,13 @@ Für BRT-01 und EIN-01; die Anforderungen selbst ändern sich nicht. Klärung un
 
 1. **Das gilt für jede Seite der App, an einer gemeinsamen Stelle.** Eine Antwort darf die Seite nur wechseln, solange die Seite noch offen ist, auf der man getippt hat. Das schließt „Als Vorlage kopieren“ und „Name ändern“ ein, wo derselbe Fehler steckte.
 2. **Scheitert es, nachdem man die Seite verlassen hat, kommt keine Meldung.** Wer zurückgeht, wollte es nicht mehr.
+
+## 2027-01-01 Fehlversuche verschwinden von selbst (#59)
+
+Damit gilt wieder, was unter 2026-12-05 „Einladen und Beitreten (#36)“, Nr. 5 und 13 steht; an der Frist ändert sich nichts. Klärung und Szenarien im Issue #59.
+
+### Von der KI entschieden
+
+1. **Die Datenbank löscht Fehlversuche mit Einladungscodes alle 5 Minuten selbst,** auch wenn niemand mehr einen Code prüft. So ist jeder spätestens nach 20 Minuten weg.
+2. **Gelöscht wird weiterhin auch beim Prüfen eines Codes.** Die Sperre hängt so nicht davon ab, dass der Zeitplan läuft.
+3. **Grenze:** Schläft die Datenbank (kostenlose Stufe, `docs/betrieb.md`), läuft auch der Zeitplan nicht. Was in den letzten Minuten davor dazukam, verschwindet erst kurz nach dem Wecken.
