@@ -1,4 +1,4 @@
-import type { Task } from './boardRules';
+import { proofNames, type Task } from './boardRules';
 import type { CellConfirmation } from './confirmationRules';
 import { berlinToday, type ProofType } from './gameRules';
 import type { Noun } from './photoRules';
@@ -36,6 +36,21 @@ export const PLAY_MESSAGES = {
   alreadyDone: 'Das Feld ist schon erledigt.',
   freeCell: 'Freifeld – von Anfang an erledigt.',
 } as const;
+
+/** Worum es geht, in zwei Sätzen: auf der Einladung und über dem eigenen Brett, bis man angefangen hat (Issue 186). */
+export const GAME_RULE =
+  'Hak ab, was du geschafft hast. Wer zuerst eine volle Reihe hat (waagerecht, senkrecht oder schräg), gewinnt.';
+
+/** Was die Zeichen in den Feldern bedeuten; genannt wird nur, was auf dem Brett vorkommt, ohne Zeichen `null` (G200). */
+export function signsHint(tasks: Task[]): string | null {
+  const names = proofNames(tasks.flatMap((task) => task.proofTypes));
+  return names && `Die Zeichen in den Feldern zeigen, was als Nachweis zählt: ${names}.`;
+}
+
+/** Ob jemand ein Feld erledigt hat oder eins auf Bestätigung oder Netz wartet (G201); das Freifeld zählt nicht. */
+export function hasBegun(cells: BoardCell[]): boolean {
+  return cells.some((cell) => cell.checkedAt !== null || isWaiting(cell) || Boolean(cell.waiting));
+}
 
 /** Rückfrage vor dem Start, z. B. „‚Skiurlaub 2027‘ starten? …“. */
 export function startQuestion(title: string): string {

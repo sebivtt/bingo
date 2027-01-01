@@ -5,7 +5,7 @@ import type { GameStore } from '../lib/gameStore';
 import { INVITE_MESSAGES, inviteLink, shareText } from '../lib/inviteRules';
 import { loadInviteCode } from '../lib/invites';
 import { PLAYER_MESSAGES, renewInvite } from '../lib/players';
-import { Eyebrow } from './Layout';
+import { SectionTitle } from './Layout';
 import { useClosed } from './useHeldPage';
 
 type InviteCardProps = { game: Game; code: string; store: GameStore };
@@ -47,7 +47,7 @@ export function InviteCard({ game, code, store }: InviteCardProps) {
 
   return (
     <>
-      <Eyebrow>Mitspieler einladen</Eyebrow>
+      <SectionTitle>Mitspieler einladen</SectionTitle>
       <section className="card">
         <p>
           Code für die App: <span className="invite-code">{code}</span>

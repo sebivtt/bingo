@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MESSAGES } from '../lib/auth';
 import { INVITE_MESSAGES, inviteLine, isCodeFormat, nameTakenText } from '../lib/inviteRules';
 import { joinGame, previewInvite, type InvitePreview } from '../lib/invites';
+import { GAME_RULE } from '../lib/playRules';
 import { OpenInSafariHint } from './InstallHints';
 import { BrandScreen, WorkScreen } from './Layout';
 
@@ -58,8 +59,8 @@ function useInvite(code: string, onMember: (gameId: string) => void) {
 }
 
 /**
- * Einladungsseite nach der Anmeldung (Issue #36, E2, E6, E7): wer einlädt, Titel, Größe und Enddatum, „Beitreten“ und
- * darunter der Code für die App. Ansehen allein macht nicht zum Mitspieler (V3).
+ * Einladungsseite nach der Anmeldung (Issue #36, E2, E6, E7): wer einlädt, Titel, Größe und Enddatum, die Spielregel
+ * (Issue 186), „Beitreten“ und darunter der Code mit dem Satz, wozu er da ist. Ansehen allein macht nicht zum Mitspieler (V3).
  */
 export function InvitePage({ code, name, onOpenGame, onChangeName, onBack }: Props) {
   const { state, setState, retry } = useInvite(code, onOpenGame);
@@ -139,6 +140,7 @@ function OpenInviteContent({ state, code, name, busy, onJoin, onChangeName }: Op
   return (
     <>
       <p>{inviteLine(state.invite)}</p>
+      <p>{GAME_RULE}</p>
       {state.message && (
         <p className="message" role="alert">
           {state.message}
@@ -148,7 +150,8 @@ function OpenInviteContent({ state, code, name, busy, onJoin, onChangeName }: Op
         Beitreten
       </button>
       <p className="invite-app-code">
-        Code für die App: <span className="invite-code">{code}</span>
+        Spielst du lieber vom Home-Bildschirm? Tippe dort auf ‚Spiel beitreten‘ und gib diesen Code ein:{' '}
+        <span className="invite-code">{code}</span>
       </p>
     </>
   );

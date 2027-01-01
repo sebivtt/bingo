@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type Ref } from 'react';
 import {
   TASK_MESSAGES,
   cellNumber,
@@ -6,8 +6,10 @@ import {
   isFreeCell,
   missingCount,
   missingLabel,
+  needsKeyword,
   nextCell,
   offBoardTasks,
+  spokenKeywordCell,
   taskCells,
   taskAt,
   type Cell,
@@ -20,13 +22,14 @@ import type { GameStore } from '../lib/gameStore';
 import type { GameParts } from '../lib/lastState';
 import { PATIENCE_MS } from '../lib/savedRules';
 import { CELL_GONE, placeTask, swapCells } from '../lib/tasks';
-import { CellText } from './CellText';
+import { CellText, TaskText } from './CellText';
 import { CellDialog, type DialogMode, type LateAnswer } from './CellDialog';
-import { Eyebrow } from './Layout';
+import { SectionTitle } from './Layout';
 import { OwnBoard } from './PlaySection';
 import { ProofIcons } from './ProofIcons';
 import { StartGame } from './StartGame';
 import { useCarryOver } from './useCarryOver';
+import { useReturnFocus } from './useReturnFocus';
 
 type Props = {
   game: Game;
@@ -232,7 +235,7 @@ export function useOpenCell(board: Board, onlyFilled: boolean) {
 
   // Was Felder verschiebt oder das Spiel startet, wartet so lange: Sonst überholte eine ältere Eingabe eine neuere, oder
   // ein Scheitern bliebe nach dem Start ungesagt (Issue 76, Prüfung M1 und M2).
-  return { open, setOpen, tap, dialogFor, failures, waiting: busyCells.any };
+  return { open, setOpen, tap, dialogFor, failures, waiting: busyCells.any, board: useReturnFocus(open, size) };
 }
 
 /** Tauschen (B4): erst „Tauschen“ im Fenster, dann das andere Feld antippen; dasselbe Feld noch einmal bricht ab. */
@@ -298,17 +301,16 @@ function usePreparation({ game, parts, store, userId, size, freeCell, onOutdated
 function PreparationBoard(props: Props) {
   const { game, parts, store, error, userId, size, freeCell } = props;
   const { tasks } = parts;
-  const { open, setOpen, tap, dialogFor, failures, waiting, mode, failed, moved, foundOutdated, swap } = usePreparation(props);
+  const { open, setOpen, tap, dialogFor, failures, waiting, board, mode, failed, moved, foundOutdated, swap } = usePreparation(props);
   const visible = game.creatorId === userId || game.startedAt !== null || game.tasksVisibleBeforeStart;
 
   if (!visible) return <Waiting name={parts.players.find((player) => player.userId === game.creatorId)?.name ?? 'Der Ersteller'} />;
 
   return (
     <section aria-labelledby="board-title">
-      <Eyebrow>
-        <span id="board-title">Brett</span>
-      </Eyebrow>
+      <SectionTitle id="board-title">Brett</SectionTitle>
       <BoardGrid
+        ref={board}
         tasks={tasks}
         size={size}
         freeCell={freeCell}
@@ -381,6 +383,8 @@ function BoardErrors({ texts }: { texts: string[] }) {
 }
 
 type GridProps = {
+  /** Für den Fokus nach dem Schließen eines Fensters (`useReturnFocus`). */
+  ref: Ref<HTMLDivElement>;
   tasks: Task[];
   size: number;
   freeCell: boolean;
@@ -390,9 +394,13 @@ type GridProps = {
 };
 
 /** Die Felder des Bretts, zeilenweise; das Freifeld zeigt „Frei“ und lässt sich nicht antippen. */
-function BoardGrid({ tasks, size, freeCell, mode, swapFrom, onTap }: GridProps) {
+function BoardGrid({ ref, tasks, size, freeCell, mode, swapFrom, onTap }: GridProps) {
   return (
     <div
+      ref={ref}
+      tabIndex={-1}
+      role="group"
+      aria-label="Brett"
       className="board"
       data-testid="brett"
       data-size={size}
@@ -403,7 +411,7 @@ function BoardGrid({ tasks, size, freeCell, mode, swapFrom, onTap }: GridProps) 
         if (isFreeCell(cell, size, freeCell)) {
           return (
             <span key={index} data-cell className="cell free">
-              <span className="cell-text">Frei</span>
+              <CellText text="Frei" grows={!needsKeyword(size)} />
             </span>
           );
         }
@@ -436,6 +444,7 @@ type CellProps = {
 
 /** Ein Feld: Aufgabe (bei 6×6 und 7×7 das Stichwort) und in der Ecke die Zeichen für den Nachweis. */
 function BoardCell({ cell, size, task, disabled, picked, onTap }: CellProps) {
+  const number = cellNumber(cell, size);
   return (
     <button
       type="button"
@@ -443,11 +452,13 @@ function BoardCell({ cell, size, task, disabled, picked, onTap }: CellProps) {
       className={picked ? 'cell picked' : 'cell'}
       aria-pressed={picked || undefined}
       disabled={disabled}
+      // Zeigt das Feld nur das Stichwort, hört man trotzdem die ganze Aufgabe (Issue 87, D10).
+      aria-label={task && needsKeyword(size) ? spokenKeywordCell(number, task.text, '', task.proofTypes) : undefined}
       onClick={onTap}
     >
       {/* Vorgelesen wird „Feld 3: Kopfstand mit Skiern“, dann „Nachweis: Foto oder Bestätigung“ (ProofIcons). */}
-      <span className="visually-hidden">{`Feld ${cellNumber(cell, size)}: ${task ? '' : 'leer'}`}</span>
-      <CellText task={task} size={size} />
+      <span className="visually-hidden">{`Feld ${number}: ${task ? '' : 'leer'}`}</span>
+      {task && <TaskText task={task} size={size} grows />}
       {task && <ProofIcons types={task.proofTypes} />}
     </button>
   );
@@ -507,9 +518,7 @@ function FillStatus({ game, tasks, size, freeCell, swap, waiting, store, ...on }
       )}
       {parked.length > 0 && (
         <div className="card parked">
-          <Eyebrow>
-            <span id={`parked-${game.id}`}>Nicht mehr auf dem Brett</span>
-          </Eyebrow>
+          <SectionTitle id={`parked-${game.id}`}>Nicht mehr auf dem Brett</SectionTitle>
           <ul aria-labelledby={`parked-${game.id}`}>
             {parked.map((task) => (
               <li key={task.id}>

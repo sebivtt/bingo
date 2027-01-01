@@ -94,7 +94,19 @@ export function WorkScreen({ children, stand = SAVED.home }: { children: ReactNo
   );
 }
 
-/** Kleine, gesperrte Großbuchstaben über einem Abschnitt, auf Wunsch mit nummeriertem Kreis davor. */
+/** Überschrift eines Abschnitts; sieht aus wie `Eyebrow`, VoiceOver springt aber von einer zur nächsten (Issue 87, D6). */
+export function SectionTitle({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <h2 id={id} className="eyebrow">
+      {children}
+    </h2>
+  );
+}
+
+/**
+ * Kleine, gesperrte Großbuchstaben, auf Wunsch mit nummeriertem Kreis davor. Nur Text: für Schritte wie „1 Anmelden“, bei
+ * denen schon eine Überschrift steht; über einem Abschnitt `SectionTitle`.
+ */
 export function Eyebrow({ step, children }: { step?: number; children: ReactNode }) {
   return (
     <p className="eyebrow">

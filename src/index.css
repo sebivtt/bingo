@@ -50,6 +50,13 @@
   --radius-card: 1.25rem;
   --radius-control: 0.75rem;
   --content-width: 30rem;
+  /* Ränder des iPhones mit Uhrzeit, Aussparung und Strich unten; als Variablen, damit Tests sie nachstellen können (Issue 87). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* So hoch ist alles zum Antippen mindestens, damit man es mit Handschuhen trifft (Issue 87, D7). */
+  --tap-height: 44px;
   --logo-width: 9rem;
   --mountains-height: 5rem;
   --step-size: 1.75rem;
@@ -124,7 +131,7 @@ button {
   flex-direction: column;
   align-items: center;
   /* Unter der Uhrzeit des iPhones weiter blauviolett (index.html: Statusleiste durchsichtig). */
-  padding-top: calc(env(safe-area-inset-top) + var(--space-xxl));
+  padding-top: calc(var(--safe-top) + var(--space-xxl));
   background: var(--violet);
 }
 
@@ -132,7 +139,7 @@ button {
 .brand-body {
   width: 100%;
   max-width: var(--content-width);
-  padding: 0 calc(env(safe-area-inset-right) + var(--gutter)) 0 calc(env(safe-area-inset-left) + var(--gutter));
+  padding: 0 calc(var(--safe-right) + var(--gutter)) 0 calc(var(--safe-left) + var(--gutter));
 }
 
 .brand-head {
@@ -179,8 +186,8 @@ button {
 /* --- Arbeitsbildschirme: blauvioletter Kopf, heller Grund, Karten --- */
 
 .topbar {
-  padding: calc(env(safe-area-inset-top) + var(--space-m)) calc(env(safe-area-inset-right) + var(--gutter))
-    var(--space-m) calc(env(safe-area-inset-left) + var(--gutter));
+  padding: calc(var(--safe-top) + var(--space-m)) calc(var(--safe-right) + var(--gutter))
+    var(--space-m) calc(var(--safe-left) + var(--gutter));
   background: var(--violet);
 }
 
@@ -194,8 +201,8 @@ button {
 .offline-notice p {
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-s) calc(env(safe-area-inset-right) + var(--gutter)) var(--space-s)
-    calc(env(safe-area-inset-left) + var(--gutter));
+  padding: var(--space-s) calc(var(--safe-right) + var(--gutter)) var(--space-s)
+    calc(var(--safe-left) + var(--gutter));
   overflow-wrap: anywhere;
 }
 
@@ -208,7 +215,7 @@ button {
 
 /* Auf den blauvioletten Seiten als Karte, weil es dort keinen Kopf gibt, an den der Streifen anschließen könnte. */
 .screen-brand .offline-notice {
-  width: calc(100% - 2 * var(--gutter));
+  width: calc(100% - 2 * var(--gutter) - var(--safe-left) - var(--safe-right));
   max-width: var(--content-width);
   border-radius: var(--radius-control);
   text-align: center;
@@ -231,12 +238,13 @@ button {
 .screen-work {
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-xl) calc(env(safe-area-inset-right) + var(--gutter)) var(--space-xl)
-    calc(env(safe-area-inset-left) + var(--gutter));
+  padding: var(--space-xl) calc(var(--safe-right) + var(--gutter)) var(--space-xl)
+    calc(var(--safe-left) + var(--gutter));
 }
 
 .screen-work h1 {
   margin: 0 0 var(--space-xl);
+  outline: none;
   font-family: var(--font-display);
   font-size: var(--size-page-title);
   font-weight: 400;
@@ -257,7 +265,7 @@ button {
   flex: 1 1 auto;
   width: auto;
   min-width: 0;
-  min-height: max(2.75rem, 44px);
+  min-height: max(2.75rem, var(--tap-height));
   padding: var(--space-s) min(var(--space-xs), 1vw);
   border-radius: 0;
   font-size: min(1.125rem, 6vw);
@@ -281,7 +289,6 @@ button.fold {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-s);
-  min-height: 44px;
   padding: var(--space-s) var(--control-padding);
   text-align: left;
 }
@@ -375,7 +382,7 @@ button.fold {
   line-height: 1.5;
 }
 
-/* Kleine, gesperrte Großbuchstaben über einem Abschnitt. */
+/* Kleine, gesperrte Großbuchstaben über einem Abschnitt, als Überschrift oder nur als Text. */
 .eyebrow {
   display: flex;
   align-items: center;
@@ -388,6 +395,7 @@ button.fold {
 }
 
 .card .eyebrow {
+  margin-bottom: var(--space-l);
   font-size: 0.8125rem;
   line-height: 1.2;
 }
@@ -422,6 +430,7 @@ label {
 input,
 select {
   width: 100%;
+  min-height: var(--tap-height);
   padding: var(--space-m) var(--control-padding);
   border: 2px solid var(--violet-strong);
   border-radius: var(--radius-control);
@@ -436,6 +445,7 @@ select {
 
 button {
   width: 100%;
+  min-height: var(--tap-height);
   padding: var(--control-padding);
   border: none;
   border-radius: var(--radius-control);
@@ -550,24 +560,30 @@ input[type='date']::-webkit-date-and-time-value {
   text-align: left;
 }
 
-/* Schalter: Kästchen links, Text daneben; der ganze Text lässt sich antippen. */
+/* Schalter: Kästchen links, Text daneben; die ganze Zeile lässt sich antippen und ist hoch genug für Handschuhe (Issue 87).
+   Der Rand oben und unten gehört zur Fläche, deshalb stehen die Zeilen ohne weiteren Abstand untereinander. */
 .switch {
   display: flex;
   align-items: flex-start;
   gap: var(--space-m);
+  padding-block: max(var(--space-xs), (var(--tap-height) - 1.6rem) / 2);
   font-weight: 400;
 }
 
-/* „Meine Mitteilungen“ (Issues 117 und 118): Die Schalter brauchen Abstand zum Knopf und zueinander. */
-button + .switch,
-.my-notifications .switch + .switch {
-  margin-top: var(--space-m);
+form > .switch + .switch {
+  margin-top: calc(-1 * var(--space-m));
+}
+
+/* „Meine Mitteilungen“ (Issues 117 und 118): Abstand zum Knopf darüber. */
+button + .switch {
+  margin-top: var(--space-s);
 }
 
 .switch input {
   flex: none;
   width: 1.5rem;
   height: 1.5rem;
+  min-height: 0;
   margin: 0.1rem 0 0;
   padding: 0;
   accent-color: var(--violet-strong);
@@ -577,7 +593,6 @@ button + .switch,
 .proof-types {
   display: flex;
   flex-direction: column;
-  gap: var(--space-s);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -585,13 +600,13 @@ button + .switch,
 }
 
 .proof-types legend {
-  margin-bottom: var(--space-s);
+  margin-bottom: var(--space-xs);
   padding: 0;
   font-size: 1.125rem;
   font-weight: 600;
 }
 
-/* Zurück: klein und oben links, wie auf dem iPhone üblich. */
+/* Zurück: schmal und oben links, wie auf dem iPhone üblich. */
 button.back {
   width: auto;
   margin: 0 0 var(--space-m);
@@ -617,8 +632,8 @@ button.back {
   align-items: center;
   justify-content: center;
   width: auto;
-  min-width: max(2.75rem, 44px);
-  min-height: max(2.75rem, 44px);
+  min-width: max(2.75rem, var(--tap-height));
+  min-height: max(2.75rem, var(--tap-height));
   padding: 0;
 }
 
@@ -792,6 +807,8 @@ button.back {
 }
 
 .ranking {
+  /* Mit einer Zeile Text dazwischen ergibt das auch bei kleinster Schrift 44 Punkte zum Antippen (Issue 87). */
+  --row-space: max(var(--space-m), 14.5px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -804,7 +821,7 @@ button.back {
   flex-wrap: wrap;
   column-gap: var(--space-s);
   align-items: baseline;
-  padding: var(--space-m) min(var(--space-s), 3vw);
+  padding: var(--row-space) min(var(--space-s), 3vw);
 }
 
 .ranking li + li {
@@ -834,8 +851,9 @@ button.back {
 .ranking .player-board-link {
   display: inline;
   width: auto;
-  margin: calc(-1 * var(--space-m)) 0;
-  padding: var(--space-m) 0;
+  min-height: 0;
+  margin: calc(-1 * var(--row-space)) 0;
+  padding: var(--row-space) 0;
   font-size: inherit;
   font-weight: 600;
   text-align: left;
@@ -1072,6 +1090,8 @@ button.back {
   display: grid;
   gap: 3px;
   margin-bottom: var(--space-m);
+  /* Den Fokus bekommt es nur, wenn es das Feld nicht mehr gibt (`useReturnFocus`); ein Rahmen darum sagte nichts. */
+  outline: none;
 }
 
 /*
@@ -1117,6 +1137,8 @@ button.back {
   align-items: center;
   min-width: 0;
   aspect-ratio: 1;
+  /* Beim 7×7 gibt die Breite des iPhones keine 44 Punkte her. */
+  min-height: 0;
   /* So breit wie der Rahmen einer vollen Reihe, damit er nie auf dem Text liegt. */
   padding: 3px;
   border-radius: min(0.4rem, 7px);
@@ -1224,6 +1246,12 @@ button.back {
   font-weight: 700;
 }
 
+/* Spielregel über dem Brett, bis man angefangen hat (Issue 186). */
+.board-rules p {
+  margin: 0 0 var(--space-s);
+  line-height: 1.4;
+}
+
 /* Das Feld, mit dem getauscht werden soll. */
 .board .cell.picked {
   box-shadow: inset 0 0 0 3px var(--violet-strong);
@@ -1284,6 +1312,17 @@ button.back {
   hyphens: manual;
 }
 
+/* Aufgaben, für die das Feld mehr hergibt (Issue 186): wie viel, misst `CellText` nach; nie größer als der übrige Text und
+   immer ganz, ohne Trennung. */
+.board .cell .cell-text[data-grown] {
+  padding-inline: 3px;
+  overflow-wrap: normal;
+  font-size: min(1rem, var(--cell-growth) * var(--cell-font));
+  -webkit-hyphens: manual;
+  hyphens: manual;
+  -webkit-line-clamp: none;
+}
+
 /* Zeichen für den Nachweis oben rechts, in einer Zeile mit dem Haken. */
 .proof-icons {
   position: absolute;
@@ -1342,11 +1381,13 @@ button.back {
   padding: var(--space-s) var(--space-l);
 }
 
-/* Fenster eines Felds: über der Seite, so breit wie der Inhalt, mit eigener Bildlaufleiste, falls es nicht passt. */
+/* Fenster eines Felds: über der Seite, so breit wie der Inhalt, mit eigener Bildlaufleiste, falls es nicht passt; nie unter
+   Uhrzeit oder Aussparung (Issue 87, N2). */
 .cell-dialog {
-  width: calc(100% - 2 * var(--gutter));
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  width: calc(100% - 2 * var(--gutter) - var(--safe-left) - var(--safe-right));
   max-width: var(--content-width);
-  max-height: calc(100dvh - 2 * var(--gutter));
+  max-height: calc(100dvh - 2 * var(--gutter) - var(--safe-top) - var(--safe-bottom));
   padding: var(--space-xl) var(--gutter);
   border: none;
   /* Beim Öffnen hat die Karte selbst den Fokus (Issue 136); ein Rahmen darum sagte nichts. */
@@ -1394,6 +1435,11 @@ button.back {
 .cell-dialog .hint {
   margin: 0;
   font-size: 1rem;
+}
+
+/* Leer nimmt der Platz für den Hinweis keinen Abstand ein, bleibt für die Vorlesefunktion aber da (Issue 87). */
+.hint-place:empty {
+  position: absolute;
 }
 
 /* Abstand zwischen Meldung und Knopf darunter, z. B. „Carla hat schon bestätigt.“ (#8). */
@@ -1511,7 +1557,8 @@ button.photo-button {
   height: 100dvh;
   max-height: none;
   margin: 0;
-  padding: calc(env(safe-area-inset-top) + var(--space-m)) var(--gutter) calc(env(safe-area-inset-bottom) + var(--space-l));
+  padding: calc(var(--safe-top) + var(--space-m)) calc(var(--safe-right) + var(--gutter))
+    calc(var(--safe-bottom) + var(--space-l)) calc(var(--safe-left) + var(--gutter));
   border: none;
   color: var(--white);
   background: var(--navy);
@@ -1635,8 +1682,8 @@ textarea {
   width: 100%;
   max-width: 40rem;
   margin: var(--space-xl) auto 0;
-  padding: var(--space-l) calc(env(safe-area-inset-right) + var(--gutter))
-    calc(env(safe-area-inset-bottom) + var(--space-xl)) calc(env(safe-area-inset-left) + var(--gutter));
+  padding: var(--space-l) calc(var(--safe-right) + var(--gutter))
+    calc(var(--safe-bottom) + var(--space-xl)) calc(var(--safe-left) + var(--gutter));
   border-top: 1px solid var(--color-line);
   font-size: 0.9rem;
   line-height: 1.5;
@@ -1653,7 +1700,18 @@ textarea {
   margin-top: 0;
 }
 
+/* Die Flächen zum Antippen ragen über die Zeile hinaus, ohne die Fußzeile höher zu machen; stehen die Links bei großer
+   Schrift untereinander, hält der Abstand sie auseinander (Issue 87, G208). */
+.legal-links {
+  --link-space: max(0px, (var(--tap-height) - 1.35rem) / 2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(2 * var(--link-space)) 0.3em;
+}
+
 .legal a {
+  margin-block: calc(-1 * var(--link-space));
+  padding-block: var(--link-space);
   color: var(--color-link);
   text-underline-offset: 0.15em;
 }

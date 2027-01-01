@@ -1,21 +1,21 @@
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useState, type ComponentProps, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { fullLines } from '../lib/bingoRules';
-import { cellNumber, isFreeCell, taskAt, type Cell, type Task } from '../lib/boardRules';
+import { cellNumber, isFreeCell, needsKeyword, spokenKeywordCell, taskAt, type Cell, type Task } from '../lib/boardRules';
 import { uncheckCell } from '../lib/boards';
 import { withdrawRequest } from '../lib/confirmations';
 import { onReconnect } from '../lib/connection';
 import { gameStatus, type Game } from '../lib/gameRules';
 import type { GameStore } from '../lib/gameStore';
 import { loadPlayState, type GameParts, type PlayState } from '../lib/lastState';
-import { PLAY_MESSAGES, doneLabel, isWaiting, placeOnBoard, type BoardCell } from '../lib/playRules';
+import { GAME_RULE, PLAY_MESSAGES, doneLabel, hasBegun, isWaiting, placeOnBoard, signsHint, type BoardCell } from '../lib/playRules';
 import { useQueue } from '../lib/queue';
 import { SAVED, loadOrSaved } from '../lib/saved';
 import { withFields } from '../lib/sent';
 import { REQUEST_WAITS, withWaiting, type EntryKind } from '../lib/waitingRules';
 import { useOpenCell } from './BoardSection';
 import { CellDialog } from './CellDialog';
-import { CellText } from './CellText';
+import { CellText, TaskText } from './CellText';
 import type { ConfirmationActions, Witness } from './ConfirmationCard';
 import { WorkScreen } from './Layout';
 import { PlayCard, type CardMode } from './PlayCard';
@@ -69,6 +69,8 @@ type CellProps = {
   queued: EntryKind | null;
   /** Teil einer vollen Reihe (#7). */
   bingo: boolean;
+  /** Ob kurze Aufgaben in größerer Schrift stehen: nur auf dem eigenen Brett (Issue 186). */
+  own: boolean;
   onTap: () => void;
 };
 
@@ -102,11 +104,24 @@ function CellSigns({ task, waiting, queued }: Pick<CellProps, 'task' | 'waiting'
   );
 }
 
+/** Zeigt das Feld nur das Stichwort, hört man trotzdem die ganze Aufgabe (Issue 87, D10); den Nachweis nur, wenn seine Zeichen da sind. */
+function spokenWhole({ cell, size, task, waiting, queued }: CellProps, state: string): string | undefined {
+  if (!task || !needsKeyword(size)) return undefined;
+  return spokenKeywordCell(cellNumber(cell, size), task.text, state, waiting || queued ? [] : task.proofTypes);
+}
+
+/** Der Text eines Felds; kurze Aufgaben wachsen nur auf dem eigenen Brett (Issue 186). */
+function PlayText({ size, task, free, own }: Pick<CellProps, 'size' | 'task' | 'free' | 'own'>) {
+  if (free) return <CellText text="Frei" grows={own && !needsKeyword(size)} />;
+  return task && <TaskText task={task} size={size} grows={own} />;
+}
+
 /**
  * Ein Feld nach dem Start; vorgelesen z. B. „Feld 7: Glühwein getrunken, erledigt“, in einer vollen Reihe dazu
  * „Bingo“, vor einer Bestätigung „wartet auf Bestätigung“. Das Freifeld ist immer erledigt und lässt sich antippen, damit die Karte sagt, warum (G9).
  */
-function PlayCell({ cell, size, task, free, checked, waiting, queued, bingo, onTap }: CellProps) {
+function PlayCell(props: CellProps) {
+  const { cell, size, task, free, checked, waiting, queued, bingo, onTap } = props;
   const spoken = spokenState({ done: free || checked, waiting, queued, bingo });
   return (
     <button
@@ -114,10 +129,11 @@ function PlayCell({ cell, size, task, free, checked, waiting, queued, bingo, onT
       data-cell
       className={cellLook(free, checked, bingo)}
       disabled={!free && !task}
+      aria-label={spokenWhole(props, spoken)}
       onClick={onTap}
     >
       <span className="visually-hidden">{`Feld ${cellNumber(cell, size)}: ${task || free ? '' : 'leer'}`}</span>
-      {free ? <span className="cell-text">Frei</span> : <CellText task={task} size={size} />}
+      <PlayText {...props} />
       {spoken && <span className="visually-hidden">{spoken}</span>}
       {checked && (
         <span className="cell-check" aria-hidden="true">
@@ -129,17 +145,29 @@ function PlayCell({ cell, size, task, free, checked, waiting, queued, bingo, onT
   );
 }
 
-type GridProps = { game: Game; placed: Task[]; cells: BoardCell[]; onTap: (cell: Cell) => void };
+type GridProps = {
+  /** Für den Fokus nach dem Schließen eines Fensters (`useReturnFocus`). */
+  ref: Ref<HTMLDivElement>;
+  game: Game;
+  placed: Task[];
+  cells: BoardCell[];
+  own: boolean;
+  onTap: (cell: Cell) => void;
+};
 
 /**
  * Das Brett nach dem Start: je Feld Aufgabe (bei 6×6 und 7×7 das Stichwort), Nachweis und, wenn erledigt, ein Haken;
  * volle Reihen sind hervorgehoben (#7).
  */
-function PlayGrid({ game, placed, cells, onTap }: GridProps) {
+function PlayGrid({ ref, game, placed, cells, own, onTap }: GridProps) {
   const { size, freeCell } = game;
   const inLine = fullLines(cells, size, freeCell).flat();
   return (
     <div
+      ref={ref}
+      tabIndex={-1}
+      role="group"
+      aria-label="Brett"
       className="board"
       data-testid="brett"
       data-size={size}
@@ -148,7 +176,7 @@ function PlayGrid({ game, placed, cells, onTap }: GridProps) {
       {Array.from({ length: size * size }, (_, index) => {
         const cell = { row: Math.floor(index / size), column: index % size };
         const task = taskAt(placed, cell);
-        const own = cells.find((entry) => entry.taskId === task?.id);
+        const state = cells.find((entry) => entry.taskId === task?.id);
         return (
           <PlayCell
             key={index}
@@ -156,10 +184,11 @@ function PlayGrid({ game, placed, cells, onTap }: GridProps) {
             size={size}
             task={task}
             free={isFreeCell(cell, size, freeCell)}
-            checked={own !== undefined && own.checkedAt !== null}
-            waiting={isWaiting(own)}
-            queued={own?.waiting?.kind ?? null}
+            checked={state !== undefined && state.checkedAt !== null}
+            waiting={isWaiting(state)}
+            queued={state?.waiting?.kind ?? null}
             bingo={inLine.some((entry) => entry.row === cell.row && entry.column === cell.column)}
+            own={own}
             onTap={() => onTap(cell)}
           />
         );
@@ -349,6 +378,17 @@ function LateMessages({ messages }: { messages: string[] }) {
   ));
 }
 
+/** Worum es geht, für alle, die noch kein Feld haben (Issue 186, S187); danach nähme es am Berg nur Platz weg. */
+function Rules({ tasks }: { tasks: Task[] }) {
+  const signs = signsHint(tasks);
+  return (
+    <div className="board-rules">
+      <p>{GAME_RULE}</p>
+      {signs && <p>{signs}</p>}
+    </div>
+  );
+}
+
 /**
  * Zähler, Brett und Karte eines gestarteten Spiels. Der Ersteller korrigiert von der Karte aus (S8), mit dem Fenster
  * aus #33; „Speichern und weiter“ folgt dabei den Feldern seines eigenen Bretts.
@@ -358,7 +398,7 @@ function PlayBoard(props: BoardProps) {
   const placed = placeOnBoard(state.tasks, state.cells);
   const setTasks = (change: (tasks: Task[]) => Task[]) =>
     setState((current) => ({ ...current, tasks: change(current.tasks) }));
-  const { open, setOpen, tap, dialogFor, failures } = useOpenCell(
+  const { open, setOpen, tap, dialogFor, failures, board } = useOpenCell(
     { tasks: placed, setTasks, size: game.size, freeCell: game.freeCell, onFailedLate: props.onFailedLate },
     true,
   );
@@ -372,6 +412,10 @@ function PlayBoard(props: BoardProps) {
   const { check, uncheck, changed } = useCheck(props, task, send, close);
   const confirming = useConfirming(props, task, own, send, close);
   const photos = useBoardPhotos(props, { placed, cells }, send, changed, setOpen);
+  const tapCell = (cell: Cell) => {
+    setCorrecting(false);
+    tap(cell);
+  };
   const closeCard = () => {
     photos.closed(task?.id);
     setOpen(null);
@@ -379,16 +423,9 @@ function PlayBoard(props: BoardProps) {
 
   return (
     <>
+      {mode === 'play' && !hasBegun(cells) && <Rules tasks={placed} />}
       <p className="board-count">{doneLabel(cells, game.size, game.freeCell)}</p>
-      <PlayGrid
-        game={game}
-        placed={placed}
-        cells={cells}
-        onTap={(cell) => {
-          setCorrecting(false);
-          tap(cell);
-        }}
-      />
+      <PlayGrid ref={board} game={game} placed={placed} cells={cells} own={mode !== 'other'} onTap={tapCell} />
       <LateMessages messages={[...photos.messages(placed, task?.id), ...failures.messages]} />
       {mode === 'play' && <Celebration count={celebrate} />}
       {open && correcting && (

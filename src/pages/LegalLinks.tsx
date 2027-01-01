@@ -13,7 +13,7 @@ export function LegalLinks() {
   return (
     <footer className="legal">
       <span>© 2026 Ski Club Piste&amp;Prosecco</span>
-      <span>
+      <span className="legal-links">
         <a href={IMPRINT_URL} target="_blank" rel="noopener noreferrer">
           Impressum
         </a>
