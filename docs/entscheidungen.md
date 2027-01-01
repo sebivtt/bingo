@@ -1025,3 +1025,14 @@ Frage, Möglichkeiten und Antwort im Issue #163. Wer sich technisch auskennt, ka
 ### Von Sebastian entschieden
 
 1. **Es bleibt, wie es ist; die Datenbank lehnt diesen Text nicht ab** („So lassen“, 01.01.2027, Chat; Protokoll im Issue). Grund: Der Anmeldedienst von Supabase schreibt in dasselbe Feld eigene Angaben. Eine zu strenge Regel könnte kurz vor dem Urlaub das Anmelden für alle stören, und der Nutzen ist klein: Betroffen ist nur das eigene Konto, andere sehen den Text über die App nicht, und niemand kommt dadurch in ein fremdes Konto. Übrig bleibt, dass jemand absichtlich eigene Angaben oder viel Text bei sich ablegen könnte. Anders als bei Telefonnummern (#96) gibt es deshalb keine weitere Regel in `auth.users`.
+
+## 2027-01-01 Etwas ändern, während nach dem Start noch geladen wird (#166)
+
+Für EIN-02; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #166. Schränkt „Ohne Netz: App öffnen mit letztem Stand (#40)“, Nr. 4, ein: siehe Nr. 3.
+
+### Von der KI entschieden
+
+1. **Was vor einer eigenen Änderung gelesen wurde, ersetzt die Anzeige nicht; die App lädt dann noch einmal.** Das gilt für jede Änderung, z. B. auch am Titel, und immer, wenn sich ein schon offenes Spiel ganz neu lädt, also auch nach „Spiel beenden“.
+2. **Ist die Antwort auf eine Änderung noch unterwegs, erscheint das laufende Spiel trotzdem.** Sobald die Änderung gelungen ist, lädt die Seite ihre Teile nach, und die Anzeige stimmt; offene Einstellungen bleiben offen. Nicht gewählt: auf die Antwort warten, denn eine hängende Antwort hielte das laufende Spiel auf (#80, unabhängige Prüfung M1).
+3. **Der auf dem Handy gespeicherte Stand ersetzt ein schon offenes Spiel nur, wenn er nach der letzten eigenen Änderung geladen wurde.** Sonst bleibt bei schlechtem Netz nach dem Start das Spiel in Vorbereitung stehen, mit dem Hinweis „Ohne Netz“, bis das laufende Spiel geladen ist.
+4. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Blieb außerdem eine zweite Änderung ganz ohne Antwort, lud die Seite nach der gelungenen nicht nach. M2 (mittel): Ein schon gespeichertes laufendes Spiel wurde bei schlechtem Netz zurückgehalten. Beide behoben. G1 (gering): Ein Test für „Spiel beenden“ fehlte; er ist ergänzt.

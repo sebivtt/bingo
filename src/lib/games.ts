@@ -3,6 +3,7 @@ import { answerWithin, connectionLost, connectionProven } from './connection';
 import { copyTitle } from './copyRules';
 import { GAME_MESSAGES, type Game, type GameSettings, type ProofType } from './gameRules';
 import { INVITE_MESSAGES } from './inviteRules';
+import { beginLoad } from './saved';
 import { PATIENCE_MS } from './savedRules';
 import { sessionReady } from './session';
 import { supabase } from './supabase';
@@ -138,6 +139,15 @@ export async function orNotPreparing(id: string, error: ActionResult): Promise<A
 }
 
 const listeners = new Set<() => void>();
+/** Die letzte gelungene Änderung, gezählt wie die Ladevorgänge (`beginLoad`), und was noch auf Antwort wartet (Issue 166). */
+let changedAt = 0;
+const changing = new Set<Promise<unknown>>();
+
+/** Meldet eine gelungene Änderung. */
+function announceChange() {
+  changedAt = beginLoad();
+  for (const listener of listeners) listener();
+}
 
 /** Ruft `listener` nach jeder gelungenen Änderung auf; liefert das Abmelden, passend für `useEffect`. */
 export function onChange(listener: () => void): () => void {
@@ -152,9 +162,32 @@ export function onChange(listener: () => void): () => void {
  * (#40); sonst fehlte ohne Netz der eigene letzte Haken.
  */
 export async function runChange<T>(query: Query<T>): Promise<{ data: T | null; error: ActionResult }> {
-  const result = await run(query);
-  if (!result.error) for (const listener of listeners) listener();
+  const answer = run(query);
+  changing.add(answer);
+  const result = await answer;
+  changing.delete(answer);
+  if (!result.error) announceChange();
   return result;
+}
+
+/** Lädt noch einmal, wenn währenddessen eine eigene Änderung gelang: Das Geladene kennt sie vielleicht nicht (Issue 166). */
+export async function loadAfterChanges<T>(
+  load: () => Promise<{ data: T | null; error: ActionResult }>,
+): Promise<{ data: T | null; error: ActionResult }> {
+  const before = changedAt;
+  const result = await load();
+  return result.error || before === changedAt ? result : loadAfterChanges(load);
+}
+
+/** Die letzte gelungene Änderung als Nummer; ein Ladevorgang mit höherer Nummer kennt sie (Issue 166). */
+export function lastChange(): number {
+  return changedAt;
+}
+
+/** Ruft `done` nach jeder Änderung auf, die jetzt unterwegs ist und gelingt; eine hängende hält die anderen nicht auf (Issue 166). */
+export function afterPendingChanges(done: () => void) {
+  const before = changedAt;
+  for (const answer of changing) void answer.then(() => before !== changedAt && done());
 }
 
 /** Alle Spiele, in denen die angemeldete Person mitspielt (Szenario A1, A8); sortiert wird in der App. */
@@ -178,7 +211,7 @@ export async function lookUpGame(id: string): Promise<Game | null> {
   const result = await answerWithin(run(query), PATIENCE_MS);
   if (!result || result.error) return null;
   // Die Änderung kann angekommen sein; wer vorher gelesen hat, liest noch einmal (Prüfung M1). Zuerst, damit das Neuladen gleich danach schon zählt.
-  for (const listener of listeners) listener();
+  announceChange();
   connectionProven();
   return result.data ? fromRow(result.data as GameRow) : null;
 }

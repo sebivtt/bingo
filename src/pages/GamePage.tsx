@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { onReconnect, reloadOpenPages } from '../lib/connection';
-import { loadGame, onChange } from '../lib/games';
+import { afterPendingChanges, lastChange, loadAfterChanges, loadGame, onChange } from '../lib/games';
 import { GAME_MESSAGES, editableParts, gameStatus, type Game, type GameSettings, type GameStatus } from '../lib/gameRules';
 import { INVITE_MESSAGES } from '../lib/inviteRules';
-import { loadWholeGame, saveGame, type GameParts } from '../lib/lastState';
-import { SAVED, loadOrSaved } from '../lib/saved';
+import { loadWholeGame, saveGame, type GameParts, type WholeGame } from '../lib/lastState';
+import { SAVED, loadOrSaved, savedAfter } from '../lib/saved';
 import { BoardSection } from './BoardSection';
 import { ConfirmationRequests, useOpenRequests } from './ConfirmationRequests';
 import { CopiedNotice } from './CopyGame';
@@ -359,7 +359,8 @@ function useSaveOnChange(gameId: string, userId: string) {
 
 /**
  * Lädt alles für die Spielseite, ohne Netz den gespeicherten Stand (#40); `reload` lädt neu, `onMissing` folgt, wenn man
- * das Spiel nicht (mehr) sehen darf.
+ * das Spiel nicht (mehr) sehen darf. Steht das Spiel schon da, etwa nach „Spiel starten“, ersetzt es kein Stand von vor
+ * einer eigenen Änderung (Issue 166).
  */
 function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
   const [game, setGame] = useState<Game | null>(null);
@@ -368,25 +369,45 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
   const [loadedFor, setLoadedFor] = useState<Game | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = game !== null;
+  }, [game]);
+
+  function show(whole: WholeGame | null, failed: string | null) {
+    setGame(whole?.game ?? null);
+    setLoaded(whole?.parts ?? null);
+    setLoadedFor(whole?.game ?? null);
+    // Ein Spiel, das es nicht (mehr) gibt oder das man nicht sehen darf, führt zurück zu „Meine Spiele“.
+    if (!whole && !failed) onMissing();
+    setError(failed);
+  }
 
   useEffect(() => {
     let active = true;
-    void loadOrSaved(SAVED.game(gameId), () => loadWholeGame(gameId, userId), ({ data, error: failed, late }) => {
+    const reloading = shown.current;
+    const loadAll = () => loadWholeGame(gameId, userId);
+    const load = reloading ? () => loadAfterChanges(loadAll) : loadAll;
+    let savedShown = false;
+    void loadOrSaved(SAVED.game(gameId), load, ({ data, error: failed, old, late }) => {
       if (!active) return;
-      // Die Seite steht schon da: Sie lädt ihre Teile selbst neu, damit Eingetipptes und offene Fenster bleiben.
-      if (late && data) return reloadOpenPages();
-      setGame(data?.game ?? null);
-      setLoaded(data?.parts ?? null);
-      setLoadedFor(data?.game ?? null);
-      // Ein Spiel, das es nicht (mehr) gibt oder das man nicht sehen darf, führt zurück zu „Meine Spiele“.
-      if (!data && !failed) onMissing();
-      setError(failed);
+      // Ein gespeicherter Stand von vor der letzten Änderung ersetzt das offene Spiel nicht. Die Anzeige bleibt dann, bis die
+      // Antwort doch noch kommt oder die Seite beim nächsten Netz selbst nachsieht (`useStatusWhileAway`).
+      if (old && reloading && !savedAfter(SAVED.game(gameId), lastChange())) return;
+      // Zu sehen ist schon der gespeicherte Stand: Die Seite lädt ihre Teile selbst neu, damit Eingetipptes und offene
+      // Fenster bleiben.
+      if (late && data && savedShown) return reloadOpenPages();
+      savedShown = old;
+      show(data, failed);
+      // Ist noch eine Änderung unterwegs, kommt ihre Antwort auf der alten Seite an. Warten hieße, dass eine hängende
+      // Antwort das laufende Spiel aufhält; stattdessen laden die Teile der neuen Seite nach, sobald sie gelungen ist.
+      if (reloading) afterPendingChanges(() => active && reloadOpenPages());
     });
     return () => {
       active = false;
     };
     // Nur bei einem anderen Spiel, „Nochmal versuchen“ oder nach Start und Ende neu laden.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- onMissing ändert sich bei jedem Zeichnen, lädt aber nichts Neues
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- show ändert sich bei jedem Zeichnen, tut aber immer dasselbe
   }, [gameId, attempt]);
 
   const reload = () => setAttempt((count) => count + 1);
