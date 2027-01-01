@@ -51,6 +51,8 @@ export async function loadBoard(gameId: string, userId: string): Promise<{ cells
 /** Ablehnungen der Datenbank mit eigenem Satz in der App. */
 const REFUSALS: Refusals = {
   ends_on_passed: () => PLAY_MESSAGES.endDatePassed,
+  // Ein anderes Gerät hat inzwischen ein Feld geleert (Issue 185, V104).
+  cells_missing: () => PLAY_MESSAGES.cellsMissing,
   // Etwa nach Mitternacht auf einer noch offenen Seite.
   game_ended: () => PLAY_MESSAGES.gameOver,
   already_done: () => PLAY_MESSAGES.alreadyDone,

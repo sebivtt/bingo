@@ -11,8 +11,9 @@ import {
 } from '../lib/boardRules';
 import { PROOF_TYPE_LABELS, toggleProofType, type ProofType } from '../lib/gameRules';
 import { canCheckHere } from '../lib/playRules';
-import { correctTask, deleteTask, saveTask } from '../lib/tasks';
+import { changedFields, correctTask, deleteTask, saveTask } from '../lib/tasks';
 import { CardTitle, cardTitleIds, openCard } from './CardTitle';
+import { useClosed, useHeldPage } from './useHeldPage';
 
 /**
  * Was das Fenster erlaubt: vor dem Start alles (`fill`), nach dem Start nur Text und Stichwort (`correct`, BRT-05),
@@ -37,8 +38,10 @@ type Props = Board & {
   // `late` heißt bei allen dreien: Die Antwort kam erst, nachdem dieses Fenster geschlossen war (Issue 76).
   /** Gespeichert; `next` heißt „Speichern und weiter“. */
   onSaved: (task: Task, next: boolean, late: boolean) => void;
-  /** Geleert; `outdated`: Das Feld war schon vorher leer, das Brett hier ist also veraltet. */
-  onCleared: (id: string, outdated: boolean, late: boolean) => void;
+  /** „Speichern“, ohne dass etwas geändert war: Gespeichert ist nichts (Issue 185, S171). */
+  onUnchanged: (next: boolean) => void;
+  /** Geleert; `place`: wo die Aufgabe zuletzt lag, `null`, wenn sie schon weg war. Dann ist das Brett hier veraltet. */
+  onCleared: (id: string, place: Pick<Task, 'row' | 'column'> | null, late: boolean) => void;
   /** Speichern oder Leeren ist gescheitert; ist das Fenster noch offen, bleibt es das, mit der Meldung. */
   onFailed: (message: string, late: boolean) => void;
   /** Irgendein Feld wird noch gespeichert; Tauschen wartet so lange (Issue 76). */
@@ -55,13 +58,16 @@ export function CellDialog(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const reading = props.mode === 'read';
   const edited = useEditedTask(props);
+  useHeldPage('window');
+  useHeldPage('input', !reading);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog || dialog.open) return;
     if (reading) openCard(dialog);
     else dialog.showModal();
   }, [reading]);
-  const number = cellNumber(props.cell, props.size);
+  // Wird das Brett dahinter kleiner, heißt das Fenster weiter wie beim Öffnen.
+  const [number] = useState(() => cellNumber(props.cell, props.size));
 
   return (
     <dialog
@@ -131,18 +137,6 @@ function useEditedTask({ task, tasks, lateAnswer }: Props): { id: string; task: 
   return { id, task: tasks.find((entry) => entry.id === id) ?? edited };
 }
 
-/** Ob dieses Fenster inzwischen geschlossen ist, auch wenn dasselbe Feld wieder offen ist. */
-function useClosed() {
-  const closed = useRef(false);
-  useEffect(() => {
-    closed.current = false;
-    return () => {
-      closed.current = true;
-    };
-  }, []);
-  return closed;
-}
-
 /** `task` und `taskId` aus `useEditedTask`. */
 type FormProps = Props & { taskId: string };
 
@@ -166,12 +160,10 @@ function useTaskForm(props: FormProps) {
       return;
     }
     // Bis 5×5 bleibt ein früher eingegebenes Stichwort unberührt, falls das Brett wieder größer wird.
-    const input = { text: checked.text, keyword: needsKeyword(size) ? checked.keyword : (task?.keyword ?? null) };
+    const input = { text: checked.text, keyword: needsKeyword(size) ? checked.keyword : (task?.keyword ?? null), proofTypes };
+    if (task && Object.keys(changedFields(task, input)).length === 0) return props.onUnchanged(next);
     onBusy(true);
-    const result =
-      mode === 'correct'
-        ? await correctTask(id, input)
-        : await saveTask(props.gameId, cell, id, task === undefined, { ...input, proofTypes });
+    const result = task && mode === 'correct' ? await correctTask(task, input) : await saveTask(props.gameId, cell, id, task, input);
     onBusy(false);
     if (result.task) props.onSaved(result.task, next, closed.current);
     else fail(result.error ?? '');
@@ -179,10 +171,10 @@ function useTaskForm(props: FormProps) {
 
   async function clear() {
     onBusy(true);
-    const { error, alreadyGone } = await deleteTask(props.gameId, id);
+    const { error, place } = await deleteTask(props.gameId, id);
     onBusy(false);
     if (error) fail(error);
-    else props.onCleared(id, alreadyGone, closed.current);
+    else props.onCleared(id, place, closed.current);
   }
 
   return { ...inputs, message, save, clear };

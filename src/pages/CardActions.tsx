@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { uncheckQuestion } from '../lib/playRules';
+import { useClosed } from './useHeldPage';
 
 /** Eine Aktion, die speichert: liefert die Meldung oder `null`, wenn alles geklappt hat. */
 export type SaveAction = () => Promise<string | null>;
 
-/** Führt eine Aktion mit Meldung aus, z. B. „Erledigt“ oder „Bestätigen“; ein zweiter Tipp währenddessen zählt nicht. */
-export function useAction() {
+/**
+ * Führt eine Aktion mit Meldung aus, z. B. „Erledigt“ oder „Bestätigen“; ein zweiter Tipp währenddessen zählt nicht.
+ * `onFailedLate` bekommt die Meldung, wenn der Baustein bis dahin weg ist und sie selbst nicht mehr zeigen kann (Issue 177).
+ */
+export function useAction(onFailedLate?: (message: string) => void) {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const closed = useClosed();
   async function act(action: SaveAction) {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -18,6 +23,7 @@ export function useAction() {
     inFlight.current = false;
     setBusy(false);
     setMessage(error);
+    if (error && closed.current) onFailedLate?.(error);
   }
   return { message, busy, act };
 }

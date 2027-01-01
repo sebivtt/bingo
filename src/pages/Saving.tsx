@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { MESSAGES } from '../lib/auth';
-import { loadBoard } from '../lib/boards';
 import type { BoardCell } from '../lib/playRules';
 import { downloadToDevice, fileLoader, shareFiles, type Progress } from '../lib/saving';
 import {
@@ -92,26 +91,15 @@ export function SaveButton({ path }: { path: string }) {
 }
 
 type OwnProps = {
-  gameId: string;
-  userId: string;
   /** Das eigene Brett, wie die Spielseite es zeigt. */
   cells: BoardCell[];
+  /** Sieht nach, was inzwischen auf einem anderen Gerät dazukam oder wegfiel; ohne Netz kommt die Meldung beim Sichern. */
+  onRefresh: () => Promise<unknown>;
 };
 
-/** Die eigenen Fotos und Videos; `refresh` sieht nach, was inzwischen auf einem anderen Gerät dazukam oder wegfiel. */
-function useOwnFiles({ gameId, userId, cells }: OwnProps) {
-  const [newer, setNewer] = useState<{ than: BoardCell[]; cells: BoardCell[] } | null>(null);
-  const refresh = async () => {
-    const result = await loadBoard(gameId, userId);
-    // Ohne Netz bleibt der gezeigte Stand; die Meldung kommt beim Sichern.
-    if (!result.error) setNewer({ than: cells, cells: result.cells });
-  };
-  return { files: ownFiles(newer?.than === cells ? newer.cells : cells), refresh };
-}
-
 /** „Meine Fotos und Videos sichern“ in Paketen zu je 20 (S62, V50); ohne eigene fehlt der Knopf (G43). */
-export function SaveOwn(props: OwnProps) {
-  const { files, refresh } = useOwnFiles(props);
+export function SaveOwn({ cells, onRefresh }: OwnProps) {
+  const files = ownFiles(cells);
   const [open, setOpen] = useState(false);
   const { message, busy, status, act, save } = useSaving();
   if (files.length === 0) return null;
@@ -122,7 +110,7 @@ export function SaveOwn(props: OwnProps) {
     const line = ({ done }: Progress) => loadingPack(number, done, paths.length);
     const error = await save({ paths, names, button: `Paket ${number} sichern`, failed, loading: line });
     // Vielleicht hat der Ersteller inzwischen etwas entfernt; dann klappt es beim nächsten Tipp ohne dieses.
-    if (error === failed) await refresh();
+    if (error === failed) await onRefresh();
     return error;
   };
 
@@ -134,7 +122,7 @@ export function SaveOwn(props: OwnProps) {
         aria-expanded={open}
         onClick={() => {
           setOpen(!open);
-          if (!open) void refresh();
+          if (!open) void onRefresh();
         }}
       >
         Meine Fotos und Videos sichern

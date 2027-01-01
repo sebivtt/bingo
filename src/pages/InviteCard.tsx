@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { MESSAGES } from '../lib/auth';
+import type { Game } from '../lib/gameRules';
+import type { GameStore } from '../lib/gameStore';
 import { INVITE_MESSAGES, inviteLink, shareText } from '../lib/inviteRules';
 import { loadInviteCode } from '../lib/invites';
 import { PLAYER_MESSAGES, renewInvite } from '../lib/players';
 import { Eyebrow } from './Layout';
+import { useClosed } from './useHeldPage';
 
-type InviteCardProps = { gameId: string; code: string; title: string; onRenewed: (code: string) => void };
+type InviteCardProps = { game: Game; code: string; store: GameStore };
 
 /**
  * „Mitspieler einladen“ im eigenen Spiel (Issue #36, E1): Code für die App, „Einladen“ öffnet das Teilen-Menü des
@@ -14,7 +17,7 @@ type InviteCardProps = { gameId: string; code: string; title: string; onRenewed:
  * Jede Aktion zeigt nur ihr eigenes Ergebnis (Prüfung, Befund 7). „Link erneuern“ (Issue #37, M6) macht nach einer
  * Rückfrage alten Link und alten Code ungültig; der neue Code steht danach sofort da.
  */
-export function InviteCard({ gameId, code, title, onRenewed }: InviteCardProps) {
+export function InviteCard({ game, code, store }: InviteCardProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const link = inviteLink(window.location.origin, code);
@@ -24,7 +27,7 @@ export function InviteCard({ gameId, code, title, onRenewed }: InviteCardProps) 
     setMessage(null);
     setNotice(null);
     try {
-      await navigator.share({ text: shareText(title, link, code) });
+      await navigator.share({ text: shareText(game.title, link, code) });
     } catch (error) {
       // Schließt jemand das Teilen-Menü ohne zu teilen, ist das kein Fehler.
       if (!(error instanceof DOMException && error.name === 'AbortError')) setMessage(MESSAGES.failed);
@@ -65,7 +68,7 @@ export function InviteCard({ gameId, code, title, onRenewed }: InviteCardProps) 
             {message}
           </p>
         )}
-        <RenewInvite gameId={gameId} code={code} onRenewed={onRenewed} />
+        <RenewInvite gameId={game.id} code={code} store={store} />
       </section>
     </>
   );
@@ -77,9 +80,10 @@ export function InviteCard({ gameId, code, title, onRenewed }: InviteCardProps) 
  * gilt schon der neue Code, und der alte darf nicht mehr zum Teilen dastehen (Prüfung, B3). Während die Anfrage läuft,
  * ist der Knopf gesperrt, damit ein zweiter Tipp nicht gleich wieder einen neuen Code macht.
  */
-function RenewInvite({ gameId, code, onRenewed }: { gameId: string; code: string; onRenewed: (code: string) => void }) {
+function RenewInvite({ gameId, code, store }: { gameId: string; code: string; store: GameStore }) {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const closed = useClosed();
 
   async function renew() {
     if (!window.confirm(PLAYER_MESSAGES.confirmRenew)) return;
@@ -88,8 +92,13 @@ function RenewInvite({ gameId, code, onRenewed }: { gameId: string; code: string
     const renewed = await renewInvite(gameId);
     const current = renewed.code ? renewed : await loadInviteCode(gameId);
     setBusy(false);
-    if (current.code && current.code !== code) onRenewed(current.code);
-    else setMessage(renewed.error ?? MESSAGES.failed);
+    if (current.code && current.code !== code) {
+      store.change((parts) => ({ ...parts, inviteCode: current.code }));
+      return;
+    }
+    const failed = renewed.error ?? MESSAGES.failed;
+    setMessage(failed);
+    if (closed.current) store.failedLate(failed);
   }
 
   return (

@@ -1,49 +1,15 @@
-import { useRef, useState } from 'react';
 import type { Game } from '../lib/gameRules';
+import type { GameStore } from '../lib/gameStore';
 import {
   PLAYER_MESSAGES,
   confirmRemoveText,
   leaveGame,
-  loadPlayers,
   readmitPlayer,
   removePlayer,
   type ListedPlayer,
 } from '../lib/players';
 import { ActionMessage, useAction } from './CardActions';
 import { Eyebrow } from './Layout';
-
-/** Ändert die Liste der Mitspieler, die Spielseite und Einstellungen gemeinsam zeigen. */
-export type ChangePlayers = (change: (players: ListedPlayer[]) => ListedPlayer[]) => void;
-
-/**
- * Mitspieler und Entfernte für „Wer war dabei?“, die Liste „Mitspieler“ und das Verwalten; `refresh` lädt sie neu.
- * Eine Liste, die vor der letzten eigenen Änderung angefordert wurde, zeigte einen alten Stand (Issue 147): Sie wird
- * verworfen und neu geholt, damit auch ankommt, wer inzwischen beigetreten ist (G145).
- */
-export function usePlayers(gameId: string, initial: ListedPlayer[]) {
-  const [players, setPlayers] = useState(initial);
-  // Nur die Antwort auf die letzte Anfrage zählt, wie bei der Rangliste.
-  const latest = useRef(0);
-  const changes = useRef(0);
-
-  async function refresh(): Promise<void> {
-    latest.current += 1;
-    const current = latest.current;
-    const before = changes.current;
-    const result = await loadPlayers(gameId);
-    // Scheitert das, bleibt der letzte Stand; wer nicht mehr dabei ist, den lehnt die Datenbank ab (V31).
-    if (current !== latest.current || result.error) return;
-    if (before !== changes.current) return refresh();
-    setPlayers(result.players);
-  }
-
-  const change: ChangePlayers = (apply) => {
-    changes.current += 1;
-    setPlayers(apply);
-  };
-
-  return { players, change, refresh };
-}
 
 type ListProps = {
   label: 'Mitspieler' | 'Entfernt';
@@ -95,38 +61,41 @@ type ManageProps = {
   game: Game;
   /** Mitspieler und Entfernte. */
   players: ListedPlayer[];
-  onPlayers: ChangePlayers;
-  /** Jemand ist nicht mehr dabei; nach dem Start lädt dann alles neu (#7, S19). */
-  onRemoved: () => void;
+  store: GameStore;
 };
 
 /**
  * „Mitspieler“ in den Einstellungen (Issue #37), nur für den Ersteller und bis zum Spielende (V12): Er entfernt mit
  * Rückfrage und lässt unter „Entfernt“ wieder zu. Er selbst fehlt, weil er bei sich nichts tun kann (V9). Was die
- * Datenbank ablehnt (z. B. ohne Netz, G5), ändert die Liste nicht und kommt als Meldung.
+ * Datenbank ablehnt (z. B. ohne Netz, G5), ändert die Liste nicht und kommt als Meldung; sind die Einstellungen bis dahin
+ * weg, weil das laufende Spiel erschien, steht sie oben im Spiel (Issue 177).
  */
-export function ManagePlayers({ game, players, onPlayers, onRemoved }: ManageProps) {
-  const { message, busy, act } = useAction();
+export function ManagePlayers({ game, players, store }: ManageProps) {
+  const { message, busy, act } = useAction(store.failedLate);
   const listed = players.filter((player) => !player.removed && player.userId !== game.creatorId);
   const removed = players.filter((player) => player.removed);
   if (listed.length + removed.length === 0) return null;
 
+  const change = (apply: (players: ListedPlayer[]) => ListedPlayer[]) =>
+    store.change((parts) => ({ ...parts, players: apply(parts.players) }));
   const without = (current: ListedPlayer[], player: ListedPlayer) => current.filter((other) => other.userId !== player.userId);
   function remove(player: ListedPlayer) {
     if (!window.confirm(confirmRemoveText(player.name))) return;
     void act(async () => {
       const { error, alreadyGone } = await removePlayer(game.id, player.userId);
       // Schon selbst ausgetreten: nur aus der Liste nehmen, nicht unter „Entfernt“ (Prüfung, B2).
-      if (alreadyGone) onPlayers((current) => without(current, player));
-      else if (!error) onPlayers((current) => [...without(current, player), { ...player, removed: true }]);
-      if (game.startedAt !== null && (alreadyGone || !error)) onRemoved();
+      if (alreadyGone) change((current) => without(current, player));
+      else if (!error) change((current) => [...without(current, player), { ...player, removed: true }]);
+      // Rangliste und Verlauf ändern sich mit (#7, S19).
+      if (game.startedAt !== null && (alreadyGone || !error)) void store.load();
       return error;
     });
   }
   function readmit(player: ListedPlayer) {
     void act(async () => {
       const error = await readmitPlayer(game.id, player.userId);
-      if (!error) onPlayers((current) => without(current, player));
+      // Ist die Person über ein anderes Gerät schon wieder dabei, bleibt sie in der Liste (Issue 185, S169).
+      if (!error) change((current) => current.filter((other) => !other.removed || other.userId !== player.userId));
       return error;
     });
   }

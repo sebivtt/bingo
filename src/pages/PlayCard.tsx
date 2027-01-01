@@ -8,6 +8,7 @@ import { CheckButton, UncheckButton, type SaveAction } from './CardActions';
 import { ConfirmationCard, type ConfirmationActions } from './ConfirmationCard';
 import { OtherPhotoCard, OwnPhotoCard, type PhotoActions } from './PhotoCard';
 import { WaitingCard } from './Waiting';
+import { useHeldPage } from './useHeldPage';
 
 /** Was man auf der Karte darf: auf dem eigenen Brett spielen, ein fremdes nur lesen (S7), nach dem Ende nichts (V15). */
 export type CardMode = 'play' | 'ended' | 'other';
@@ -44,6 +45,7 @@ type Props = {
  */
 export function PlayCard(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  useHeldPage('window');
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) openCard(dialog);

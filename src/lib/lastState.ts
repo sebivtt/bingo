@@ -6,6 +6,7 @@ import type { OpenRequest } from './confirmationRules';
 import { loadNewBingos, loadOpenRequests, type Visit } from './confirmations';
 import { loadDeadline, loadDeadlines, type Deadlines } from './expiry';
 import { loadFeed, type FeedPage } from './feed';
+import { FEED_PAGE } from './feedRules';
 import type { Game } from './gameRules';
 import { listGames, loadGame, run } from './games';
 import { loadInviteCode } from './invites';
@@ -118,12 +119,26 @@ async function afterSending<T>(gameId: string, load: () => Promise<Result<T>>): 
 /**
  * Lädt alles für die Spielseite zusammen, damit sie erst erscheint, wenn alles da ist; sonst gäbe es ohne Netz mehrere
  * Meldungen auf einmal. Ohne `data` und ohne Fehler gibt es das Spiel nicht (mehr), oder man darf es nicht sehen.
+ * `feedAmount`: so viele Einträge des Verlaufs.
  */
-export function loadWholeGame(gameId: string, userId: string): Promise<Result<WholeGame>> {
-  return afterSending(gameId, () => loadWholeGameOnce(gameId, userId));
+export function loadWholeGame(gameId: string, userId: string, feedAmount = FEED_PAGE): Promise<Result<WholeGame>> {
+  return afterSending(gameId, async () => {
+    const result = await loadWholeGameOnce(gameId, userId, feedAmount);
+    return result.data && isMixed(result.data, userId) ? loadWholeGameOnce(gameId, userId, feedAmount) : result;
+  });
 }
 
-async function loadWholeGameOnce(gameId: string, userId: string): Promise<Result<WholeGame>> {
+/**
+ * Ob das Spiel startete, während seine Teile unterwegs waren (Issue 188, V106): Reißt das Netz dabei kurz ab, holt
+ * Supabase einzelne Teile von selbst noch einmal, und der Rest ist noch von vor dem Start.
+ */
+function isMixed({ game, parts }: WholeGame, userId: string): boolean {
+  if (game.startedAt !== null) return parts.standings.length === 0 || (parts.tasks.length > 0 && parts.cells.length === 0);
+  const tasksHidden = game.creatorId !== userId && !game.tasksVisibleBeforeStart;
+  return parts.cells.length > 0 || parts.standings.length > 0 || (tasksHidden && parts.tasks.length > 0);
+}
+
+async function loadWholeGameOnce(gameId: string, userId: string, feedAmount: number): Promise<Result<WholeGame>> {
   const [result, tasks, board, invite, players, ranking, open, feed, expiry, notifications] = await Promise.all([
     loadGame(gameId),
     loadTasks(gameId),
@@ -132,7 +147,7 @@ async function loadWholeGameOnce(gameId: string, userId: string): Promise<Result
     loadPlayers(gameId),
     loadStandings(gameId),
     loadOpenRequests(gameId),
-    loadFeed(gameId),
+    loadFeed(gameId, null, feedAmount),
     loadDeadline(gameId),
     loadNotificationSettings(gameId),
   ]);

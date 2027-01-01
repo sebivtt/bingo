@@ -1,58 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { loadFeed, type FeedPage } from '../lib/feed';
+import { useState, type ReactNode } from 'react';
+import type { FeedPage } from '../lib/feed';
 import { expiredLabel } from '../lib/expiryRules';
-import { FEED_MESSAGES, FEED_PAGE, feedLine, feedTime, refreshAmount, type FeedEntry } from '../lib/feedRules';
+import { FEED_MESSAGES, feedLine, feedTime, type FeedEntry } from '../lib/feedRules';
 import { photoLabel } from '../lib/photoRules';
 import { ActionMessage, useAction } from './CardActions';
 import { Photo, PhotoViewer, usePhotoLinks, type LinkOf } from './Photo';
 import { VideoButton, filesOfVideo } from './Video';
-
-/**
- * Hält den Verlauf; `refresh` lädt ihn neu (nach einem eigenen Haken und beim Zurückkehren in die App), so weit er schon
- * aufgeklappt war. Scheitert das, bleibt der letzte Stand; die Meldung zeigt das Brett, wie bei der Rangliste. `more`
- * hängt die nächsten Einträge an und liefert die Meldung selbst. Überschneiden sich beide, lädt der Verlauf noch einmal
- * im Ganzen, damit weder der neue Haken noch die älteren Einträge fehlen.
- */
-export function useFeed(gameId: string, initial: FeedPage) {
-  const [page, setPage] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
-  // Nur die Antwort auf das letzte Neuladen zählt, wie bei der Rangliste.
-  const latest = useRef(0);
-  // Zählt jedes neu geladene Stück; daran sieht `more`, ob seine Einträge noch unter die gezeigten passen.
-  const reloaded = useRef(0);
-  /** So viele Einträge sollen zu sehen sein. */
-  const wanted = useRef(initial.entries.length);
-
-  async function refresh(): Promise<void> {
-    latest.current += 1;
-    const current = latest.current;
-    const amount = refreshAmount(wanted.current);
-    const result = await loadFeed(gameId, null, amount);
-    if (current !== latest.current) return;
-    setError(result.error);
-    if (result.error) return;
-    // Inzwischen kam „Mehr laden“ dazu.
-    if (refreshAmount(wanted.current) > amount) return refresh();
-    reloaded.current += 1;
-    wanted.current = result.page.entries.length;
-    setPage(result.page);
-  }
-
-  async function more(): Promise<string | null> {
-    const before = reloaded.current;
-    const result = await loadFeed(gameId, page.entries.at(-1));
-    if (result.error) return result.error;
-    wanted.current += FEED_PAGE;
-    if (before === reloaded.current) {
-      setPage({ entries: [...page.entries, ...result.page.entries], more: result.page.more });
-    } else {
-      await refresh();
-    }
-    return null;
-  }
-
-  return { page, error, refresh, more };
-}
 
 /** Die Dateien, für die ein Eintrag Links braucht. */
 function filesOfEntry({ photo, seconds }: FeedEntry): string[] {
@@ -62,6 +15,7 @@ function filesOfEntry({ photo, seconds }: FeedEntry): string[] {
 
 type Props = {
   page: FeedPage;
+  /** „Mehr laden“; liefert die Meldung oder `null`. */
   onMore: () => Promise<string | null>;
   /** Steht über den Einträgen: „Meine Fotos und Videos sichern“ (#42). */
   children?: ReactNode;
