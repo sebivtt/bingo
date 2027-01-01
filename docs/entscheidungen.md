@@ -1017,3 +1017,11 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 2. **Bis das Brett neu geladen ist, bleibt das Fenster offen,** höchstens 5 Sekunden. „Speichern und weiter“ öffnet das nächste Feld erst danach; sonst ginge es womöglich mit einer Aufgabe auf, die dort nicht mehr steht.
 3. **Scheitert das Neuladen, geht das Fenster zu, auch bei „Speichern und weiter“.** Gespeichert ist schon; das Brett zeigt die Aufgabe mit dem neuen Text so lange auf dem alten Feld und dazu „Keine Verbindung …“. Ist das Netz zurück, stimmt es von selbst.
 4. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Lud das Brett bei langsamem Netz zwischen „Speichern“ und der Antwort neu, konnte ein belegtes Feld wieder leer aussehen. M2 (mittel): Speicherte man während des Nachladens ein anderes Feld, zeigte es danach wieder den alten Text. Beide behoben. G1 (gering): Was man nach „Speichern“ im noch offenen Fenster weitertippt, geht verloren. Das bleibt wie bisher: Gespeichert wird der Stand beim Antippen. G2 (gering): Zwei Wartezeiten im Test zu G163 wurden mit der Korrektur länger; geprüft wird dasselbe.
+
+## 2027-01-01 Überflüssiger Text beim eigenen Konto bleibt möglich (#163)
+
+Frage, Möglichkeiten und Antwort im Issue #163. Wer sich technisch auskennt, kann an der App vorbei beim eigenen Konto beliebigen Text ablegen (Zusatzangaben, `auth.users.raw_user_meta_data`). Bingo zeigt ihn nie an und braucht ihn nicht.
+
+### Von Sebastian entschieden
+
+1. **Es bleibt, wie es ist; die Datenbank lehnt diesen Text nicht ab** („So lassen“, 01.01.2027, Chat; Protokoll im Issue). Grund: Der Anmeldedienst von Supabase schreibt in dasselbe Feld eigene Angaben. Eine zu strenge Regel könnte kurz vor dem Urlaub das Anmelden für alle stören, und der Nutzen ist klein: Betroffen ist nur das eigene Konto, andere sehen den Text über die App nicht, und niemand kommt dadurch in ein fremdes Konto. Übrig bleibt, dass jemand absichtlich eigene Angaben oder viel Text bei sich ablegen könnte. Anders als bei Telefonnummern (#96) gibt es deshalb keine weitere Regel in `auth.users`.
