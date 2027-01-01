@@ -8,6 +8,7 @@ import { notSending } from '../lib/queue';
 import type { EvidenceFile } from '../lib/queueStore';
 import { prepareVideo } from '../lib/videoFile';
 import type { EvidenceSource, PhotoActions, Upload } from './PhotoCard';
+import { useClosed } from './useHeldPage';
 import type { Submit } from './useSubmit';
 
 type Options = {
@@ -25,6 +26,8 @@ type Options = {
   onDone: (taskId: string) => void;
   /** Fremdes Brett: Der Stand hier ist veraltet (G22), neu laden; das eigene lädt von selbst (`gameStore`). */
   onStale?: () => void;
+  /** Bekommt die Meldung, wenn sich die Seite während des Hochladens neu aufgebaut hat (Issue 185). */
+  onFailedLate?: (message: string) => void;
 };
 
 /** Macht aus der Auswahl eine Datei zum Hochladen, ohne Ortsangaben; oder die Meldung, warum das nicht geht. */
@@ -70,11 +73,17 @@ function useSave({ gameId, ownerId, tasks, cells, send }: SaveOptions, change: (
  * Hochladen, Ersetzen und Löschen von Fotos und Videos auf einem Brett (Issues #9, #10). Das Hochladen gehört zum Brett, nicht zur Karte:
  * Schließt man sie, läuft es weiter, und eine Meldung geht nicht verloren (G20).
  */
-export function usePhotos({ gameId, ownerId, ended, tasks, cells, send, onCells, onDone, onStale }: Options) {
+export function usePhotos({ gameId, ownerId, ended, tasks, cells, send, onCells, onDone, onStale, onFailedLate }: Options) {
+  const pageClosed = useClosed();
   const [uploads, setUploads] = useState<Record<string, Upload>>({});
   const change = (taskId: string, fields: Partial<BoardCell>) =>
     onCells((current) => current.map((cell) => (cell.taskId === taskId ? { ...cell, ...fields } : cell)));
   const setUpload = (taskId: string, upload: Upload) => setUploads((current) => ({ ...current, [taskId]: upload }));
+
+  /** Gibt es dieses Brett nicht mehr, zeigt auch niemand mehr seine Meldungen. */
+  const failed = (taskId: string, error: string) => {
+    if (pageClosed.current) onFailedLate?.(`${tasks.find(({ id }) => id === taskId)?.text}: ${error}`);
+  };
 
   const save = useSave({ gameId, ownerId, tasks, cells, send }, change);
 
@@ -91,9 +100,10 @@ export function usePhotos({ gameId, ownerId, ended, tasks, cells, send, onCells,
     const error = await save(cell, phoneTime, evidence, (percent) => {
       if (noun === 'Video') setUpload(taskId, { noun, busy: true, message: null, percent });
     });
-    const failed = 'video' in source ? { ...source, phoneTime } : kept;
-    setUpload(taskId, { noun, busy: false, message: error, retry: error ? failed : undefined });
+    const retry = 'video' in source ? { ...source, phoneTime } : kept;
+    setUpload(taskId, { noun, busy: false, message: error, retry: error ? retry : undefined });
     if (!error) onDone(taskId);
+    else failed(taskId, error);
   }
 
   async function remove(cell: BoardCell): Promise<string | null> {

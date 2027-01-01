@@ -88,19 +88,26 @@ function messageAfter(
 function useReport(store: GameStore) {
   // Beim Verlassen sieht `saveTyped` nach einer Ablehnung selbst nach; sonst fragte die Seite zweimal (Prüfung zu Issue 152, M1).
   const leaving = useRef(false);
+  const refused = useRef(false);
   const closed = useClosed();
   return {
     report(change: Partial<GameSettings>, { stored, error, answered }: Awaited<ReturnType<typeof saveOrLookUp>>) {
       // Nach dem Nachsehen lädt die Spielseite selbst neu; sie merkt dann auch, wenn das Spiel inzwischen gestartet ist.
       if (stored && answered) store.changeGame(stored, change);
-      if (error !== null && answered && !leaving.current) announceChange();
+      if (error !== null && answered) {
+        if (leaving.current) refused.current = true;
+        else announceChange();
+      }
       if (error && closed.current) store.failedLate(error);
     },
-    async whileLeaving<T>(action: () => Promise<T>): Promise<T> {
+    async whileLeaving(action: () => Promise<Outcome>): Promise<Outcome> {
       leaving.current = true;
-      const result = await action();
+      refused.current = false;
+      const outcome = await action();
       leaving.current = false;
-      return result;
+      // Weder vorbei noch gelöscht: Dann lehnte die Datenbank aus einem anderen Grund ab, etwa weil das Spiel schon läuft.
+      if (refused.current && outcome === 'failed') announceChange();
+      return outcome;
     },
   };
 }
@@ -220,7 +227,12 @@ export function useAutoSave(game: Game, store: GameStore) {
    * Gibt es das Spiel nicht mehr, bleiben Feld und Meldung, wie sie sind; zu sehen sind sie nur nach „Als Vorlage
    * kopieren“ (Issue 152, G152).
    */
-  const saveTyped = (): Promise<Outcome> => whileLeaving(saveAndCheck);
+  async function saveTyped(): Promise<Outcome> {
+    const outcome = await whileLeaving(saveAndCheck);
+    // Safari verlässt das Titelfeld beim Antippen von „Zurück“ nicht immer; sonst wartete die Seite nach dem Start ewig.
+    setTyping(false);
+    return outcome;
+  }
 
   async function saveAndCheck(): Promise<Outcome> {
     const before = rejections();

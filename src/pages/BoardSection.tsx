@@ -26,6 +26,7 @@ import { Eyebrow } from './Layout';
 import { OwnBoard } from './PlaySection';
 import { ProofIcons } from './ProofIcons';
 import { StartGame } from './StartGame';
+import { useClosed } from './useHeldPage';
 
 type Props = {
   game: Game;
@@ -72,6 +73,8 @@ type Board = {
   reload?: () => Promise<boolean>;
   size: number;
   freeCell: boolean;
+  /** Nach dem Start: bekommt die Meldung, wenn sich die Seite inzwischen neu aufgebaut hat (Issue 185). */
+  onFailedLate?: (message: string) => void;
 };
 
 type LateFailure = { cell: Cell; text: string; seen: boolean };
@@ -83,15 +86,18 @@ const sameCell = (a: Cell, b: Cell) => a.row === b.row && a.column === b.column;
  * Felds am Brett. Sie bleibt, bis dieses Feld gespeichert ist oder eine andere Änderung am Brett gelingt, bei der man sie
  * schon sehen konnte: Hinter einem offenen Fenster oder den Einstellungen steht sie verdeckt.
  */
-function useLateFailures(size: number, freeCell: boolean) {
+function useLateFailures({ size, freeCell, onFailedLate }: Board) {
+  const pageClosed = useClosed();
   const [failures, setFailures] = useState<LateFailure[]>([]);
   return {
     // Ein Feld, das es nicht mehr gibt, hat auch keine Nummer mehr (Issue 185, G177).
     messages: failures
       .filter(({ cell, text }) => text === CELL_GONE || taskCells(size, freeCell).some((entry) => sameCell(entry, cell)))
       .map(({ cell, text }) => (text === CELL_GONE ? text : `Feld ${cellNumber(cell, size)}: ${text}`)),
-    add: (cell: Cell, text: string) =>
-      setFailures((current) => [...current.filter((entry) => !sameCell(entry.cell, cell)), { cell, text, seen: false }]),
+    add: (cell: Cell, text: string) => {
+      if (pageClosed.current) onFailedLate?.(`Feld ${cellNumber(cell, size)}: ${text}`);
+      setFailures((current) => [...current.filter((entry) => !sameCell(entry.cell, cell)), { cell, text, seen: false }]);
+    },
     /** Jemand tippt auf das Brett; was dort steht, war also zu sehen. */
     seen: () => setFailures((current) => current.map((entry) => ({ ...entry, seen: true }))),
     /** Eine Änderung ist gelungen, bei `cell` an diesem Feld. */
@@ -143,11 +149,12 @@ function useLateAnswers() {
  * Aufgaben so, wie sie auf dem eigenen Brett liegen. `late` heißt: Das Fenster, aus dem gespeichert wurde, ist schon
  * zu; dann bleibt, was jetzt offen ist (Issue 76).
  */
-export function useOpenCell({ tasks, setTasks, reload, size, freeCell }: Board, onlyFilled: boolean) {
+export function useOpenCell(board: Board, onlyFilled: boolean) {
+  const { tasks, setTasks, reload, size, freeCell } = board;
   const [open, setOpen] = useState<Cell | null>(null);
   const busyCells = useBusyCells();
   const latest = useLatest(tasks, size, freeCell);
-  const failures = useLateFailures(size, freeCell);
+  const failures = useLateFailures(board);
   const lateAnswers = useLateAnswers();
 
   const following = (cell: Cell) => cellAfter(cell, latest.current, onlyFilled);

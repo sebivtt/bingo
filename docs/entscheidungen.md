@@ -1093,6 +1093,6 @@ Für EIN-02, BRT-05 und SPL-02; die Anforderungen selbst ändern sich nicht. Kl�
 1. **Alle Teile der Spielseite lesen aus einem Stand, und geladen wird immer alles zusammen** (`src/lib/gameStore.ts`). Vorher hielt jeder Teil seine eigene Kopie, und immer wieder wurde eine vergessen. „Brett von Ben“ bleibt eine eigene Seite mit eigenem Stand.
 2. **Jeder Ladevorgang hat eine Nummer.** Eine ältere Antwort ersetzt nie eine neuere, und was vor einer eigenen Änderung gelesen wurde, wird noch einmal geladen.
 3. **Auch eine Ablehnung der Datenbank lässt die Seite nachsehen.** Sie heißt fast immer, dass sich anderswo etwas geändert hat.
-4. **Wechselt die Seite, weil das Spiel gestartet oder vorbei ist, wartet sie auf offene Fenster und einen angefangenen Text** (`src/lib/heldPage.ts`). Alles andere erscheint sofort dahinter.
+4. **Wechselt die Seite, weil das Spiel gestartet oder vorbei ist, wartet sie auf offene Fenster und einen angefangenen Text** (`src/lib/heldPage.ts`). Lehnt die Datenbank etwas in den Einstellungen ab, bleiben auch sie mit der Meldung offen, bis man sie schließt. Alles andere erscheint sofort dahinter.
 5. **Gespeichert wird nur, was sich gegenüber dem Öffnen des Fensters geändert hat,** je Angabe einzeln: Wer nur den Nachweis ändert, setzt den Text vom anderen Gerät nicht zurück.
 6. **Der Name in „Tom bereitet das Brett noch vor.“ kommt aus der Mitspielerliste** statt aus einer eigenen Abfrage.

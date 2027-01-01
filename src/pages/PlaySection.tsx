@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import { fullLines } from '../lib/bingoRules';
 import { cellNumber, isFreeCell, taskAt, type Cell, type Task } from '../lib/boardRules';
@@ -185,6 +185,8 @@ type BoardProps = {
    * weil Carla inzwischen bestätigt hat (#8, G16).
    */
   onStale?: () => void;
+  /** Eigenes Brett: Meldungen, die einen Neuaufbau der Seite überstehen sollen, etwa wenn das Spiel inzwischen vorbei ist. */
+  onFailedLate?: (message: string) => void;
 };
 
 const hasEnded = (game: Game) => gameStatus(game, new Date()) === 'ended';
@@ -311,7 +313,7 @@ function cardNames({ game, ownerId, userId, witnesses = [], ownerName = '–' }:
 
 /** Die Fotos dieses Bretts (#9); ein fertiges Hochladen schließt nur die Karte seines eigenen Felds. */
 function useBoardPhotos(
-  { game, ownerId, onStale }: BoardProps,
+  { game, ownerId, onStale, onFailedLate }: BoardProps,
   { placed, cells }: { placed: Task[]; cells: BoardCell[] },
   send: Submit,
   onCells: Parameters<typeof usePhotos>[0]['onCells'],
@@ -328,6 +330,7 @@ function useBoardPhotos(
     // Nach langem Hochladen kann inzwischen eine andere Karte offen sein; die bleibt.
     onDone: (taskId) => setOpen((current) => (current && taskAt(placed, current)?.id === taskId ? null : current)),
     onStale,
+    onFailedLate,
   });
 }
 
@@ -338,12 +341,28 @@ function useShownCells({ game, ownerId, userId, state }: BoardProps): BoardCell[
 }
 
 /** Meldungen zu gescheitertem Hochladen (#9, G20) und Korrigieren (Issue 76, G127), wenn das Fenster des Felds schon zu ist. */
-function LateMessages({ messages }: { messages: string[] }) {
+function LateMessages({ messages, onUnread }: { messages: string[]; onUnread?: (message: string) => void }) {
+  useCarryOver(messages, onUnread);
   return messages.map((message) => (
     <p key={message} className="message" role="alert">
       {message}
     </p>
   ));
+}
+
+/** Baut sich die Seite neu auf, stehen ungelesene Meldungen danach oben im Spiel (Issue 185). */
+function useCarryOver(messages: string[], carry?: (message: string) => void) {
+  const latest = useRef({ messages, carry });
+  useEffect(() => {
+    latest.current = { messages, carry };
+  });
+  useEffect(
+    () => () => {
+      const { messages: unread, carry: pass } = latest.current;
+      if (unread.length > 0) pass?.(unread.join(' '));
+    },
+    [],
+  );
 }
 
 /**
@@ -356,7 +375,7 @@ function PlayBoard(props: BoardProps) {
   const setTasks = (change: (tasks: Task[]) => Task[]) =>
     setState((current) => ({ ...current, tasks: change(current.tasks) }));
   const { open, setOpen, tap, dialogFor, failures } = useOpenCell(
-    { tasks: placed, setTasks, size: game.size, freeCell: game.freeCell },
+    { tasks: placed, setTasks, size: game.size, freeCell: game.freeCell, onFailedLate: props.onFailedLate },
     true,
   );
   const [correcting, setCorrecting] = useState(false);
@@ -386,7 +405,7 @@ function PlayBoard(props: BoardProps) {
           tap(cell);
         }}
       />
-      <LateMessages messages={[...photos.messages(placed, task?.id), ...failures.messages]} />
+      <LateMessages messages={[...photos.messages(placed, task?.id), ...failures.messages]} onUnread={props.onFailedLate} />
       {mode === 'play' && <Celebration count={celebrate} />}
       {open && correcting && (
         <CorrectDialog game={game} placed={placed} cell={open} {...dialogFor(open)} onClose={close} />
@@ -450,6 +469,7 @@ export function OwnBoard({ game, userId, parts, store, error }: OwnProps) {
           state={parts}
           setState={(change) => store.change((current) => ({ ...current, ...change(current) }))}
           witnesses={parts.players.filter((player) => !player.removed && player.userId !== userId)}
+          onFailedLate={store.failedLate}
         />
       )}
       {!parts && <div className="card" aria-busy={!error || undefined} />}

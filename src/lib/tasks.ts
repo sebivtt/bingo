@@ -155,8 +155,9 @@ export async function deleteTask(
 export async function swapCells(gameId: string, from: Cell, to: Cell): Promise<ActionResult> {
   const args = { game: gameId, from_row: from.row, from_column: from.column, to_row: to.row, to_column: to.column };
   const { error, refusal } = await runPlacing(() => supabase.rpc('swap_cells', args));
-  const further = from.row + from.column > to.row + to.column ? from : to;
-  return error && messageOf(gameId, further, refusal, error);
+  // Fehlt eines der beiden Felder, liegt es außerhalb; es genügt die äußerste Zeile und Spalte.
+  const furthest = { row: Math.max(from.row, to.row), column: Math.max(from.column, to.column) };
+  return error && messageOf(gameId, furthest, refusal, error);
 }
 
 /**

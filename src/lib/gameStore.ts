@@ -7,6 +7,7 @@ import { lastChange, onChange } from './games';
 import { isHeld, onRelease } from './heldPage';
 import { loadWholeGame, type GameParts, type WholeGame } from './lastState';
 import { SAVED, beginLoad, loadOrSaved, save, savedNumber, savedOwner } from './saved';
+import { PATIENCE_MS } from './savedRules';
 import { onSent, withFields } from './sent';
 
 // Der eine Stand eines offenen Spiels (Issue 185): Alle Teile der Spielseite lesen nur daraus, keiner hält einen eigenen.
@@ -91,15 +92,20 @@ export function gameStore(gameId: string, userId: string) {
     return answer.error || !answer.stale || !isOpen ? answer : read();
   }
 
-  /** Ob ein neuer Stand die Seite neu aufbaut, weil das Spiel gestartet oder vorbei ist, und ob er auf etwas Offenes wartet. */
+  /**
+   * Ob ein neuer Stand auf etwas Offenes wartet, weil sich mit ihm die Seite ändert, und ob sie sich neu aufbaut: nur nach
+   * Start und Ende; ist bloß das Enddatum verstrichen, bleiben auch offene Einstellungen offen.
+   */
   function switchTo(game: Game): { rebuilds: boolean; waits: boolean } {
-    const switches = partsOf !== null && !sameLayout(partsOf, game);
+    const changes = partsOf !== null && !sameLayout(partsOf, game);
     // Wusste die Seite schon vom Start, lädt sie nur ihre Teile nach.
-    const isNews = view.game !== null && !sameLayout(view.game, game);
-    const rebuilds = switches && (closesSettings || isNews);
+    const switches = changes && (closesSettings || (view.game !== null && !sameLayout(view.game, game)));
     // In offenen Einstellungen ginge sonst die Meldung verloren, warum die Datenbank etwas ablehnte.
     const keepsSettings = isHeld('settings') && !closesSettings;
-    return { rebuilds, waits: switches && (isHeld('window') || (rebuilds && (isHeld('typing') || keepsSettings))) };
+    return {
+      rebuilds: switches && partsOf !== null && !sameStatus(partsOf, game),
+      waits: (changes && isHeld('window')) || (switches && (isHeld('typing') || keepsSettings)),
+    };
   }
 
   /** Zeigt einen neuen Stand, außer er ist älter als der gezeigte oder etwas Offenes soll erst fertig werden. */
@@ -158,19 +164,30 @@ export function gameStore(gameId: string, userId: string) {
     show(await read(), { quiet: view.game?.startedAt === null, returned: true });
   }
 
+  let runs = 0;
   let keeping = false;
   let again = false;
   /**
    * Lädt nach jeder Antwort auf eine Änderung, für die Anzeige und für den Stand ohne Netz (#40); immer nur einmal
-   * zugleich. Scheitert es vor dem Start, gibt es keine Meldung: Die eigene Änderung steht schon da.
+   * zugleich, außer eine Antwort hängt. Scheitert es vor dem Start, gibt es keine Meldung: Die eigene Änderung steht schon da.
    */
   async function keep() {
     again = keeping;
     if (keeping || !isOpen) return;
     keeping = true;
+    runs += 1;
+    const run = runs;
+    const giveWay = setTimeout(() => {
+      keeping = false;
+      if (again) void keep();
+    }, PATIENCE_MS);
     const answer = await readOnce();
-    keeping = false;
-    if (again || (answer.stale && !answer.error)) return void keep();
+    clearTimeout(giveWay);
+    // Hing die Antwort und lief inzwischen ein neuerer Durchgang, gilt das Nachladen dort; `take` verwirft Überholtes.
+    if (run === runs) {
+      keeping = false;
+      if (again || (answer.stale && !answer.error)) return void keep();
+    } else if (answer.stale) return;
     if (!reloading) show(answer, { quiet: !view.game?.startedAt });
   }
 
@@ -225,6 +242,7 @@ export function gameStore(gameId: string, userId: string) {
       reload();
       const back = () => {
         if (document.visibilityState !== 'visible') return;
+        // Beide, obwohl sie dasselbe laden: `returned` meldet sich auch bei hängendem `keep`. Tests halten die Zahl fest.
         void keep();
         void returned();
       };
