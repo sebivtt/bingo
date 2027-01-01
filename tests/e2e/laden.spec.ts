@@ -339,6 +339,20 @@ test('H4 das Brett wartet nach dem Start noch auf seine Aufgaben: erst „Lädt 
   await expect(alert(page)).toHaveCount(0);
 });
 
+test('nach „Nochmal versuchen“ rückt nichts unter den Finger: Der Knopf bleibt, wo er ist, auch nach einer langen Meldung', async ({ page }) => {
+  const game = await start(page);
+  const place = PLACES[0]!;
+  const net = await control(page, partOf(place, game), 'fail');
+  await place.open(page, game);
+  await expect(alert(page)).toContainText('Technischer Hinweis');
+  const where = async () => [await retry(page).boundingBox(), await button(page, 'Neues Spiel').boundingBox()];
+  const before = await where();
+  net.set('wait');
+  await retry(page).click();
+  await expect(loading(page)).toBeVisible();
+  expect(await where()).toEqual(before);
+});
+
 test.describe('H2 „Tom bereitet das Brett noch vor.“', () => {
   test('steht schon da, und das Nachladen scheitert: Meldung mit „Nochmal versuchen“, das hilft', async ({ page }) => {
     await openGame(page, { me: 'Ben', players: ['Ben'] });

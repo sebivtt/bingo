@@ -64,29 +64,36 @@ function useShown({ loading, message, attempt }: Omit<Props, 'onRetry'>): Shown 
 }
 
 /**
- * Nach dem Antippen bleibt der Knopf gesperrt stehen: So rückt nichts unter den Finger, und ein Doppeltipp lädt nicht
- * zweimal (V116).
+ * Nach dem Antippen bleiben der Knopf, gesperrt, und der Platz der Meldung: So rückt nichts anderes unter den Finger, und ein
+ * Doppeltipp lädt nicht zweimal (V116).
  */
 function LoadView({ text, problem, locked, attempt, onRetry }: Shown & Pick<Props, 'attempt' | 'onRetry'>) {
   // Der zweite Tipp kommt an, bevor der Knopf gesperrt ist.
   const tapped = useRef<number | null>(null);
+  const [tappedAway, setTappedAway] = useState<string | null>(null);
   const retry = () => {
     if (tapped.current === attempt) return;
     tapped.current = attempt;
+    setTappedAway(problem);
     onRetry();
   };
   return (
     <>
-      {/* Immer da: Die Vorlesefunktion meldet nur, was sich in einem vorhandenen Bereich ändert. */}
-      <div className="loading-text" aria-live="polite">
-        {text && <p>Lädt …</p>}
+      <div className="load-slot">
+        {/* Immer da: Die Vorlesefunktion meldet nur, was sich in einem vorhandenen Bereich ändert. */}
+        <div aria-live="polite">{text && <p>Lädt …</p>}</div>
+        {/* Der Schlüssel macht daraus jedes Mal eine neue Meldung, die wieder vorgelesen wird. */}
+        {problem && (
+          <p key={attempt} className="message" role="alert">
+            {problem}
+          </p>
+        )}
+        {locked && (
+          <p className="message tapped-away" aria-hidden="true">
+            {tappedAway}
+          </p>
+        )}
       </div>
-      {/* Der Schlüssel macht daraus jedes Mal eine neue Meldung, die wieder vorgelesen wird. */}
-      {problem && (
-        <p key={attempt} className="message" role="alert">
-          {problem}
-        </p>
-      )}
       {(problem || locked) && (
         <button type="button" disabled={locked} onClick={retry}>
           Nochmal versuchen
@@ -102,12 +109,12 @@ export function LoadStatus(props: Props) {
 }
 
 /** Karte an der Stelle dessen, was noch lädt. Der beschäftigte Teil liegt neben dem Text, sonst läse VoiceOver den nicht vor. */
-export function LoadingCard(props: Omit<Props, 'loading'>) {
-  const loading = props.message === null;
+export function LoadingCard({ message, attempt, onRetry }: Omit<Props, 'loading'>) {
+  const shown = useShown({ loading: message === null, message, attempt });
   return (
     <div className="card loading-card">
-      {loading && <div className="loading-space" aria-busy="true" />}
-      <LoadStatus {...props} loading={loading} />
+      {!shown.problem && <div className="loading-space" aria-busy="true" />}
+      <LoadView {...shown} attempt={attempt} onRetry={onRetry} />
     </div>
   );
 }

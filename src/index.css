@@ -368,12 +368,14 @@ button.fold {
 }
 
 /* Solange etwas lädt (Issue 83): Die Karte ist von Anfang an so hoch wie mit „Lädt …“, damit nichts verrutscht. */
-.loading-card {
+.loading-card,
+.load-slot {
   display: grid;
 }
 
 .loading-space,
-.loading-card > .loading-text {
+.loading-card > .load-slot,
+.load-slot > * {
   grid-area: 1 / 1;
 }
 
@@ -382,8 +384,23 @@ button.fold {
   min-height: 1.6875rem;
 }
 
-.card .loading-text p {
+.load-slot p,
+.card .load-slot p {
   margin: 0;
+}
+
+.load-slot + button {
+  margin-top: var(--space-l);
+}
+
+/* Unter einem Brett, ohne Karte. */
+:not(.card) > .load-slot:has(p) {
+  margin-top: var(--space-l);
+}
+
+/* Hält den Platz der Meldung frei, die man gerade weggetippt hat. */
+.tapped-away {
+  visibility: hidden;
 }
 
 /* Überschriften in Anton, auch auf der Karte (Issue #38; unabhängige Prüfung, B3). */
