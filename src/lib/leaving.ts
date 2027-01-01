@@ -1,5 +1,8 @@
+/** Wechselt die Seite; `endedGame` ist das Spiel, dessen Eingetipptes dabei wegfiel, weil es schon vorbei ist (Issue 79). */
+export type Leave = (endedGame?: string) => void;
+
 /** Bekommt, wohin es gehen soll, und geht dorthin, sobald nichts mehr verloren geht. */
-type Guard = (leave: () => void) => void;
+type Guard = (leave: Leave) => void;
 
 let guard: Guard | null = null;
 
@@ -15,7 +18,7 @@ export function guardLeaving(next: Guard): () => void {
 }
 
 /** Wechselt die Seite, ohne dass man darin auf „Zurück“ getippt hat, etwa nach dem Tipp auf eine Mitteilung. */
-export function leaveSafely(leave: () => void): void {
+export function leaveSafely(leave: Leave): void {
   if (guard) guard(leave);
   else leave();
 }

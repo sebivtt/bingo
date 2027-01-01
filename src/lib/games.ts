@@ -1,8 +1,9 @@
 import { MESSAGES, messageFor, type ActionResult } from './auth';
-import { connectionLost } from './connection';
+import { answerWithin, connectionLost } from './connection';
 import { copyTitle } from './copyRules';
 import { GAME_MESSAGES, type Game, type GameSettings, type ProofType } from './gameRules';
 import { INVITE_MESSAGES } from './inviteRules';
+import { PATIENCE_MS } from './savedRules';
 import { sessionReady } from './session';
 import { supabase } from './supabase';
 
@@ -90,6 +91,17 @@ async function attempt<T>(query: Query<T>): Promise<{ data: T | null; error: Act
   } catch (error) {
     return { data: null, error: gameMessage(error) };
   }
+}
+
+/**
+ * Ob ein Spiel vorbei ist, gefragt bei der Datenbank, weil die Uhr des Handys falsch gehen kann (Issue 79, G118). `false`
+ * auch, wenn sie nicht rechtzeitig antwortet: So lange nimmt die Seite keinen Tipp an, deshalb auch ohne Wiederholungen
+ * (Prüfung M1).
+ */
+export async function hasEnded(id: string): Promise<boolean> {
+  const query = () => supabase.from('games').select('game_has_ended').eq('id', id).retry(false).maybeSingle();
+  const result = await answerWithin(run(query), PATIENCE_MS);
+  return (result?.data as { game_has_ended: boolean } | null | undefined)?.game_has_ended ?? false;
 }
 
 const listeners = new Set<() => void>();

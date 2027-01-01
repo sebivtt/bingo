@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { canEnd, isProvisional } from '../lib/bingoRules';
 import { canCopy } from '../lib/copyRules';
-import { deleteGame, updateGame } from '../lib/games';
+import { deleteGame, hasEnded, updateGame } from '../lib/games';
 import {
   GAME_MESSAGES,
   checkTitle,
@@ -12,8 +12,9 @@ import {
   type GameSettings,
   type editableParts,
 } from '../lib/gameRules';
+import { INVITE_MESSAGES } from '../lib/inviteRules';
 import type { GameParts } from '../lib/lastState';
-import { guardLeaving } from '../lib/leaving';
+import { guardLeaving, type Leave } from '../lib/leaving';
 import type { ListedPlayer } from '../lib/players';
 import { CopyGame } from './CopyGame';
 import { EndGame } from './EndGame';
@@ -44,18 +45,18 @@ function validate(change: Partial<GameSettings>): { message: string } | { valid:
   return { valid: change };
 }
 
-/** Gibt weiter, ob etwas geklappt hat; bei `false` rückt die Meldung am Feld ins Bild, sobald sie gezeichnet ist (Prüfung zu #13, M1). */
+/** Rückt die Meldung am Feld ins Bild, sobald sie gezeichnet ist (Prüfung zu #13, M1). */
 function useShowMessage() {
   const [wishes, setWishes] = useState(0);
   useEffect(() => {
     if (wishes === 0) return;
     document.querySelector('#title-message, #settings-message, #ends-on-message')?.scrollIntoView({ block: 'center' });
   }, [wishes]);
-  return (done: boolean) => {
-    if (!done) setWishes((count) => count + 1);
-    return done;
-  };
+  return () => setWishes((count) => count + 1);
 }
+
+/** Was aus Eingetipptem wurde; `over`: verworfen, weil das Spiel schon vorbei ist (Issue 79). */
+type Outcome = 'saved' | 'failed' | 'over';
 
 /**
  * Speichert jede Änderung sofort und nacheinander, damit die zuletzt getippte gilt (Szenario G4). Scheitert das
@@ -69,7 +70,7 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
   // Der zuletzt gespeicherte Stand; `game` aus dem Zeichnen beim Antippen kann älter sein, wenn ein früheres
   // Speichern noch unterwegs war (unabhängige Prüfung V2).
   const saved = useRef(game);
-  const orShowMessage = useShowMessage();
+  const showMessage = useShowMessage();
   // Wie viele Schalter schon zurückgesprungen sind; so fällt auf, wenn es erst beim Verlassen der Seite passiert.
   const rejected = useRef(0);
   // Neu geladen, etwa nach einem Funkloch (#40): übernehmen, was hier nicht gerade anders eingegeben ist.
@@ -123,20 +124,30 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
    * Wartet, bis alles gespeichert ist, und speichert Titel und Enddatum noch einmal, falls sie vom gespeicherten
    * Stand abweichen: etwa nach einem Funkloch oder wenn das Titelfeld beim Antippen von „Zurück“ nicht verlassen
    * wurde (Prüfung B1, V1). Ein Schalter, der schon zurückgesprungen ist, hält nichts auf; scheitert er erst jetzt, soll
-   * man die Meldung noch sehen (Issue 133). Bei `false` rückt sie ins Bild.
+   * man die Meldung noch sehen (Issue 133); sie rückt ins Bild. Ist das Spiel vorbei, lässt sich nichts mehr speichern:
+   * Dann gilt wieder der gespeicherte Stand, auch statt eines leeren Titels, den die App gar nicht erst abschickt (Issue 79).
    */
-  async function saveTyped(): Promise<boolean> {
+  async function saveTyped(): Promise<Outcome> {
     const before = rejected.current;
     await queue.current;
-    if (rejected.current > before) return orShowMessage(false);
-    const results = [
-      draft.title.trim() !== saved.current.title ? save({ title: draft.title }) : true,
-      draft.endsOn !== saved.current.endsOn ? save({ endsOn: draft.endsOn }) : true,
-    ];
-    return orShowMessage((await Promise.all(results)).every(Boolean));
+    const saveAll = () => Promise.all(unsaved(draft, saved.current).map((change) => save(change)));
+    if (rejected.current === before && (await saveAll()).every(Boolean)) return 'saved';
+    showMessage();
+    if (!(await hasEnded(game.id))) return 'failed';
+    setDraft((current) => ({ ...current, ...pick(saved.current, { title: '', endsOn: null }) }));
+    setMessage((current) => current && { ...current, text: INVITE_MESSAGES.ended });
+    return 'over';
   }
 
   return { draft, setDraft, message, setMessage, change, titleDone, saveTyped };
+}
+
+/** Eingetipptes (Titel, Enddatum), das vom gespeicherten Stand abweicht, je Feld eine Änderung. */
+function unsaved(draft: GameSettings, stored: GameSettings): Partial<GameSettings>[] {
+  return [
+    ...(draft.title.trim() !== stored.title ? [{ title: draft.title }] : []),
+    ...(draft.endsOn !== stored.endsOn ? [{ endsOn: draft.endsOn }] : []),
+  ];
 }
 
 /** Werte aus `next` für die Felder, in denen noch der alte Stand steht. */
@@ -155,13 +166,16 @@ function pick(game: Game, change: Partial<GameSettings>): Partial<GameSettings> 
 /**
  * Ob die Einstellungen offen sind. Sie beginnen oben; `close` führt an die Stelle im Spiel zurück, an der man war. Lässt
  * sich Eingetipptes nicht speichern, bleiben sie mit der Meldung offen (G92, G93), auch wenn man auf eine Mitteilung
- * getippt hat; dorthin geht es dann mit dem nächsten gelungenen „Zurück“ (G96).
+ * getippt hat; dorthin geht es dann mit dem nächsten gelungenen „Zurück“ (G96). Ist das Spiel vorbei, gehen sie zu, und
+ * `onFoundOver` sagt es im Spiel (Issue 79, S123).
  */
-export function useSettingsPage(saveTyped: () => Promise<boolean>) {
+export function useSettingsPage(gameId: string, autoSave: ReturnType<typeof useAutoSave>, onFoundOver: () => void) {
   const [isOpen, setOpen] = useState(false);
   const scroll = useRef(0);
-  const next = useRef<(() => void) | null>(null);
+  const next = useRef<Leave | null>(null);
   const [saving, setSaving] = useState(false);
+  // Bleibt nach „Als Vorlage kopieren“ bis zum nächsten „Zurück“ gemerkt, denn die Spielseite weiß es noch nicht (Prüfung G1).
+  const over = useRef(false);
   // Auch beim Aufbau der Seite, damit nach „Spiel beenden“ das Ergebnis zu sehen ist (G95).
   useLayoutEffect(() => {
     window.scrollTo(0, isOpen ? 0 : scroll.current);
@@ -171,17 +185,25 @@ export function useSettingsPage(saveTyped: () => Promise<boolean>) {
    * Speichert Eingetipptes, etwa vor „Zurück“ und vor dem Kopieren. So lange nimmt die Seite keinen Tipp an: Sonst öffnete
    * sich bei langsamem Netz eine Rückfrage auf der schon verlassenen Seite und sperrte unsichtbar die App (Prüfung M1).
    */
-  async function save(): Promise<boolean> {
+  async function save(): Promise<Outcome> {
     setSaving(true);
-    const done = await saveTyped();
+    const outcome = await autoSave.saveTyped();
     setSaving(false);
-    return done;
+    if (outcome === 'over') over.current = true;
+    return outcome;
   }
 
   async function close() {
-    if (!(await save())) return;
-    if (next.current) next.current();
-    else setOpen(false);
+    if ((await save()) === 'failed') return;
+    if (next.current) return next.current(over.current ? gameId : undefined);
+    if (over.current) {
+      over.current = false;
+      autoSave.setMessage(null);
+      // Der Satz steht oben im Spiel.
+      scroll.current = 0;
+      onFoundOver();
+    }
+    setOpen(false);
   }
   // Bei jedem Zeichnen neu, damit es das zuletzt Getippte kennt.
   useEffect(() => {
@@ -195,7 +217,7 @@ export function useSettingsPage(saveTyped: () => Promise<boolean>) {
   return {
     isOpen,
     saving,
-    save,
+    save: async () => (await save()) === 'saved',
     open() {
       scroll.current = window.scrollY;
       setOpen(true);

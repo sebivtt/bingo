@@ -786,7 +786,8 @@ button.back {
 
 /* Bis wann Fotos und Videos noch da sind (#43). */
 .card.deadline p,
-.card.copied p {
+.card.copied p,
+.card.over-notice p {
   margin: 0;
 }
 
