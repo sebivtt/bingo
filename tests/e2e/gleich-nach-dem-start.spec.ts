@@ -50,26 +50,35 @@ async function openTomsGame(page: Page) {
 }
 
 /**
- * Tom startet das Spiel; die Antworten mit der Mitspielerliste bleiben hängen, gelesen ist sie da schon. Die Seite liest
- * zweimal alles, für die Anzeige und für den Stand ohne Netz (#40); spätere Antworten kommen durch. Solange etwas hängt,
- * steht noch das Spiel in Vorbereitung da. `release` gibt das Festgehaltene frei.
+ * Hält die nächsten zwei Antworten mit der Mitspielerliste fest; gelesen ist sie da schon. Nach Start und Ende liest die
+ * Seite zweimal alles, zuerst für den Stand ohne Netz (#40), dann für die Anzeige; mit `onlyDisplay` hängt nur das
+ * zweite. Spätere Antworten kommen durch. `release` gibt das Festgehaltene frei.
  */
-async function startSlowly(page: Page) {
+async function holdLists(page: Page, { onlyDisplay = false } = {}) {
   let free = () => {};
   const freed = new Promise<void>((resolve) => (free = resolve));
+  let asked = 0;
   let read = 0;
   await page.route(/\/rest\/v1\/rpc\/list_players/, async (route) => {
-    if (read >= 2) return route.fallback();
+    asked += 1;
+    const number = asked;
+    if (number > 2) return route.fallback();
     const response = await route.fetch();
     read += 1;
-    await freed;
+    if (!onlyDisplay || number === 2) await freed;
     await route.fulfill({ response });
   });
+  return { bothRead: () => expect.poll(() => read).toBe(2), release: () => free() };
+}
+
+/** Tom startet das Spiel, und das laufende lädt noch (`holdLists`): Zu sehen ist noch das Spiel in Vorbereitung. */
+async function startSlowly(page: Page, options = {}) {
+  const { bothRead, release } = await holdLists(page, options);
   await button(page, 'Spiel starten').click();
   await button(page, 'Starten').click();
-  await expect.poll(() => read).toBe(2);
+  await bothRead();
   await expect(runningGame(page)).toHaveCount(0);
-  return { release: () => free() };
+  return { release };
 }
 
 /** Das laufende Spiel ist da; Tom öffnet die Einstellungen. */
@@ -138,6 +147,52 @@ test('V96 die Antwort auf „Entfernen“ kommt erst nach dem laufenden Spiel an
   await expect(button(page, 'Ben entfernen')).toHaveCount(0);
 });
 
+test('V96 dasselbe, während eine andere Antwort ganz hängen bleibt (Prüfung, M1)', async ({ page }) => {
+  await openTomsGame(page);
+  const { release } = await startSlowly(page);
+  await openSettings(page);
+  let asked = false;
+  await page.route(/\/rest\/v1\/games/, (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    // Ohne Antwort: Der neue Titel bleibt für immer unterwegs.
+    asked = true;
+    return undefined;
+  });
+  await page.getByLabel('Titel').fill('Skiurlaub 2028');
+  await page.getByLabel('Titel').blur();
+  await expect.poll(() => asked).toBe(true);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  let removed = false;
+  await page.route(/\/rest\/v1\/rpc\/remove_player/, async (route) => {
+    const response = await route.fetch();
+    removed = true;
+    await held;
+    await route.fulfill({ response });
+  });
+  await button(page, 'Ben entfernen').click();
+  await expect.poll(() => removed).toBe(true);
+  release();
+  await openRunningSettings(page);
+  answer();
+  await expect(entry(page, 'Entfernt', 'Ben')).toBeVisible();
+});
+
+test('liegt das laufende Spiel schon auf dem Handy, erscheint es nach fünf Sekunden, auch wenn die Anzeige noch lädt (Prüfung, M2)', async ({
+  page,
+}) => {
+  const { gameId } = await openTomsGame(page);
+  const { release } = await startSlowly(page, { onlyDisplay: true });
+  await expect(page.getByText(/^Ohne Netz · /).filter({ visible: true })).toBeVisible({ timeout: 8000 });
+  const saved = await page.evaluate((id) => localStorage.getItem(`bingo.saved.game.${id}`), gameId);
+  expect((JSON.parse(saved!) as { data: { game: { startedAt: string | null } } }).data.game.startedAt).not.toBeNull();
+  // Kürzer als die Netzprobe alle 15 Sekunden, die sonst hülfe.
+  await expect(runningGame(page)).toBeVisible({ timeout: 2000 });
+  release();
+  await expect(page.getByText(/^Ohne Netz · /)).toHaveCount(0);
+  await expect(runningGame(page)).toBeVisible();
+});
+
 test('V96 lädt es länger als fünf Sekunden, ersetzt auch der auf dem Handy gespeicherte Stand die Anzeige nicht', async ({ page }) => {
   await openTomsGame(page);
   const { release } = await startSlowly(page);
@@ -150,6 +205,25 @@ test('V96 lädt es länger als fünf Sekunden, ersetzt auch der auf dem Handy ge
   await expect(runningGame(page)).toBeVisible();
   await expect(heading(page, 'Skiurlaub 2028')).toBeVisible();
   await expect(page.getByText(/^Ohne Netz · /)).toHaveCount(0);
+});
+
+test('V96 dasselbe nach „Spiel beenden“: Die Seite bleibt stehen, danach erscheint das beendete Spiel (Prüfung, G1)', async ({
+  page,
+}) => {
+  await openTomsGame(page);
+  await button(page, 'Spiel starten').click();
+  await button(page, 'Starten').click();
+  await openRunningSettings(page);
+  const { bothRead, release } = await holdLists(page);
+  await button(page, 'Spiel beenden').click();
+  await button(page, 'Beenden').click();
+  await bothRead();
+  await expect(page.getByText(/^Ohne Netz · /).filter({ visible: true })).toBeVisible({ timeout: 8000 });
+  await expect(heading(page, 'Einstellungen')).toBeVisible();
+  release();
+  await expect(heading(page, 'Skiurlaub 2027')).toBeVisible();
+  await openSettings(page);
+  await expect(button(page, 'Spiel beenden')).toHaveCount(0);
 });
 
 test('G159 Tom ändert in diesem Augenblick den Titel: Danach gilt der neue', async ({ page }) => {
