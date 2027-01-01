@@ -103,6 +103,23 @@ test.describe('D4 der Fokus kommt zurück', () => {
     await expect(board(page)).toBeFocused();
   });
 
+  test('G206 Tom blendet die Aufgaben aus, während Ben eine liest: Der Fokus steht auf der Überschrift (Prüfung, Befund 1)', async ({ page }) => {
+    const { gameId } = await openGame(page, { me: 'Ben', started: false });
+    await cell(page, 3).click();
+    const showTasks = async (on: boolean) => {
+      const { error } = await adminClient().from('games').update({ tasks_visible_before_start: on }).eq('id', gameId);
+      expect(error).toBeNull();
+      await returnToApp(page);
+    };
+    await showTasks(false);
+    await expect(page.getByText('Tom bereitet das Brett noch vor.')).toBeVisible();
+    await expect(title(page)).toBeFocused();
+    // Blendet er sie wieder ein, geht die Karte nicht von selbst auf.
+    await showTasks(true);
+    await expect(board(page)).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+  });
+
   test('G206 das Spiel ist inzwischen vorbei: Der Fokus steht auf der Überschrift, nie im Nichts', async ({ page }) => {
     const { gameId } = await openGame(page, { me: 'Ben' });
     await cell(page, 12).click();
