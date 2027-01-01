@@ -1,5 +1,7 @@
 // Bausteine der Abläufe auf GitHub (Issue #29): aktuelle Fassungen, damit GitHub sie nicht kurz vor oder
 // im Urlaub abschaltet, und Bausteine mit Zugangsschlüsseln fest über die Commit-Kennung (docs/entscheidungen.md).
+// Dazu die Aufteilung der Prüfungen auf gleichzeitige Teile (Issue #182).
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -59,5 +61,73 @@ describe('Bausteine der Abläufe', () => {
     for (const step of withSecrets) {
       expect(step.ref, `${step.workflow}: ${step.action}`).toMatch(/^[0-9a-f]{40}$/);
     }
+  });
+});
+
+/** Die Teile von „Prüfungen“ ohne Kommentarzeilen: Name des Teils und sein Text. */
+function checkJobs(): Map<string, string> {
+  const text = (workflows.find(({ name }) => name === 'pruefungen.yml')?.text ?? '')
+    .split('\n')
+    .filter((line) => !/^\s*#/.test(line))
+    .join('\n');
+  const jobs = text.slice(text.indexOf('\njobs:\n') + '\njobs:\n'.length);
+  return new Map(jobs.split(/^(?= {2}\w[\w-]*:$)/m).map((job) => [/^ {2}([\w-]+):/.exec(job)?.[1] ?? '', job]));
+}
+
+/** Führt den Schritt aus, der das Gesamtergebnis bildet, mit diesen Ergebnissen der Teile. */
+function overallResult(...results: string[]) {
+  const script = /run: \|\n([\s\S]*)$/.exec(checkJobs().get('pruefen') ?? '')?.[1];
+  expect(script, 'das Gesamtergebnis hat einen Schritt').toBeTruthy();
+  // `bash -e` wie auf GitHub.
+  return spawnSync('bash', ['-e', '-c', script!], { encoding: 'utf8', env: { PATH: process.env.PATH, RESULTS: results.join(' ') } }).status;
+}
+
+describe('Prüfungen laufen gleichzeitig in Teilen', () => {
+  it('die Pflichtprüfung „pruefen“ wartet auf jeden anderen Teil und läuft auch, wenn einer scheitert', () => {
+    const jobs = checkJobs();
+    const overall = jobs.get('pruefen') ?? '';
+    const needs = /^ {4}needs: \[(.*)\]$/m.exec(overall)?.[1]?.split(', ') ?? [];
+    expect(needs.sort()).toEqual([...jobs.keys()].filter((name) => name !== 'pruefen').sort());
+    // Ohne das gälte „pruefen“ nach einem roten Teil als übersprungen, und das zählt auf GitHub wie grün.
+    expect(overall).toMatch(/^ {4}if: always\(\)$/m);
+    // Alle Ergebnisse auf einmal, damit ein später ergänzter Teil nicht vergessen wird.
+    expect(overall).toContain("RESULTS: ${{ join(needs.*.result, ' ') }}");
+    // Ein eigener Anzeigename würde die Pflichtprüfung umbenennen.
+    expect(overall).not.toMatch(/^ {4}name:/m);
+  });
+
+  it('„pruefen“ ist nur grün, wenn alle Teile grün sind', () => {
+    expect(overallResult('success', 'success')).toBe(0);
+    expect(overallResult('success', 'success', 'success')).toBe(0);
+    for (const result of ['failure', 'cancelled', 'skipped', '']) {
+      expect(overallResult(result, 'success'), `erster Teil: „${result}“`).toBe(1);
+      expect(overallResult('success', result), `zweiter Teil: „${result}“`).toBe(1);
+      expect(overallResult('success', 'success', result), `dritter Teil: „${result}“`).toBe(1);
+    }
+    expect(overallResult(), 'ohne jedes Ergebnis').toBe(1);
+  });
+
+  it('jeder Rauchtest läuft in genau einem Teil: Die Teile sind lückenlos gezählt, und ihre Anzahl ergibt sich daraus', () => {
+    const smokeTests = checkJobs().get('rauchtests') ?? '';
+    const parts = /^ {8}teil: \[(.*)\]$/m.exec(smokeTests)?.[1]?.split(', ').map(Number) ?? [];
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts).toEqual(parts.map((_, index) => index + 1));
+    // Bis zum Zeilenende: Ein Filter dahinter würde Tests weglassen.
+    expect(smokeTests).toContain('run: npm run test:e2e -- --shard=${{ matrix.teil }}/${{ strategy.job-total }}\n');
+  });
+
+  it('scheitert ein Teil der Rauchtests, laufen die anderen zu Ende', () => {
+    expect(checkJobs().get('rauchtests')).toMatch(/^ {6}fail-fast: false$/m);
+  });
+
+  it('es fällt keine Prüfung weg, und keine darf scheitern, ohne dass es auffällt', () => {
+    const jobs = checkJobs();
+    for (const command of ['npm audit --audit-level=low', 'npm run typecheck', 'npm run lint', 'npm test']) {
+      expect(jobs.get('grundpruefungen')).toContain(`run: ${command}\n`);
+    }
+    expect([...jobs.values()].join('')).not.toContain('continue-on-error');
+    // Bedingungen würden eine Prüfung still überspringen; erlaubt sind nur der Bericht und das Gesamtergebnis.
+    const conditions = [...jobs].flatMap(([name, job]) => [...job.matchAll(/\bif: (.*)$/gm)].map((match) => `${name}: ${match[1]}`));
+    expect(conditions).toEqual(['rauchtests: failure()', 'pruefen: always()']);
   });
 });

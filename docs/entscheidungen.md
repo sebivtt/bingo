@@ -1057,3 +1057,15 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 2. **Nur wenn die Datenbank sicher sagt, dass es das Spiel nicht mehr gibt, geht es zu „Meine Spiele“,** ohne zusätzliche Meldung. Bei einem Fehler oder ohne Antwort bleibt man im Spiel.
 3. **Wer entfernt wurde, landet auf demselben Weg bei „Meine Spiele“.** Für ihn antwortet die Datenbank genauso wie bei einem gelöschten Spiel; beim Zurückkehren in die App ist es schon so (#40, G35). Dort steht dann wie sonst „Du wurdest aus diesem Spiel entfernt.“
 4. **Befund der unabhängigen Prüfung,** nur einer, „gering“: G1: Der Test zu Nr. 3 löschte den Mitspieler direkt aus der Datenbank, statt ihn wie in der App zu entfernen, und übersah so die Meldung. Behoben; die App selbst war richtig.
+
+## 2027-01-01 Prüfungen auf GitHub laufen gleichzeitig (#182)
+
+Von Sebastian angeregt (Chat, 01.01.2027, Wortlaut im Issue #182). Reine Technik; an der App und daran, was geprüft wird, ändert sich nichts. Messwerte im Pull Request zu #182.
+
+### Von der KI entschieden
+
+1. **Vier Teile für die Rauchtests, einer für alles andere,** jeder auf einem eigenen Rechner mit eigener lokaler Datenbank. Mehr Teile lohnen sich kaum: Jeder braucht rund 2 Minuten, bis der erste Test läuft, und die übrigen Prüfungen dauern allein schon rund 5 Minuten.
+2. **`pruefen` ist nur noch das Gesamtergebnis** und behält seinen Namen, weil er auf GitHub als Pflichtprüfung eingetragen ist. Rot ist es, sobald ein Teil nicht grün ist, auch bei einem abgebrochenen oder übersprungenen.
+3. **Playwright verteilt die Testdateien selbst.** Verworfen: eine eigene Liste je Teil, denn dort ließe sich eine neue Testdatei vergessen.
+4. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Ein schon bekannter wackliger Test (#140, F10) machte seit der Aufteilung die meisten Läufe rot; siehe Nr. 5. G1 (gering): Ein später ergänzter Teil hätte im Gesamtergebnis vergessen werden können. G2 (gering): Die Tests bemerkten einen Filter oder eine Bedingung nicht, die Prüfungen weglassen. G3 (gering): Die Anleitung „Prüfungen rot“ führte zuerst zum falschen Eintrag. G1 bis G3 behoben.
+5. **Dieser eine Test ist hier mit korrigiert, der Rest von #140 nicht.** Er wollte nach dem Flugmodus „Nochmal versuchen“ antippen, während die App sich schon selbst wieder verband und der Knopf verschwand. Jetzt zählt nur, dass die Meldung in 3 Sekunden weg ist. Erholt sich die App nicht, bleibt der Test rot.

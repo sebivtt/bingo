@@ -1,6 +1,6 @@
 // Funkloch, obwohl das Handy „online“ meldet (Issue #75, Szenarien G1–G5, V1, V2, S1, S2), in iPhone-Größe mit WebKit
 // gegen die lokale Supabase. Tom, Anna, alle Adressen und Aufgaben sind erfunden.
-import { expect, test as base, type Page } from '@playwright/test';
+import { errors, expect, test as base, type Page } from '@playwright/test';
 import {
   addPlayer,
   addTasks,
@@ -251,8 +251,16 @@ test.describe('Funde der unabhängigen Prüfung', () => {
     await expect(page.getByRole('alert')).toHaveText(OFFLINE);
     await expect.poll(() => refreshes.value, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
     await context.setOffline(false);
-    await retry(page).click();
-    await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 3_000 });
+    // Meist verbindet sich die App im selben Augenblick selbst wieder, und der Knopf verschwindet vor dem Tipp (#140, F10).
+    // Das gilt auch; entscheidend ist, dass die Meldung in 3 Sekunden weg ist. Bleibt der Knopf stehen, wird er angetippt.
+    await Promise.all([
+      expect(page.getByRole('alert')).toHaveCount(0, { timeout: 3_000 }),
+      retry(page)
+        .click({ timeout: 3_000 })
+        .catch((error: unknown) => {
+          if (!(error instanceof errors.TimeoutError)) throw error;
+        }),
+    ]);
   });
 
   test('Befund 2: der Anmeldedienst antwortet mit 503: beim Wiederholen kommt die Meldung sofort', async ({ page }) => {
