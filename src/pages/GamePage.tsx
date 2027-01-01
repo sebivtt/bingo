@@ -14,7 +14,8 @@ import { GameTabs, useGameTab, type GameTab } from './GameTabs';
 import { InstallCard } from './InstallHints';
 import { InviteCard } from './InviteCard';
 import { WorkScreen } from './Layout';
-import { OtherBoardScreen, ReloadFailed, type BoardOwner } from './PlaySection';
+import { LoadStatus, LoadingCard } from './Loading';
+import { OtherBoardScreen, type BoardOwner, type Reloading } from './PlaySection';
 import { PlayersCard } from './PlayersSection';
 import { RankingCard, ResultCard } from './Ranking';
 import { SaveOwn } from './Saving';
@@ -41,7 +42,8 @@ type Shown = { game: Game; parts: GameParts; store: GameStore };
 type SectionsProps = Shown & {
   /** Siehe `GameView.partsOutdated`. */
   partsOutdated: boolean;
-  error: string | null;
+  /** Ob und woran das Nachladen scheiterte, mit „Nochmal versuchen“; der Stand bleibt stehen. */
+  reloading: Reloading;
   userId: string;
   /** Größe und Freifeld, wie gerade eingestellt, auch wenn noch nicht gespeichert. */
   draft: GameSettings;
@@ -60,7 +62,7 @@ type SectionsProps = Shown & {
  * den Einstellungen (Issue 133).
  */
 function GameSections(props: SectionsProps) {
-  const { game, parts, store, error, userId, draft, onShowBoard, tab, onSelectTab } = props;
+  const { game, parts, store, reloading, userId, draft, onShowBoard, tab, onSelectTab } = props;
   const started = game.startedAt !== null;
   const board = (
     <>
@@ -74,7 +76,7 @@ function GameSections(props: SectionsProps) {
         parts={parts}
         partsOutdated={props.partsOutdated}
         store={store}
-        error={error}
+        reloading={reloading}
         userId={userId}
         size={draft.size}
         freeCell={draft.freeCell}
@@ -86,7 +88,7 @@ function GameSections(props: SectionsProps) {
   );
   if (!started) return board;
   // Das Brett zeigt die Meldung selbst; sie soll auch sehen, wer beim Zurückkehren einen anderen Reiter offen hat.
-  const failed = error && <ReloadFailed message={error} onRetry={() => void store.load()} />;
+  const failed = <LoadStatus {...reloading} />;
   const ranking = (
     <>
       <RankingCard standings={parts.standings} userId={userId} onShowBoard={onShowBoard} />
@@ -135,7 +137,8 @@ function LateFailure({ text }: { text: string }) {
 
 type CardProps = Omit<Props, 'gameId' | 'foundOver'> &
   Shown &
-  Pick<GameView, 'partsOutdated' | 'error' | 'lateFailure'> & {
+  Pick<GameView, 'partsOutdated' | 'lateFailure'> &
+  Pick<SectionsProps, 'reloading'> & {
     /** Steht oben auf der Spielseite (`Notice`). */
     notice: string | null;
     /** Die Seite hat sich nach Start oder Ende gerade neu aufgebaut. */
@@ -187,7 +190,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'>) {
           parts={parts}
           partsOutdated={props.partsOutdated}
           store={store}
-          error={props.error}
+          reloading={props.reloading}
           userId={userId}
           draft={autoSave.draft}
           onOutdated={props.onOutdated}
@@ -255,7 +258,9 @@ function useGameStore(gameId: string, userId: string, onGone: () => void) {
 export function GamePage({ gameId, ...props }: Props) {
   // Hier oben, weil sich die Spielseite nach Start und Ende neu aufbaut.
   const [notice, setNotice] = useState<string | null>(props.foundOver ? INVITE_MESSAGES.ended : null);
-  const { store, game, parts, screen, error, ...view } = useGameStore(gameId, props.userId, props.onBack);
+  const { store, game, parts, screen, error, attempt, ...view } = useGameStore(gameId, props.userId, props.onBack);
+
+  const status = { message: error, attempt, onRetry: () => void store.retry() };
 
   if (game && parts) {
     return (
@@ -268,7 +273,7 @@ export function GamePage({ gameId, ...props }: Props) {
         parts={parts}
         store={store}
         partsOutdated={view.partsOutdated}
-        error={error}
+        reloading={{ ...status, loading: view.retrying }}
         lateFailure={view.lateFailure}
         {...props}
         notice={notice}
@@ -281,18 +286,7 @@ export function GamePage({ gameId, ...props }: Props) {
       <button type="button" className="neutral back" onClick={props.onBack}>
         Zurück
       </button>
-      <div className="card" aria-busy={!error || undefined}>
-        {error && (
-          <>
-            <p className="message" role="alert">
-              {error}
-            </p>
-            <button type="button" onClick={store.reload}>
-              Nochmal versuchen
-            </button>
-          </>
-        )}
-      </div>
+      <LoadingCard {...status} />
     </WorkScreen>
   );
 }

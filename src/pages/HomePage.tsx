@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { winnerSummary, type GameWinner } from '../lib/bingoRules';
 import { bingoLine, type NewBingo } from '../lib/confirmationRules';
 import { markVisit } from '../lib/confirmations';
@@ -8,6 +8,7 @@ import { deadlineNotice } from '../lib/expiryRules';
 import { onChange } from '../lib/games';
 import { INVITE_MESSAGES } from '../lib/inviteRules';
 import { loadHome, saveGames, type GameTitle, type HomeState } from '../lib/lastState';
+import { loadOrder } from '../lib/loadOrder';
 import { newerVersionReady } from '../registerServiceWorker';
 import { deleteLeftovers } from '../lib/photos';
 import { sortGames, summaryLine, type Game } from '../lib/gameRules';
@@ -15,6 +16,7 @@ import { SAVED, keepOnlyGames, loadOrSaved } from '../lib/saved';
 import { ConfirmationRequests } from './ConfirmationRequests';
 import { InstallCard } from './InstallHints';
 import { SectionTitle, WorkScreen } from './Layout';
+import { LoadingCard } from './Loading';
 import { NotificationQuestion } from './NotificationQuestion';
 import { ProfileButton } from './ProfilePage';
 
@@ -39,7 +41,7 @@ type GamesState = { status: 'loading' } | { status: 'error'; message: string } |
 
 /**
  * Lädt die Spiele, in denen man mitspielt, die Gewinner der beendeten (#7), offene Anfragen und neue Bingos (#8);
- * `retry` lädt nach einer Meldung neu.
+ * `retry` lädt nach einer Meldung neu, `attempt` zählt das mit.
  * Beim Zurückkehren in die App lädt es neu (Prüfung zu #7, Befund 4). Scheitert das, bleibt die Liste ohne Meldung
  * stehen: Angetippt hat man nichts, und das nächste Zurückkehren versucht es wieder. Der Besuch ist erst vermerkt, wenn
  * die Seite geladen ist; sonst ginge ein neues Bingo im Funkloch verloren. Danach räumt die App liegen gebliebene
@@ -51,18 +53,17 @@ function useMyGames(userId: string, visit: VisitMemory) {
   const [state, setState] = useState<GamesState>({ status: 'loading' });
   const [removedFrom, setRemovedFrom] = useState<GameTitle[]>([]);
   const [attempt, setAttempt] = useState(0);
+  const again = useRef<() => void>(() => undefined);
   useEffect(() => {
     let active = true;
     // Überholen sich zwei Ladevorgänge, zählt der zuletzt begonnene (Prüfung zu #8, Befund 3).
-    let begun = 0;
-    let shown = 0;
-    const load = (background: boolean) => {
-      begun += 1;
-      const current = begun;
+    const order = loadOrder();
+    const load = (background: boolean, byTap = false) => {
+      const from = order.begin(byTap);
       void loadOrSaved(SAVED.home, () => loadHome(visit.since(), userId), ({ data: home, error, old }) => {
-        if (!active || current < shown || (background && (error || old))) return;
-        shown = current;
-        if (!home) return setState({ status: 'error', message: error ?? '' });
+        if (!active || (background && (error || old)) || !order.counts(from, home !== null)) return;
+        // Steht die Liste inzwischen da, bleibt sie stehen.
+        if (!home) return setState((current) => (current.status === 'loaded' ? current : { status: 'error', message: error ?? '' }));
         setState({ status: 'loaded', home });
         if (old) return;
         // Zwei Ladevorgänge zugleich können dasselbe Spiel melden.
@@ -86,6 +87,7 @@ function useMyGames(userId: string, visit: VisitMemory) {
       load(true);
     };
     load(false);
+    again.current = () => load(false, true);
     document.addEventListener('visibilitychange', returned);
     const unsubscribe = [onReconnect(() => load(true)), onChange(() => load(true))];
     return () => {
@@ -95,13 +97,15 @@ function useMyGames(userId: string, visit: VisitMemory) {
     };
     // `visit` ändert sich bei jedem Zeichnen, meint aber immer denselben Speicher.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sonst lüde jedes Zeichnen neu
-  }, [attempt]);
+  }, []);
   return {
     state,
+    attempt,
     removedFrom,
     retry: () => {
       setState({ status: 'loading' });
       setAttempt((count) => count + 1);
+      again.current();
     },
   };
 }
@@ -186,7 +190,7 @@ function RemovedFrom({ games }: { games: GameTitle[] }) {
  */
 export function HomePage(props: Props) {
   const { name, userId, visit, onNewGame, onJoinGame, onOpenGame, onOpenProfile } = props;
-  const { state, removedFrom, retry } = useMyGames(userId, visit);
+  const { state, attempt, removedFrom, retry } = useMyGames(userId, visit);
   return (
     <WorkScreen>
       <div className="home-head">
@@ -203,16 +207,8 @@ export function HomePage(props: Props) {
         </>
       )}
       <SectionTitle>Meine Spiele</SectionTitle>
-      {state.status === 'loading' && <div className="card" aria-busy="true" />}
-      {state.status === 'error' && (
-        <section className="card">
-          <p className="message" role="alert">
-            {state.message}
-          </p>
-          <button type="button" onClick={retry}>
-            Nochmal versuchen
-          </button>
-        </section>
+      {state.status !== 'loaded' && (
+        <LoadingCard message={state.status === 'error' ? state.message : null} attempt={attempt} onRetry={retry} />
       )}
       {state.status === 'loaded' && (
         <GameList

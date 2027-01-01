@@ -4,7 +4,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { adminClient, startGame } from '../support/local-supabase';
 import { withoutSavedState } from '../support/saved-state';
-import { OFFLINE, alert, button, cell, gameEntry, heading, must, openGame, returnToApp, test, type OpenGame } from '../support/stand';
+import { OFFLINE, alert, button, cell, gameEntry, heading, must, openGame, returnToApp, taskId, test, type OpenGame } from '../support/stand';
 import { closeSettings, openSettings } from '../support/settings';
 import { openTab } from '../support/tabs';
 
@@ -48,7 +48,7 @@ async function control(page: Page, pattern: RegExp, first: Mode) {
 type Place = {
   name: string;
   /** Die Anfrage, an der die Seite hängt. */
-  part: RegExp;
+  part: RegExp | ((game: OpenGame) => RegExp);
   started?: boolean;
   /** Öffnet die Seite; davor ist Ben auf „Meine Spiele“. */
   open: (page: Page, game: OpenGame) => Promise<void>;
@@ -77,7 +77,8 @@ const PLACES: Place[] = [
   },
   {
     name: '„Brett von Tom“',
-    part: /\/rest\/v1\/board_cells/,
+    // Nur Toms Brett: Beim Antippen von „Rangliste“ lädt auch das eigene neu.
+    part: ({ people }) => new RegExp(`/rest/v1/board_cells\\?.*user_id=eq\\.${people.Tom.id}`),
     started: true,
     open: async (page) => {
       await openTab(page, 'Rangliste');
@@ -101,6 +102,8 @@ const PLACES: Place[] = [
     ready: (page) => heading(page, 'Hallo Ben'),
   },
 ];
+
+const partOf = ({ part }: Place, game: OpenGame) => (part instanceof RegExp ? part : part(game));
 
 /** Ben ist angemeldet, auf dem Handy liegt kein Stand, und die Uhr lässt sich vorstellen. */
 async function start(page: Page, { started = false }: Partial<Place> = {}): Promise<OpenGame> {
@@ -132,7 +135,7 @@ for (const place of PLACES) {
   test.describe(place.name, () => {
     test('S197, S198 nach 1 Sekunde „Lädt …“, nach 15 die Meldung mit Knopf; eine späte Antwort erscheint von selbst', async ({ page }) => {
       const game = await start(page, place);
-      const net = await control(page, place.part, 'wait');
+      const net = await control(page, partOf(place, game), 'wait');
       await place.open(page, game);
       await net.held(1);
       await expect(loading(page)).toBeVisible();
@@ -156,7 +159,7 @@ for (const place of PLACES) {
       page,
     }) => {
       const game = await start(page, place);
-      const net = await control(page, place.part, 'fail');
+      const net = await control(page, partOf(place, game), 'fail');
       await place.open(page, game);
       await expect(alert(page)).toContainText('XX000');
       await alert(page).evaluate((element) => element.setAttribute('data-first', ''));
@@ -183,7 +186,7 @@ for (const place of PLACES) {
 
     test('der erste Versuch kommt noch an, während der zweite läuft: Er erscheint; scheitert er, kommt keine Meldung', async ({ page }) => {
       const game = await start(page, place);
-      const net = await control(page, place.part, 'wait');
+      const net = await control(page, partOf(place, game), 'wait');
       await place.open(page, game);
       await net.held(1);
       await page.clock.fastForward(15_000);
@@ -253,11 +256,11 @@ test.describe('G215 ein zweiter Versuch ist schneller als der erste', () => {
   test('„Brett von Tom“: Die alte Antwort ersetzt die neuere nicht', async ({ page }) => {
     const place = PLACES.find((other) => other.name === '„Brett von Tom“')!;
     const game = await start(page, place);
-    const net = await control(page, place.part, 'wait');
+    const net = await control(page, partOf(place, game), 'wait');
     await place.open(page, game);
     await net.held(1);
     await page.clock.fastForward(15_000);
-    await must(game.people.Tom.ipad.rpc('check_cell', { task: await firstTask(game.gameId), proof: 'none' }));
+    await must(game.people.Tom.ipad.rpc('check_cell', { task: await taskId(game.gameId, 'Aufgabe 1') }));
     net.set('pass');
     await retry(page).click();
     const count = page.getByText('1 von 9 erledigt').filter({ visible: true });
@@ -267,12 +270,6 @@ test.describe('G215 ein zweiter Versuch ist schneller als der erste', () => {
     await expect(count).toBeVisible();
   });
 });
-
-async function firstTask(gameId: string): Promise<string> {
-  const { data, error } = await adminClient().from('tasks').select('id').eq('game_id', gameId).limit(1).single();
-  if (error) throw error;
-  return (data as { id: string }).id;
-}
 
 test.describe('G214 ein Brett ist schon zu sehen, das Nachladen scheitert', () => {
   const ANYTHING = /\/rest\/v1\/(rpc\/(list_players|leaderboard)|board_cells)/;
@@ -287,9 +284,11 @@ test.describe('G214 ein Brett ist schon zu sehen, das Nachladen scheitert', () =
         await button(page, 'Tom').click();
       }
       const stays = () =>
-        where === 'der Verlauf' ? expect(page.getByText('Noch nichts passiert', { exact: false })).toBeVisible() : expect(cell(page, 1).filter({ visible: true })).toBeVisible();
+        where === 'der Verlauf' ? expect(page.getByText('Noch nichts geschafft. Los geht’s!')).toBeVisible() : expect(cell(page, 1).filter({ visible: true })).toBeVisible();
       await stays();
-      await page.waitForTimeout(1000);
+      await page.waitForTimeout(1500);
+      // Mit gespeichertem Stand spränge bei „Brett von Tom“ nach 5 Sekunden der ein (#40).
+      await withoutSavedState(page);
       const net = await control(page, ANYTHING, 'fail');
       await returnToApp(page);
       await expect(alert(page)).toContainText('XX000');

@@ -4,11 +4,16 @@ import { isValidEmail } from '../lib/email';
 import { OpenInSafariHint } from './InstallHints';
 import { BrandScreen, Eyebrow } from './Layout';
 
-type Props = { notice: string | null; onSent: (pending: PendingSignIn) => void };
+type Props = {
+  notice: string | null;
+  /** Die Adresse einer angefangenen Anmeldung, deren Code nicht mehr gilt (Issue 83, H3); sonst leer. */
+  initialEmail: string;
+  onSent: (pending: PendingSignIn) => void;
+};
 
 /** Startseite ohne Anmeldung: Mail-Adresse eingeben, Code anfordern (Issue #3, Bildschirm 1). */
-export function SignInPage({ notice, onSent }: Props) {
-  const [email, setEmail] = useState('');
+export function SignInPage({ notice, initialEmail, onSent }: Props) {
+  const [email, setEmail] = useState(initialEmail);
   const [message, setMessage] = useState<string | null>(notice);
   const [busy, setBusy] = useState(false);
 

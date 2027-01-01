@@ -17,13 +17,13 @@ const IN_INSTAGRAM = `${IN_WHATSAPP.replace(' [WhatsApp/2.24]', '')} Instagram 3
 type Old = { userAgent: string; touchPoints?: number; missing: 'lookbehind' | 'color-mix'; dark?: boolean };
 
 /** Eine Seite in einem Browser, dem `missing` fehlt. */
-async function oldBrowser(browser: Browser, { userAgent, touchPoints = 5, missing, dark = false }: Old): Promise<Page> {
+async function oldBrowser(browser: Browser, baseURL: string | undefined, { userAgent, touchPoints = 5, missing, dark = false }: Old): Promise<Page> {
   const context = await browser.newContext({
     userAgent,
     viewport: { width: 390, height: 844 },
     colorScheme: dark ? 'dark' : 'light',
     serviceWorkers: 'block',
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL,
   });
   await context.addInitScript(
     ({ missing, touchPoints }) => {
@@ -64,31 +64,31 @@ for (const [name, path] of [
   ['den Einladungslink', '/einladung/ABCDEFGH'],
   ['einen Link zum Spiel', '/spiel/00000000-0000-4000-8000-000000000000'],
 ]) {
-  test(`S195 Ben öffnet ${name} mit iOS 16.1: der Satz zu iOS 16.4`, async ({ browser }) => {
-    const page = await oldBrowser(browser, { userAgent: safari('16.1'), missing: 'lookbehind' });
+  test(`S195 Ben öffnet ${name} mit iOS 16.1: der Satz zu iOS 16.4`, async ({ browser, baseURL }) => {
+    const page = await oldBrowser(browser, baseURL, { userAgent: safari('16.1'), missing: 'lookbehind' });
     await page.goto(path!);
     await expectOnly(page, IOS);
     await page.context().close();
   });
 }
 
-test('G209 iPad, das sich als Mac ausgibt: der Satz zu iOS 16.4', async ({ browser }) => {
-  const page = await oldBrowser(browser, { userAgent: MAC, missing: 'lookbehind' });
+test('G209 iPad, das sich als Mac ausgibt: der Satz zu iOS 16.4', async ({ browser, baseURL }) => {
+  const page = await oldBrowser(browser, baseURL, { userAgent: MAC, missing: 'lookbehind' });
   await page.goto('/');
   await expectOnly(page, IOS);
   await page.context().close();
 });
 
-test('G210 alter Browser am Computer: der allgemeine Satz', async ({ browser }) => {
-  const page = await oldBrowser(browser, { userAgent: OLD_CHROME, touchPoints: 0, missing: 'color-mix' });
+test('G210 alter Browser am Computer: der allgemeine Satz', async ({ browser, baseURL }) => {
+  const page = await oldBrowser(browser, baseURL, { userAgent: OLD_CHROME, touchPoints: 0, missing: 'color-mix' });
   await page.goto('/');
   await expectOnly(page, OTHER);
   await page.context().close();
 });
 
 for (const dark of [false, true]) {
-  test(`G212 Farben und Layout der App fehlen${dark ? ', dunkle Darstellung' : ''}: Der Satz ist trotzdem lesbar`, async ({ browser }) => {
-    const page = await oldBrowser(browser, { userAgent: safari('14.8'), missing: 'lookbehind', dark });
+  test(`G212 Farben und Layout der App fehlen${dark ? ', dunkle Darstellung' : ''}: Der Satz ist trotzdem lesbar`, async ({ browser, baseURL }) => {
+    const page = await oldBrowser(browser, baseURL, { userAgent: safari('14.8'), missing: 'lookbehind', dark });
     await page.route(/\.css$/, (route) => route.abort());
     await page.goto('/');
     await expectOnly(page, IOS);
@@ -102,14 +102,20 @@ test.describe('neue Geräte', () => {
     ['in WhatsApp geöffnet', IN_WHATSAPP],
     ['in Instagram geöffnet', IN_INSTAGRAM],
   ]) {
-    test(`S196, V115 ${name}: Die App startet, der Satz erscheint nie, auch nicht kurz`, async ({ browser }) => {
-      const context = await browser.newContext({ userAgent, viewport: { width: 390, height: 844 }, baseURL: 'http://127.0.0.1:4173' });
+    test(`S196, V115 ${name}: Die App startet, der Satz erscheint nie, auch nicht kurz`, async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ userAgent, viewport: { width: 390, height: 844 }, baseURL });
       await context.addInitScript(() => {
         const seen: string[] = [];
         Object.assign(window, { seen });
         new MutationObserver((changes) => {
           for (const { addedNodes } of changes) {
-            for (const node of addedNodes) if (node.nodeName !== 'SCRIPT' && node.parentNode?.nodeName !== 'SCRIPT') seen.push(node.textContent ?? '');
+            for (const node of addedNodes) {
+              // Im Skript selbst steht der Satz immer; zu sehen ist er dort nicht.
+              if (node.nodeName === 'SCRIPT' || node.parentNode?.nodeName === 'SCRIPT') continue;
+              const copy = node.cloneNode(true);
+              if (copy instanceof Element) for (const script of copy.querySelectorAll('script')) script.remove();
+              seen.push(copy.textContent ?? '');
+            }
           }
         }).observe(document, { childList: true, subtree: true });
       });

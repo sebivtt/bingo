@@ -1,5 +1,6 @@
 import { isAuthApiError } from '@supabase/supabase-js';
 import { isConnectionLoss } from './connectionRules';
+import { signInStage } from './pendingRules';
 import { sessionReady } from './session';
 import { signInLimit } from './signInLimits';
 import { forgetStoredSession, supabase } from './supabase';
@@ -25,11 +26,7 @@ export type PendingSignIn = { email: string; sentAt: number };
 
 const PENDING_KEY = 'bingo.pending-sign-in';
 
-/**
- * Liest die angefangene Anmeldung aus dem Speicher des Geräts. Sie liegt dort, weil das iPhone die App beim
- * Wechsel in die Mail-App manchmal neu lädt; ohne Speicher stünde man dann wieder vor dem Mail-Feld.
- */
-export function loadPendingSignIn(): PendingSignIn | null {
+function readPendingSignIn(): PendingSignIn | null {
   try {
     const stored = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as PendingSignIn | null;
     return stored && typeof stored.email === 'string' && typeof stored.sentAt === 'number' ? stored : null;
@@ -37,6 +34,25 @@ export function loadPendingSignIn(): PendingSignIn | null {
     // Speicher gesperrt oder Inhalt kaputt: Dann beginnt die Anmeldung eben von vorn.
     return null;
   }
+}
+
+/** Ob der Code einer angefangenen Anmeldung noch gelten kann (Issue 83, H3). */
+export const codeStillCounts = (pending: PendingSignIn) => signInStage(pending.sentAt, Date.now()) === 'code';
+
+/**
+ * Liest die angefangene Anmeldung aus dem Speicher des Geräts. Sie liegt dort, weil das iPhone die App beim
+ * Wechsel in die Mail-App manchmal neu lädt; ohne Speicher stünde man dann wieder vor dem Mail-Feld. `pending` gibt es,
+ * solange der Code gelten kann; danach steht nur noch `email` im Mail-Feld, und nach 24 Stunden löscht sie das Gerät (Issue 83).
+ */
+export function loadPendingSignIn(): { pending: PendingSignIn | null; email: string } {
+  const stored = readPendingSignIn();
+  if (!stored) return { pending: null, email: '' };
+  const { email } = stored;
+  // Wurde die Uhr zurückgestellt, läge der Code in der Zukunft und verfiele nie; er zählt dann ab jetzt (G217).
+  const pending = { email, sentAt: Math.min(stored.sentAt, Date.now()) };
+  const stage = signInStage(pending.sentAt, Date.now());
+  storePendingSignIn(stage === 'gone' ? null : pending);
+  return { pending: stage === 'code' ? pending : null, email: stage === 'gone' ? '' : email };
 }
 
 function storePendingSignIn(pending: PendingSignIn | null) {
@@ -69,6 +85,15 @@ export function messageFor(error: unknown, fallback: string): string {
   if (!navigator.onLine || isConnectionLoss(error)) return MESSAGES.offline;
   // Nur bei der allgemeinen Meldung; die übrigen sagen schon, was los ist.
   return fallback === MESSAGES.failed ? `${fallback}\nTechnischer Hinweis: ${technicalDetail(error)}` : fallback;
+}
+
+/**
+ * Der Fehler einer Datenbank-Abfrage samt der Nummer der Antwort, falls er keine eigene Kennung hat: Kommt vom Server etwas
+ * ohne die übliche Form (z. B. 503 mit leerem Inhalt), nennt der technische Hinweis sonst nur „unbekannt“ (Issue 83, G218).
+ */
+export function withStatus(error: unknown, status?: number): unknown {
+  const { code } = (error ?? {}) as { code?: unknown };
+  return error && status !== undefined && code === undefined ? { ...error, status } : error;
 }
 
 /** Ergebnis einer Aktion: `null` heißt gelungen, sonst der anzuzeigende Satz. */
@@ -159,8 +184,8 @@ export type DisplayNameResult = { name: string | null; error: ActionResult };
 export async function loadDisplayName(userId: string): Promise<DisplayNameResult> {
   try {
     if (!(await sessionReady())) return { name: null, error: MESSAGES.offline };
-    const { data, error } = await supabase.from('profiles').select('display_name').eq('id', userId).maybeSingle();
-    if (error) return { name: null, error: messageFor(error, MESSAGES.failed) };
+    const { data, error, status } = await supabase.from('profiles').select('display_name').eq('id', userId).maybeSingle();
+    if (error) return { name: null, error: messageFor(withStatus(error, status), MESSAGES.failed) };
     return { name: (data?.display_name as string | undefined) ?? null, error: null };
   } catch (error) {
     return { name: null, error: messageFor(error, MESSAGES.failed) };
@@ -171,8 +196,8 @@ export async function loadDisplayName(userId: string): Promise<DisplayNameResult
 export async function saveDisplayName(userId: string, name: string): Promise<ActionResult> {
   try {
     if (!(await sessionReady())) return MESSAGES.offline;
-    const { error } = await supabase.from('profiles').upsert({ id: userId, display_name: name });
-    return error ? messageFor(error, MESSAGES.failed) : null;
+    const { error, status } = await supabase.from('profiles').upsert({ id: userId, display_name: name });
+    return error ? messageFor(withStatus(error, status), MESSAGES.failed) : null;
   } catch (error) {
     return messageFor(error, MESSAGES.failed);
   }

@@ -367,6 +367,25 @@ button.fold {
   box-shadow: var(--shadow-card);
 }
 
+/* Solange etwas lädt (Issue 83): Die Karte ist von Anfang an so hoch wie mit „Lädt …“, damit nichts verrutscht. */
+.loading-card {
+  display: grid;
+}
+
+.loading-space,
+.loading-card > .loading-text {
+  grid-area: 1 / 1;
+}
+
+/* Eine Zeile Text auf der Karte. */
+.loading-space {
+  min-height: 1.6875rem;
+}
+
+.card .loading-text p {
+  margin: 0;
+}
+
 /* Überschriften in Anton, auch auf der Karte (Issue #38; unabhängige Prüfung, B3). */
 .card h1 {
   margin: 0 0 var(--space-s);

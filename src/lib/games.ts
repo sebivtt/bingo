@@ -1,4 +1,4 @@
-import { MESSAGES, messageFor, type ActionResult } from './auth';
+import { MESSAGES, messageFor, withStatus, type ActionResult } from './auth';
 import { answerWithin, connectionLost, connectionProven } from './connection';
 import { copyTitle } from './copyRules';
 import { GAME_MESSAGES, type Game, type GameSettings, type ProofType } from './gameRules';
@@ -73,7 +73,8 @@ function gameMessage(error: unknown): string {
   return messageFor(error, MESSAGES.failed);
 }
 
-type Query<T> = () => PromiseLike<{ data: T; error: unknown }>;
+/** `status` fehlt beim Speicher; dessen Fehler nennen ihre Nummer selbst. */
+type Query<T> = () => PromiseLike<{ data: T; error: unknown; status?: number }>;
 
 /**
  * Führt eine Abfrage aus und macht aus jedem Fehler, auch einem geworfenen, eine Meldung. Meldet das Gerät selbst
@@ -91,8 +92,8 @@ export async function run<T>(query: Query<T>): Promise<{ data: T | null; error: 
 async function attempt<T>(query: Query<T>): Promise<{ data: T | null; error: ActionResult }> {
   try {
     if (!(await sessionReady())) return { data: null, error: MESSAGES.offline };
-    const { data, error } = await query();
-    return error ? { data: null, error: gameMessage(error) } : { data, error: null };
+    const { data, error, status } = await query();
+    return error ? { data: null, error: gameMessage(withStatus(error, status)) } : { data, error: null };
   } catch (error) {
     return { data: null, error: gameMessage(error) };
   }
