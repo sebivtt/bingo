@@ -24,7 +24,7 @@ export function forgetStoredSession() {
   for (const key of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(key)) localStorage.removeItem(key);
 }
 
-/** Adresse und Schlüssel fürs Hochladen mit Fortschritt (src/lib/upload.ts); alles andere geht über `supabase`. */
+/** Adresse und Schlüssel fürs Hochladen mit Fortschritt (src/lib/request.ts); alles andere geht über `supabase`. */
 export const access = { url, key };
 
 /**

@@ -1107,3 +1107,25 @@ Reine Technik der Prüfungen; an der App ändert sich nichts. Klärung in den Is
 
 1. **Die Prüfungen auf GitHub reservieren die Anschlüsse der Testdatenbank, bevor irgendetwas anderes läuft.** Verworfen: andere Anschlüsse, denn die beträfen auch Anleitung, Programme und Tests auf dem Mac; ein zweiter Startversuch, denn er verdeckt die Ursache nur.
 2. **Der Rauchtest G155 tippt den zweiten Titel Taste für Taste.** Ergänzt „Wacklige Tests (#140, #178)“, Nr. 1: Ein Ereignis zum Abwarten gibt es hier nicht, denn die Seite zeigt nirgends, dass das Enddatum gespeichert ist. Verworfen: das Eintippen wiederholen, bis es klappt, denn dann bliebe unbemerkt, wenn die App wirklich Text verlöre.
+
+## 2027-01-01 Videos nach einem Abbruch weiter hochladen, Bildschirm dabei anlassen (#74)
+
+Für OFF-01 und NAW-02; die Anforderungen selbst ändern sich nicht. Klärung und Szenarien im Issue #74. Ergänzt „Ohne Netz: Warteschlange für Haken, Fotos, Videos und Anfragen (#41)“, besonders Nr. 3 und 7.
+
+**Von Sebastian entschieden** (01.01.2027, Protokolle in #74):
+
+- Beides kommt, das Fortsetzen und der Bildschirm.
+- Ausnahme bei den Rechten, hingenommen: Wer die geheime Adresse eines angefangenen Hochladens kennt, kann Größe, Stand, Dateityp und Dateinamen abfragen, auch ohne Anmeldung, aber nicht das Video. Der Speicher von Supabase prüft dabei keine Zugriffsregeln. Die Adresse enthält lange Zufallskennungen, liegt nur auf dem eigenen Handy, und die App zeigt sie nirgends an. Fortsetzen, Abbrechen und Ansehen sind abgelehnt.
+
+### Von der KI entschieden
+
+1. **Kein Zusatzpaket:** Anlegen, Nachfragen und Weitersenden sind drei einfache Anfragen (`src/lib/resumable.ts`).
+2. **Stücke von 6 MB,** weil Supabase das laut Suchergebnissen so verlangt. Kleinere verlören bei einem Abbruch weniger, wären aber auf eigene Gefahr.
+3. **Gemerkt wird nur die Kennung des angefangenen Hochladens,** beim Eintrag der Warteschlange; sie verschwindet mit ihm. Wie viel schon da ist, fragt die App immer den Speicher.
+4. **Meldet der Speicher „alles da“, legt die App noch einmal an, statt es zu glauben.** Er sagt das auch, wenn er die Stücke schon weggeräumt hat. Liegt das Video wirklich fertig da, lehnt er das Anlegen ab, und es ist nichts doppelt gesendet.
+5. **Der alte Weg in einem Stück bleibt als Ausweg:** wenn der Speicher das Verfahren ablehnt, wenn er bei einem Stück zweimal gestört ist und wenn ein zweites Fenster der App dasselbe Video gerade sendet. Sagt der Speicher „nicht erlaubt“, versucht die App ihn nicht; das Ergebnis wäre dasselbe, nur mit mehr Datenvolumen.
+6. **Die Karte eines wartenden Videos zeigt beim Senden jetzt die Prozentzahl** mit dem vorhandenen Satz „Video wird hochgeladen … 62 %“. Vorher stand dort nur „Wird gesendet …“, und man hätte nicht gesehen, dass es weitergeht.
+7. **Der Bildschirm darf ausgehen, wenn 10 Sekunden nichts vorangeht.** Nach einem Abbruch zählt Fortschritt erst nach 3 Sekunden oder wenn der Speicher etwas bestätigt: Den ersten Schwung nimmt auch ohne Netz das Gerät selbst an, und sonst bliebe der Bildschirm bei einem Hänger durch die ständigen neuen Versuche an.
+8. **Gemessen an der lokalen Supabase** (Speicher 1.103.0, 01.01.2027): Der Speicher behält auch ein halbes Stück, mit der lokalen Ablage wie mit der, die Supabase im Betrieb nutzt (S3, nachgestellt). Der Vermittler davor sammelt lokal aber erst das ganze Stück; dort geht das angefangene verloren, und eine eigene Aufnahme bis 6 MB beginnt von vorn. Wie es auf dem echten Supabase ist, ist nicht geprüft.
+9. **Datenschutzerklärung der Vereinsseite betroffen:** Angefangene Videos liegen für kurze Zeit bei Supabase; ansehen kann sie niemand. Eine feste Löschzeit ließ sich nicht belegen. Das zieht `sebivtt/scpp-homepage#151` nach.
+10. **Befunde der unabhängigen Prüfung,** drei, keiner „hoch“: Befund 1 (mittel): Meldete man sich ab, während ein Video gerade hochlud, schickte die App es noch einmal ganz von vorn, umsonst. Befund 2 (mittel): Hatte der Speicher alles, konnte die Datei aber nicht eintragen, hielt die App das Video für fertig, und es fehlte; das widersprach Nr. 4. Befund 3 (gering): Zwei Kommentare nannten die falsche Datei. Alle behoben.

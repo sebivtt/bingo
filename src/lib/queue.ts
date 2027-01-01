@@ -4,6 +4,7 @@ import { checkConnection, isOffline, onConnectionChange, reloadOpenPages } from 
 import { CONFIRMATION_MESSAGES } from './confirmationRules';
 import type { WholeGame } from './lastState';
 import { deleteEntries, deleteQueue, readEntries, readFile, storeEntry, storeProblem, type EvidenceFile } from './queueStore';
+import { abandonUpload } from './resumable';
 import { SAVED, amend } from './saved';
 import { PATIENCE_MS } from './savedRules';
 import { sendEntry, wasRemoved, type Outcome } from './sending';
@@ -36,7 +37,8 @@ export type Queue = {
   trying: WaitingEntry[];
   /** Alles zusammen; das ginge beim Abmelden verloren. */
   all: WaitingEntry[];
-  sending: { id: string; position: number; total: number } | null;
+  /** `percent`: Fortschritt eines Videos, sobald er feststeht (#74). */
+  sending: { id: string; position: number; total: number; percent: number | null } | null;
   allSent: boolean;
 };
 
@@ -115,6 +117,22 @@ async function drop(id: string): Promise<void> {
   forget(id);
 }
 
+/** So lange darf das Löschen beim Speicher den Rest höchstens aufhalten, in Millisekunden. */
+const ABANDON_MS = 1000;
+
+/** Was von diesen Einträgen halb beim Speicher liegt; ohne `ids` von allen. Vor ihrem Löschen zu lesen, es steht bei ihnen. */
+async function uploadsOf(ids?: string[]): Promise<string[]> {
+  const stored = await readEntries().catch(() => []);
+  return stored.flatMap(({ id, upload }) => (upload && (ids?.includes(id) ?? true) ? [upload] : []));
+}
+
+/** Löscht das beim Speicher (G193). Wartet nur kurz darauf, denn auch im Funkloch soll niemand warten. */
+async function abandon(uploads: string[]): Promise<void> {
+  if (uploads.length === 0) return;
+  const tooLate = new Promise((resolve) => setTimeout(resolve, ABANDON_MS));
+  await Promise.race([Promise.all(uploads.map(abandonUpload)), tooLate]);
+}
+
 /** Der Server hat angenommen: offene Bretter und den gespeicherten Stand nachziehen, erst dann den Eintrag löschen. */
 async function accepted(entry: WaitingEntry, fields: SentFields): Promise<void> {
   announceSent(entry.gameId, entry.taskId, fields);
@@ -127,7 +145,12 @@ async function accepted(entry: WaitingEntry, fields: SentFields): Promise<void> 
 
 /** Sendet einen wartenden Eintrag; ist der genannte Zeuge nicht mehr dabei, ohne ihn. */
 async function sendWaiting(entry: WaitingEntry): Promise<Outcome> {
-  const options = { patience: QUEUE_PATIENCE_MS };
+  const onProgress = (percent: number) => {
+    if (entry.kind !== 'video' || sending?.id !== entry.id || sending.percent === percent) return;
+    sending = { ...sending, percent };
+    publish();
+  };
+  const options = { patience: QUEUE_PATIENCE_MS, onProgress };
   const evidence = await readFile(entry).catch(() => null);
   if (hasFile(entry) && !evidence) return { status: 'failed', error: MESSAGES.failed };
   const outcome = await sendEntry(entry, evidence, options);
@@ -173,7 +196,7 @@ async function sendAll(userId: string): Promise<void> {
   for (const [index, entry] of list.entries()) {
     // Inzwischen verworfen, ersetzt oder abgemeldet.
     if (!entries.some(({ id }) => id === entry.id)) continue;
-    sending = { id: entry.id, position: index + 1, total: list.length };
+    sending = { id: entry.id, position: index + 1, total: list.length, percent: null };
     publish();
     const result = await settle(entry);
     results.add(result);
@@ -222,7 +245,9 @@ async function wait(entry: WaitingEntry): Promise<void> {
   add(entry);
   const others = queue.waiting.filter((other) => other.id !== entry.id && sameField(other, entry));
   const beaten = !hasFile(entry) && others.some(hasFile) ? [entry] : others;
+  const uploads = await uploadsOf(beaten.map(({ id }) => id));
   for (const { id } of beaten) await drop(id);
+  void abandon(uploads);
   askToKeep();
   // Ohne Netz sieht das zuerst nach, ob es zurück ist; dann geht es von selbst weiter.
   void (isOffline() ? checkConnection() : flush());
@@ -241,7 +266,9 @@ const keep = (entry: WaitingEntry, evidence: EvidenceFile | null, replaced?: Wai
 
 /** Lässt einen Eintrag warten; wartet zum selben Feld schon einer, tritt er an dessen Stelle. */
 async function submitLater(entry: WaitingEntry, evidence: EvidenceFile | null, replaced?: WaitingEntry): Promise<Submitted> {
+  const uploads = replaced ? await uploadsOf([replaced.id]) : [];
   if (!(await keep(entry, evidence, replaced))) return noSpace(entry);
+  void abandon(uploads);
   if (replaced) forget(replaced.id);
   // Inzwischen abgemeldet: Die Warteschlange ist schon gelöscht, also auch dieser Eintrag (G39).
   if (owner === entry.userId) await wait(entry);
@@ -299,12 +326,16 @@ export function notSending(id: string): Promise<void> {
 /** „Nicht senden“, „Verwerfen“ und nach dem Sichern: löscht Eintrag und Datei vom Handy (S57, V46). */
 export async function discard(id: string): Promise<ActionResult> {
   if (sending?.id === id) return null;
+  const uploads = await uploadsOf([id]);
+  // Beim Lesen kann das Senden begonnen haben.
+  if (sending?.id === id) return null;
   try {
     await deleteEntries([id]);
   } catch {
     return MESSAGES.failed;
   }
   forget(id);
+  void abandon(uploads);
   return null;
 }
 
@@ -312,8 +343,11 @@ export async function discard(id: string): Promise<ActionResult> {
 export async function clearQueue(): Promise<void> {
   owner = null;
   setEntries([]);
+  const uploads = await uploadsOf();
   // Lässt sich der Speicher gerade nicht öffnen, löscht ihn spätestens das nächste andere Konto.
   await deleteQueue().catch(() => undefined);
+  // Vor dem Abmelden: Danach dürfte die App es nicht mehr löschen.
+  await abandon(uploads);
 }
 
 /**

@@ -1,4 +1,4 @@
-/** Kommt so lange nichts voran, gilt die Verbindung als abgerissen, in Millisekunden; wie beim Hochladen (upload.ts). */
+/** Kommt so lange nichts voran, gilt die Verbindung als abgerissen, in Millisekunden; wie beim Hochladen (request.ts). */
 const STALLED_MS = 30_000;
 
 /**

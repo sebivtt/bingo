@@ -29,7 +29,8 @@ const test = base.extend({ serviceWorkers: 'block' });
 
 const RUECKWAERTS = 'Rückwärts fahren';
 const UPLOAD_FAILED = 'Das Video konnte nicht hochgeladen werden. Versuch es noch einmal.';
-const VIDEO_UPLOAD = /\/storage\/v1\/object\/evidence-videos\//;
+// Videos gehen seit #74 über das fortsetzbare Hochladen hinaus; in einem Stück nur, wenn der Speicher das ablehnt.
+const VIDEO_UPLOAD = /\/storage\/v1\/(object\/evidence-videos|upload\/resumable)/;
 
 type Name = 'Tom' | 'Ben' | 'Carla';
 type Person = { id: string; client: SupabaseClient };

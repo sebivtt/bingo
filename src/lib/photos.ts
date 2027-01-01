@@ -4,10 +4,10 @@ import { answerWithin } from './connection';
 import { run } from './games';
 import { PHOTO_MESSAGES } from './photoRules';
 import { PLAY_MESSAGES } from './playRules';
-import type { EvidenceFile } from './queueStore';
+import { uploadBookmark, type EvidenceFile } from './queueStore';
 import { callOrRefuse, type CallResult, type Refusals } from './refusals';
 import { supabase } from './supabase';
-import { uploadWithProgress } from './upload';
+import { uploadSmall, uploadWithProgress } from './upload';
 import { VIDEO_MESSAGES, isVideo, thumbnailOf } from './videoRules';
 import { problemOf } from './waitingRules';
 
@@ -82,13 +82,22 @@ export async function deleteLeftovers(): Promise<void> {
   await deleteFiles((data ?? []) as string[]);
 }
 
-/** Lädt Vorschaubild und Datei hoch; das kleine Vorschaubild zuerst: Scheitert schon das, spart sich die App das große Video. */
-async function upload(photo: string, { file, thumbnail }: EvidenceFile, onProgress: (percent: number) => void): Promise<ActionResult> {
+/**
+ * Lädt Vorschaubild und Datei hoch; das kleine Vorschaubild zuerst: Scheitert schon das, spart sich die App das große Video.
+ * Ein neues Video geht nach einem Abbruch dort weiter, wo es war; ein ersetztes wartet nicht auf Netz und beginnt von vorn
+ * (#74).
+ */
+async function upload(photo: string, { id, evidence, replaces }: NewEvidence, onProgress: (percent: number) => void): Promise<ActionResult> {
+  const { file, thumbnail } = evidence;
   // Zwischenspeicher sollen ein Foto höchstens so lange behalten, wie ein Link gilt: Es kann gelöscht werden (V33).
-  const send = async (path: string, content: Blob, progress: (percent: number) => void) =>
-    (await run(() => uploadWithProgress(bucketOf(path), path, content, LINK_SECONDS, progress))).error;
-  const error = thumbnail && (await send(thumbnailOf(photo), thumbnail, () => undefined));
-  return error || send(photo, file, onProgress);
+  const cacheSeconds = LINK_SECONDS;
+  if (thumbnail) {
+    const path = thumbnailOf(photo);
+    const { error } = await run(() => uploadSmall(bucketOf(path), path, thumbnail, cacheSeconds));
+    if (error) return error;
+  }
+  const bookmark = isVideo(photo) && !replaces ? uploadBookmark(id) : undefined;
+  return (await run(() => uploadWithProgress(bucketOf(photo), photo, file, { cacheSeconds, onProgress, bookmark }))).error;
 }
 
 type Saved = CallResult<string>;
@@ -126,7 +135,7 @@ export async function sendEvidence(entry: NewEvidence, onProgress: (percent: num
   const failed = (error: string, refused = false, reason: string | null = null) => {
     return { photo, seconds, checkedAt: null, error, refused, reason };
   };
-  if ((await upload(photo, evidence, onProgress)) === MESSAGES.offline) {
+  if ((await upload(photo, entry, onProgress)) === MESSAGES.offline) {
     // Ersetzen wartet nicht auf Netz (#41): Was schon im Speicher liegt, braucht niemand mehr (G30).
     if (replaces) void deleteEvidence(photo);
     return failed(MESSAGES.offline);
