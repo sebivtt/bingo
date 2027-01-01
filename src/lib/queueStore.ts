@@ -1,3 +1,4 @@
+import type { Bookmark } from './resumable';
 import { hasFile, type Problem, type WaitingEntry } from './waitingRules';
 
 // Ablage der Warteschlange auf dem Handy (Issue #41): IndexedDB, der große Speicher des Browsers, weil Videos in den
@@ -90,16 +91,31 @@ export async function readFile(entry: Pick<WaitingEntry, 'id' | 'kind'>): Promis
   };
 }
 
-/** Vermerkt, warum der Server einen Eintrag nicht annimmt; ist er inzwischen gelöscht (abgemeldet), bleibt er es. */
-export async function storeProblem(id: string, problem: Problem): Promise<void> {
+/** Ergänzt einen Eintrag; ist er inzwischen gelöscht (abgemeldet), bleibt er es. */
+async function note(id: string, fields: Pick<WaitingEntry, 'problem'> | Pick<WaitingEntry, 'upload'>): Promise<void> {
   await inOneStep('readwrite', (step) => {
     const entries = step.objectStore(ENTRIES);
     const found = entries.get(id) as IDBRequest<WaitingEntry | undefined>;
     found.onsuccess = () => {
-      if (found.result) entries.put({ ...found.result, problem });
+      if (found.result) entries.put({ ...found.result, ...fields });
     };
     return null;
   });
+}
+
+/** Vermerkt, warum der Server einen Eintrag nicht annimmt. */
+export const storeProblem = (id: string, problem: Problem) => note(id, { problem });
+
+/**
+ * Das angefangene Hochladen eines Eintrags (#74). Es liegt beim Eintrag und verschwindet mit ihm. Lässt es sich nicht lesen
+ * oder speichern, beginnt das Video eben von vorn.
+ */
+export function uploadBookmark(id: string): Bookmark {
+  const entry = () => inOneStep('readonly', (step) => step.objectStore(ENTRIES).get(id) as IDBRequest<WaitingEntry | undefined>);
+  return {
+    read: async () => (await entry().catch(() => null))?.upload ?? null,
+    write: (upload) => note(id, { upload }).catch(() => undefined),
+  };
 }
 
 /** Löscht Einträge samt ihren Dateien. */

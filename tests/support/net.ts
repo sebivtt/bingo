@@ -22,6 +22,7 @@ export class Net {
   private holdFrom = Infinity;
   private bytesPerSecond = Infinity;
   private declines = false;
+  private broken = 0;
 
   async start(): Promise<string> {
     this.server.on('connection', (socket) => {
@@ -82,6 +83,11 @@ export class Net {
     this.declines = true;
   }
 
+  /** Die nächsten Stücke beantwortet der Speicher mit einer Störung. */
+  breakPieces(count: number): void {
+    this.broken = count;
+  }
+
   /** Hält jede Anfrage mit Videodaten ab dieser Stelle auf, bis `release`. */
   holdFromOffset(offset: number): void {
     this.holdFrom = offset;
@@ -110,9 +116,11 @@ export class Net {
       status: null,
     };
     if (video) this.sent.push(entry);
-    if (this.declines && video && url.pathname.includes('/upload/resumable')) {
-      entry.status = 404;
-      response.writeHead(404, { 'access-control-allow-origin': '*' });
+    const broken = this.broken > 0 && request.method === 'PATCH';
+    if (broken) this.broken -= 1;
+    if (broken || (this.declines && video && url.pathname.includes('/upload/resumable'))) {
+      entry.status = broken ? 500 : 404;
+      response.writeHead(entry.status, { 'access-control-allow-origin': '*' });
       return void request.resume().on('end', () => response.end());
     }
     const forward = () => this.forward(request, response, url, video ? entry : null);

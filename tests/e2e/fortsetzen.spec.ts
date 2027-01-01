@@ -236,6 +236,24 @@ test.describe('ein Ausweg bleibt immer', () => {
     expect(pieces(net)).toEqual([]);
   });
 
+  test('der Speicher ist bei einem Stück kurz gestört: Es geht gleich dort weiter', async ({ page, net }) => {
+    const game = await carlaInGame(page);
+    const video = await videoWaits(page, game, 8 * MB);
+    net.breakPieces(1);
+    await returnToApp(page);
+    await expectArrived(page, game, video);
+    expect(pieces(net).map(({ offset }) => offset)).toEqual([0, 0, PIECE]);
+  });
+
+  test('der Speicher ist bei jedem Stück gestört: Das Video geht in einem Stück hinaus', async ({ page, net }) => {
+    const game = await carlaInGame(page);
+    const video = await videoWaits(page, game, 2 * MB);
+    net.breakPieces(Infinity);
+    await returnToApp(page);
+    await expectArrived(page, game, video);
+    expect(pieces(net)).toHaveLength(2);
+  });
+
   test('G191 alles ist angekommen, nur die letzte Antwort ging verloren: genau einmal erledigt, nichts doppelt gesendet', async ({ page, net }) => {
     const game = await carlaInGame(page);
     const video = await videoWaits(page, game, 2 * MB);

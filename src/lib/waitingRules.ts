@@ -29,6 +29,8 @@ export type WaitingEntry = {
   fileName?: string;
   /** Dateien, an deren Stelle er wartend getreten ist; vielleicht kam eine an, und nur die Antwort ging verloren (S56). */
   replacedFiles?: string[];
+  /** Kennung des angefangenen Hochladens beim Speicher, nur bei Videos; damit geht es weiter statt von vorn (#74). */
+  upload?: string;
 };
 
 /** Kurz zu sehen, wenn alles angekommen ist (S52). */

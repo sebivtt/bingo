@@ -178,8 +178,12 @@ function WaitingActions({ entry, nouns, playing, upload, onChoose, onDiscarded }
 }
 
 /** Was gerade läuft, und sonst die Knöpfe (`children`). */
-function WaitingState({ upload, leaving, children }: Pick<CardProps, 'upload'> & { leaving: boolean; children: ReactNode }) {
+function WaitingState({ entry, upload, children }: Pick<CardProps, 'entry' | 'upload'> & { children: ReactNode }) {
+  const { sending } = useQueue();
+  const leaving = sending?.id === entry.id;
   if (upload?.busy) return <Uploading noun={upload.noun} percent={upload.percent} />;
+  // Nach einem Abbruch geht ein Video dort weiter, wo es war; das zeigt die Prozentzahl (#74).
+  if (leaving && sending.percent !== null) return <Uploading noun={nounOf(entry)} percent={sending.percent} />;
   if (leaving) return <p role="status">Wird gesendet …</p>;
   return (
     <>
@@ -192,14 +196,13 @@ function WaitingState({ upload, leaving, children }: Pick<CardProps, 'upload'> &
 /** Teil der Karte eines Felds, das auf Netz wartet; während es hinausgeht, ohne Knöpfe. */
 export function WaitingCard(props: CardProps) {
   const { entry, upload } = props;
-  const { sending } = useQueue();
   const asks = entry.kind === 'request';
   return (
     <>
       {hasFile(entry) && <WaitingPicture entry={entry} />}
       <p className="card-done">{asks ? REQUEST_WAITS : 'Erledigt'}</p>
       {!asks && <p>{WAITS}</p>}
-      <WaitingState upload={upload} leaving={sending?.id === entry.id}>
+      <WaitingState entry={entry} upload={upload}>
         <WaitingActions {...props} />
       </WaitingState>
     </>
