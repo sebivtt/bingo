@@ -17,7 +17,7 @@ import { tasksNeeded, type Game } from '../lib/gameRules';
 import { isNoLongerPreparing } from '../lib/games';
 import type { PlayState } from '../lib/lastState';
 import type { BoardCell } from '../lib/playRules';
-import { loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
+import { CELL_TAKEN, loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
 import { CellText } from './CellText';
 import { CellDialog, type DialogMode, type LateAnswer } from './CellDialog';
 import type { Witness } from './ConfirmationCard';
@@ -178,7 +178,7 @@ export function useOpenCell({ tasks, setTasks, refresh, size, freeCell }: Board,
     onFailed: (message: string, late: boolean) => {
       if (late) failures.add(cell, message);
       // Schließt man das Fenster, zeigt das Brett dann die andere Aufgabe (Issue 150); das Fenster selbst bleibt, wie es ist.
-      if (message === TASK_MESSAGES.cellTaken) refresh?.();
+      if (message === CELL_TAKEN) refresh?.();
     },
   });
 

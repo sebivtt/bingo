@@ -1,5 +1,5 @@
 import { MESSAGES, type ActionResult } from './auth';
-import { TASK_MESSAGES, type Cell, type Task } from './boardRules';
+import type { Cell, Task } from './boardRules';
 import type { ProofType } from './gameRules';
 import { run, runChange, unlessGone, orNotPreparing, whyNotPreparing } from './games';
 import { supabase } from './supabase';
@@ -38,6 +38,9 @@ export async function loadTasks(gameId: string): Promise<{ tasks: Task[]; error:
   return { tasks: ((data ?? []) as TaskRow[]).map(fromRow), error };
 }
 
+/** Meldung, wenn ein anderes Gerät das Feld inzwischen mit einer anderen Aufgabe gefüllt hat (Issue 150). */
+export const CELL_TAKEN = 'Auf diesem Feld steht inzwischen eine andere Aufgabe.';
+
 /** Ob die Datenbank abgelehnt hat, weil auf dem Feld schon eine andere Aufgabe steht (Regel `one_task_per_cell`). */
 function isCellTaken(error: unknown): boolean {
   const { message } = (error ?? {}) as { message?: unknown };
@@ -49,7 +52,7 @@ function isCellTaken(error: unknown): boolean {
  * vorher, damit eine nach einem Funkloch wiederholte Eingabe keine zweite ergibt (wie beim Anlegen eines Spiels):
  * Ging die Antwort verloren, obwohl die Aufgabe ankam, scheitert die Wiederholung, und die App ändert die vorhandene.
  * Gibt es eine vorhandene Aufgabe nicht mehr, weil ein anderes Gerät das Feld geleert hat, kommt sie mit derselben
- * Kennung neu aufs Feld. Ob das Feld frei ist, entscheidet die Datenbank; sonst heißt es `cellTaken` (Issue 150).
+ * Kennung neu aufs Feld. Ob das Feld frei ist, entscheidet die Datenbank; sonst heißt es `CELL_TAKEN` (Issue 150).
  */
 export async function saveTask(
   gameId: string,
@@ -74,7 +77,7 @@ export async function saveTask(
     return response;
   });
   if (created.data) return { task: fromRow(created.data as TaskRow), error: null };
-  if (taken) return { task: null, error: TASK_MESSAGES.cellTaken };
+  if (taken) return { task: null, error: CELL_TAKEN };
   const existing = await run(() => supabase.from('tasks').select('id').eq('id', id).maybeSingle());
   if (!existing.data) return { task: null, error: await orNotPreparing(gameId, existing.error ?? created.error) };
   const { data, error } = await change();
