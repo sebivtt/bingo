@@ -251,6 +251,8 @@ export function useSettingsPage(
   const over = useRef(false);
   // Ebenso; ein gelöschtes Spiel kommt nicht wieder, auch wenn inzwischen der alte Titel dasteht oder das Netz fehlt (G152).
   const gone = useRef(false);
+  // Ein zweites Verlassen, während das erste noch speichert, öffnete die nächste Seite sonst zweimal (Prüfung zu #152, M1).
+  const closing = useRef(false);
   // Auch beim Aufbau der Seite, damit nach „Spiel beenden“ das Ergebnis zu sehen ist (G95).
   useLayoutEffect(() => {
     window.scrollTo(0, isOpen ? 0 : scroll.current);
@@ -269,8 +271,12 @@ export function useSettingsPage(
     return outcome;
   }
 
+  /** Verlässt die Einstellungen; wohin, liest es erst nach dem Speichern, damit auch eine Mitteilung von inzwischen zählt. */
   async function close() {
+    if (closing.current) return;
+    closing.current = true;
     const outcome = await save();
+    closing.current = false;
     if (gone.current) return (next.current ?? onFoundGone)();
     if (outcome === 'failed') return;
     if (next.current) return next.current(over.current ? gameId : undefined);
