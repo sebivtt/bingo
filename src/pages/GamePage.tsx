@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { onReconnect, reloadOpenPages } from '../lib/connection';
 import { loadGame, onChange } from '../lib/games';
-import { editableParts, gameStatus, type Game, type GameSettings, type GameStatus } from '../lib/gameRules';
+import { GAME_MESSAGES, editableParts, gameStatus, type Game, type GameSettings, type GameStatus } from '../lib/gameRules';
 import { INVITE_MESSAGES } from '../lib/inviteRules';
 import { loadWholeGame, saveGame, type GameParts } from '../lib/lastState';
 import { SAVED, loadOrSaved } from '../lib/saved';
@@ -406,6 +406,11 @@ export function GamePage({ gameId, ...props }: Props) {
   const reloadUnlessOpen = () => {
     if (!dialogOpen.current) reload();
   };
+  // Als Ref, weil eine späte Ablehnung noch vom Brett vor dem Start kommen kann; das kennt nur den Stand von damals.
+  const started = useRef(false);
+  useEffect(() => {
+    started.current = Boolean(game?.startedAt);
+  }, [game]);
   useStatusWhileAway(gameId, game, { onChanged: reloadUnlessOpen, onStored: setGame, onMissing: props.onBack });
   useSaveOnChange(gameId, props.userId);
 
@@ -424,7 +429,8 @@ export function GamePage({ gameId, ...props }: Props) {
         onOutdated={(message, isOpen) => {
           setNotice(message);
           dialogOpen.current = isOpen;
-          reloadUnlessOpen();
+          // Weiß die Seite schon vom Start, genügt die Meldung; ein Neuaufbau schlösse offene Einstellungen (Issue 156).
+          if (message !== GAME_MESSAGES.alreadyStarted || !started.current) reloadUnlessOpen();
         }}
         {...props}
         notice={notice}
