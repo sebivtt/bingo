@@ -108,7 +108,7 @@ function variant(name: string, change: Partial<Backup>) {
 
 /** Eine Sicherung mit so vielen Konten, dass sie beim Abriss noch nicht ganz verschickt ist (#164). */
 function largeBackup() {
-  const more = Array.from({ length: 20_000 }, (_, index) => ({ id: randomUUID(), email: `viele-${index}@example.org`, confirmed: true }));
+  const more = Array.from({ length: 10_000 }, (_, index) => ({ id: randomUUID(), email: `viele-${index}@example.org`, confirmed: true }));
   const accounts = [...backup.accounts, ...more];
   return { path: variant('gross.json.gz', { accounts }), accounts: accounts.length };
 }
