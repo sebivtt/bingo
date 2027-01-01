@@ -183,14 +183,22 @@ function firstView(): View {
   return code ? { page: 'invite', code, from: 'link' } : { page: 'home' };
 }
 
-/** Hält die offene Seite; wer eine Einladung verlässt (nicht nur kurz zum Namen), braucht sie nicht mehr. */
+/**
+ * Hält die offene Seite; wer eine Einladung verlässt (nicht nur kurz zum Namen), braucht sie nicht mehr. `go` wechselt nur
+ * von der Seite aus, zu der es gehört: Hat man sie schon verlassen, öffnet eine späte Antwort nichts mehr (Issue 78, V86).
+ */
 function useView() {
   const [view, setView] = useState<View>(firstView);
+  const open = useRef(view);
   // Der Link zum Spiel gilt nur einmal; danach führt Neuladen wie immer zu „Meine Spiele“.
   useEffect(() => storePendingGame(null), []);
   const go = (next: View) => {
     if (next.page !== 'invite' && next.page !== 'name') storePendingInvite(null);
+    open.current = next;
     setView(next);
+  };
+  const goFromHere = (next: View) => {
+    if (open.current === view) go(next);
   };
   // Tipp auf eine Mitteilung bei offener App (Issue 117). Die Zahl lädt das Spiel auch dann neu, wenn es schon offen ist.
   // Halb Getipptes in den Einstellungen wird vorher gespeichert (Issue 133, G96) oder, ist das Spiel vorbei, verworfen; das
@@ -202,7 +210,7 @@ function useView() {
       ),
     [],
   );
-  return { view, go };
+  return { view, go: goFromHere };
 }
 
 /** Einladungsseite und Codeeingabe (Issue #36). */

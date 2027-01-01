@@ -933,3 +933,16 @@ Für NFA-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 1. **Der Satz „Nötig sind … Aufgaben.“ rückt unter die kleine Brettvorschau, sobald daneben weniger Platz ist, als die Vorschau bei dieser Schrift eigentlich breit wäre.** So wird „Aufgaben.“ daneben nie zerrissen. Auf dem iPhone SE ist das schon etwas oberhalb der normalen Textgröße der Fall, auf breiteren iPhones später.
 2. **Die Vorschau wächst mit der Schrift, aber höchstens bis zur Breite ihrer Karte.** Nur bei den größten Textgrößen ist sie dadurch kleiner als bisher.
 3. **Bei der größten Textgröße darf auf dem iPhone SE „Aufga-ben.“ mit Trennstrich stehen.** Das Wort ist dort breiter als die Karte; eine kleinere Schrift würde denen nicht helfen, die sie groß brauchen.
+
+## 2027-01-01 Wer die Seite verlassen hat, wird nicht mehr umgeleitet (#78)
+
+Für BRT-01 und EIN-01; die Anforderungen selbst ändern sich nicht. Klärung und Szenarien im Issue #78.
+
+### Von Sebastian entschieden
+
+1. **Das angelegte Spiel oder der Beitritt bleibt,** auch wenn man vor der Antwort auf „Zurück“ getippt hat; es steht in „Meine Spiele“. Die App springt nur nicht mehr dorthin.
+
+### Von der KI entschieden
+
+1. **Das gilt für jede Seite der App, an einer gemeinsamen Stelle.** Eine Antwort darf die Seite nur wechseln, solange die Seite noch offen ist, auf der man getippt hat. Das schließt „Als Vorlage kopieren“ und „Name ändern“ ein, wo derselbe Fehler steckte.
+2. **Scheitert es, nachdem man die Seite verlassen hat, kommt keine Meldung.** Wer zurückgeht, wollte es nicht mehr.
