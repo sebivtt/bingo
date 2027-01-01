@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { canEnd, isProvisional } from '../lib/bingoRules';
 import { canCopy } from '../lib/copyRules';
-import { deleteGame, hasEnded, updateGame } from '../lib/games';
+import { MESSAGES } from '../lib/auth';
+import { deleteGame, hasEnded, lookUpGame, updateGame } from '../lib/games';
 import {
   GAME_MESSAGES,
   checkTitle,
@@ -59,28 +60,61 @@ function useShowMessage() {
 type Outcome = 'saved' | 'failed' | 'over';
 
 /**
+ * Speichert eine Änderung. Reißt die Verbindung ab, kann sie trotzdem angekommen sein; dann entscheidet der Stand der
+ * Datenbank (Issue 82). `stored` ist der jetzt gespeicherte Stand, soweit bekannt; `error` fehlt, wenn die Änderung darin
+ * steht; `answered`, ob die Antwort aufs Speichern selbst ankam.
+ */
+async function saveOrLookUp(id: string, change: Partial<GameSettings>) {
+  const { game, error } = await updateGame(id, change);
+  if (error !== MESSAGES.offline) return { stored: game, error: game ? null : (error ?? ''), answered: true };
+  const stored = await lookUpGame(id);
+  return { stored, error: stored && contains(stored, change) ? null : error, answered: false };
+}
+
+/** Die Meldung nach dem Speichern: Gelang es, verschwindet nur die am selben Feld; `unanswered` blieb ohne Antwort. */
+function messageAfter(
+  current: FieldMessage,
+  field: NonNullable<FieldMessage>['field'],
+  error: string | null,
+  unanswered: Partial<GameSettings> | undefined,
+): FieldMessage {
+  const before = current?.field === field ? current : null;
+  if (error === null) return before ? null : current;
+  return { field, text: error, unanswered: unanswered && { ...before?.unanswered, ...unanswered } };
+}
+
+/**
  * Speichert jede Änderung sofort und nacheinander, damit die zuletzt getippte gilt (Szenario G4). Scheitert das
  * Speichern, bleibt Eingetipptes (Titel, Enddatum) stehen, Schalter und Auswahl springen auf den zuletzt
- * gespeicherten Stand zurück, damit nichts gespeichert aussieht, was es nicht ist.
+ * gespeicherten Stand zurück, damit nichts gespeichert aussieht, was es nicht ist. Ging nur die Antwort verloren, gilt die
+ * Änderung als gespeichert (Issue 82).
  */
-export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
+function useSaveQueue(game: Game, onSaved: (game: Game) => void) {
   const [draft, setDraft] = useState<GameSettings>(game);
   const [message, setMessage] = useState<FieldMessage>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Der zuletzt gespeicherte Stand; `game` aus dem Zeichnen beim Antippen kann älter sein, wenn ein früheres
   // Speichern noch unterwegs war (unabhängige Prüfung V2).
   const saved = useRef(game);
-  const showMessage = useShowMessage();
+  // Was noch nicht fertig gespeichert ist; ein neuer Stand der Datenbank überschreibt es nicht (Prüfung zu #82, G1).
+  const waiting = useRef<Partial<GameSettings>[]>([]);
   // Wie viele Schalter schon zurückgesprungen sind; so fällt auf, wenn es erst beim Verlassen der Seite passiert.
   const rejected = useRef(0);
   // Neu geladen, etwa nach einem Funkloch (#40): übernehmen, was hier nicht gerade anders eingegeben ist.
   useEffect(() => {
-    const old = saved.current;
     // Was diese Seite selbst gespeichert hat, steht schon da.
-    if (old === game) return;
-    saved.current = game;
-    setDraft((current) => ({ ...current, ...newValues(old, game, current) }));
+    if (saved.current === game) return;
+    adopt(game);
+    setMessage((current) => (current?.unanswered && contains(game, current.unanswered) ? null : current));
   }, [game]);
+
+  /** Übernimmt einen neuen Stand der Datenbank, außer in Feldern, die hier gerade anders eingegeben sind oder noch speichern. */
+  function adopt(stored: Game) {
+    const old = saved.current;
+    const except = Object.assign({}, ...waiting.current) as Partial<GameSettings>;
+    saved.current = stored;
+    setDraft((current) => ({ ...current, ...newValues(old, stored, current, except) }));
+  }
 
   /** Speichert eine Änderung; das Ergebnis sagt, ob sie geprüft und gespeichert ist. */
   function save(change: Partial<GameSettings>): Promise<boolean> {
@@ -90,26 +124,45 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
       setMessage({ field, text: checked.message });
       return Promise.resolve(false);
     }
+    const { valid } = checked;
+    waiting.current = [...waiting.current, valid];
     const result = queue.current.then(async () => {
-      const { game: stored, error } = await updateGame(game.id, checked.valid);
-      if (stored) {
-        saved.current = stored;
-        onSaved(stored);
-        // Gespeichert wird ohne Leerzeichen am Rand; sonst sähe der Titel weiter ungespeichert aus (Prüfung M2).
-        setDraft((current) => (current.title === change.title ? { ...current, title: stored.title } : current));
-        setMessage((current) => (current?.field === field ? null : current));
-        return true;
-      }
-      setMessage({ field, text: error ?? '' });
-      if (field === 'settings') {
-        rejected.current += 1;
-        setDraft((current) => ({ ...current, ...pick(saved.current, change) }));
-      }
-      return false;
+      const { stored, error, answered } = await saveOrLookUp(game.id, valid);
+      if (stored) adopt(stored);
+      waiting.current = waiting.current.filter((other) => other !== valid);
+      // Nach dem Nachsehen lädt die Spielseite selbst neu; sie merkt dann auch, wenn das Spiel inzwischen gestartet ist.
+      if (stored && answered) onSaved(stored);
+      if (error !== null && field === 'settings') rejected.current += 1;
+      setMessage((current) => messageAfter(current, field, error, answered ? undefined : valid));
+      const now = saved.current;
+      // Gespeichert wird ohne Leerzeichen am Rand; sonst sähe der Titel weiter ungespeichert aus (Prüfung M2).
+      if (error === null) setDraft((current) => (current.title === change.title ? { ...current, title: now.title } : current));
+      // Erst wenn nichts mehr unterwegs ist: Sonst spränge ein Schalter zurück, den man inzwischen neu gesetzt hat (G123).
+      if (queue.current === result) setDraft((current) => ({ ...now, title: current.title, endsOn: current.endsOn }));
+      return error === null;
     });
     queue.current = result;
     return result;
   }
+
+  return {
+    draft,
+    setDraft,
+    message,
+    setMessage,
+    save,
+    /** Der zuletzt gespeicherte Stand. */
+    stored: () => saved.current,
+    /** Fertig, sobald nichts mehr unterwegs ist. */
+    settled: () => queue.current,
+    rejections: () => rejected.current,
+  };
+}
+
+/** Die Einstellungen eines Spiels, die sich selbst speichern: was in den Feldern steht, die Meldung dazu und das Speichern. */
+export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
+  const { draft, setDraft, message, setMessage, save, stored, settled, rejections } = useSaveQueue(game, onSaved);
+  const showMessage = useShowMessage();
 
   function change(next: Partial<GameSettings>) {
     setDraft((current) => ({ ...current, ...next }));
@@ -117,7 +170,7 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
   }
 
   function titleDone() {
-    if (draft.title.trim() !== saved.current.title) void save({ title: draft.title });
+    if (draft.title.trim() !== stored().title) void save({ title: draft.title });
   }
 
   /**
@@ -128,14 +181,17 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
    * Dann gilt wieder der gespeicherte Stand, auch statt eines leeren Titels, den die App gar nicht erst abschickt (Issue 79).
    */
   async function saveTyped(): Promise<Outcome> {
-    const before = rejected.current;
-    await queue.current;
-    const saveAll = () => Promise.all(unsaved(draft, saved.current).map((change) => save(change)));
-    if (rejected.current === before && (await saveAll()).every(Boolean)) return 'saved';
+    const before = rejections();
+    // Vor dem Warten: Danach kann ein auf einem anderen Gerät geänderter Titel wie hier eingetippt aussehen (Prüfung zu #82, M2).
+    const typed = Object.assign({}, ...unsaved(draft, stored())) as Partial<GameSettings>;
+    await settled();
+    const left = unsaved(draft, stored()).filter((change) => Object.keys(change).every((key) => key in typed));
+    const saveAll = () => Promise.all(left.map((change) => save(change)));
+    if (rejections() === before && (await saveAll()).every(Boolean)) return 'saved';
     showMessage();
     if (!(await hasEnded(game.id))) return 'failed';
-    setDraft((current) => ({ ...current, ...pick(saved.current, { title: '', endsOn: null }) }));
-    setMessage((current) => current && { ...current, text: INVITE_MESSAGES.ended });
+    setDraft((current) => ({ ...current, ...pick(stored(), { title: '', endsOn: null }) }));
+    setMessage((current) => current && { field: current.field, text: INVITE_MESSAGES.ended });
     return 'over';
   }
 
@@ -150,11 +206,17 @@ function unsaved(draft: GameSettings, stored: GameSettings): Partial<GameSetting
   ];
 }
 
-/** Werte aus `next` für die Felder, in denen noch der alte Stand steht. */
-function newValues(old: Game, next: Game, draft: GameSettings): Partial<GameSettings> {
-  const untouched = (Object.keys(draft) as (keyof GameSettings)[]).filter(
-    (key) => JSON.stringify(draft[key]) === JSON.stringify(old[key]),
-  );
+/** Ob zwei Werte einer Einstellung gleich sind; die Nachweise sind eine Liste. */
+const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+
+/** Ob eine Änderung in diesem Stand schon enthalten ist. */
+function contains(game: Game, change: Partial<GameSettings>): boolean {
+  return (Object.keys(change) as (keyof GameSettings)[]).every((key) => same(game[key], change[key]));
+}
+
+/** Werte aus `next` für die Felder, in denen noch der alte Stand steht, außer denen in `except`. */
+function newValues(old: Game, next: Game, draft: GameSettings, except: Partial<GameSettings>): Partial<GameSettings> {
+  const untouched = (Object.keys(draft) as (keyof GameSettings)[]).filter((key) => !(key in except) && same(draft[key], old[key]));
   return Object.fromEntries(untouched.map((key) => [key, next[key]]));
 }
 
