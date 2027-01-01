@@ -38,6 +38,7 @@ type Props = {
 type SectionsProps = {
   game: Game;
   loaded: GameParts;
+  startedSinceLoaded: boolean;
   userId: string;
   /** Größe und Freifeld, wie gerade eingestellt, auch wenn noch nicht gespeichert. */
   draft: GameSettings;
@@ -112,6 +113,7 @@ function GameSections(props: SectionsProps) {
       <BoardSection
         game={game}
         initial={{ tasks: loaded.tasks, cells: loaded.cells }}
+        startedSinceLoaded={props.startedSinceLoaded}
         userId={userId}
         size={draft.size}
         freeCell={draft.freeCell}
@@ -165,12 +167,29 @@ type CardProps = Omit<Props, 'gameId' | 'foundOver'> & {
   notice: string | null;
   game: Game;
   loaded: GameParts;
+  /**
+   * Das Spiel wurde auf einem anderen Gerät gestartet, und das kam erst mit der Antwort auf eine hier gespeicherte
+   * Einstellung an: `loaded` ist noch von vor dem Start (Issue 156).
+   */
+  startedSinceLoaded: boolean;
   onSaved: (game: Game) => void;
   onInviteRenewed: (code: string) => void;
   onStatusChanged: () => void;
   /** Die Seite zeigt einen veralteten Stand: oben sagen, was los ist, und neu laden, sobald kein Fenster mehr offen ist. */
   onOutdated: (message: string, dialogOpen: boolean) => void;
 };
+
+/** Ganz oben im Spiel: „Zurück“ und das Zahnrad. */
+function PageNav({ onBack, onSettings }: { onBack: () => void; onSettings: () => void }) {
+  return (
+    <div className="page-nav">
+      <button type="button" className="neutral back" onClick={onBack}>
+        Zurück
+      </button>
+      <SettingsButton onClick={onSettings} />
+    </div>
+  );
+}
 
 /**
  * Ein geladenes Spiel: Titel, Reiter bzw. Brett, und hinter dem Zahnrad die Einstellungen (Issue 133). Beide Seiten bleiben
@@ -187,12 +206,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
   return (
     <WorkScreen stand={SAVED.game(game.id)}>
       <div hidden={settings.isOpen}>
-        <div className="page-nav">
-          <button type="button" className="neutral back" onClick={props.onBack}>
-            Zurück
-          </button>
-          <SettingsButton onClick={settings.open} />
-        </div>
+        <PageNav onBack={props.onBack} onSettings={settings.open} />
         <h1>{game.title}</h1>
         {props.notice && <Notice text={props.notice} />}
         {props.justCopied && <CopiedNotice game={game} />}
@@ -200,6 +214,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
         <GameSections
           game={game}
           loaded={loaded}
+          startedSinceLoaded={props.startedSinceLoaded}
           userId={userId}
           draft={autoSave.draft}
           sections={sections}
@@ -346,6 +361,8 @@ function useSaveOnChange(gameId: string, userId: string) {
 function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
   const [game, setGame] = useState<Game | null>(null);
   const [loaded, setLoaded] = useState<GameParts | null>(null);
+  // Das Spiel, zu dem `loaded` gehört; `game` kann durch eine gespeicherte Einstellung schon neuer sein (Issue 156).
+  const [loadedFor, setLoadedFor] = useState<Game | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -357,6 +374,7 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
       if (late && data) return reloadOpenPages();
       setGame(data?.game ?? null);
       setLoaded(data?.parts ?? null);
+      setLoadedFor(data?.game ?? null);
       // Ein Spiel, das es nicht (mehr) gibt oder das man nicht sehen darf, führt zurück zu „Meine Spiele“.
       if (!data && !failed) onMissing();
       setError(failed);
@@ -372,7 +390,7 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
   // Steht nur die Meldung da, holt die Seite das Laden nach, sobald das Netz zurück ist (#40, S49).
   const failed = error !== null;
   useEffect(() => (failed ? onReconnect(() => setAttempt((count) => count + 1)) : undefined), [failed]);
-  return { game, setGame, loaded, setLoaded, error, reload };
+  return { game, setGame, loaded, setLoaded, loadedFor, error, reload };
 }
 
 /**
@@ -382,7 +400,7 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
 export function GamePage({ gameId, ...props }: Props) {
   // Hier oben, weil sich die Spielseite nach Start und Ende neu aufbaut.
   const [notice, setNotice] = useState<string | null>(props.foundOver ? INVITE_MESSAGES.ended : null);
-  const { game, setGame, loaded, setLoaded, error, reload } = useLoadedGame(gameId, props.userId, props.onBack);
+  const { game, setGame, loaded, setLoaded, loadedFor, error, reload } = useLoadedGame(gameId, props.userId, props.onBack);
   // Solange ein Fenster mit Meldung und Eingetipptem offen ist, baut auch das Zurückkehren in die App nichts neu auf (Issue 80).
   const dialogOpen = useRef(false);
   const reloadUnlessOpen = () => {
@@ -391,13 +409,15 @@ export function GamePage({ gameId, ...props }: Props) {
   useStatusWhileAway(gameId, game, { onChanged: reloadUnlessOpen, onStored: setGame, onMissing: props.onBack });
   useSaveOnChange(gameId, props.userId);
 
-  if (game && loaded) {
+  if (game && loaded && loadedFor) {
     return (
       <GameScreen
-        // Nach Start (#6) und Ende (#7) neu aufbauen, damit alles mit dem frisch geladenen Stand erscheint.
-        key={`${game.id}-${game.startedAt ?? ''}-${game.endedAt ?? ''}`}
+        // Nach Start (#6) und Ende (#7) neu aufbauen, damit alles mit dem frisch geladenen Stand erscheint. Nicht schon nach
+        // einer gespeicherten Einstellung: Sonst gingen die Einstellungen zu, während man noch tippt (Issue 156).
+        key={`${loadedFor.id}-${loadedFor.startedAt ?? ''}-${loadedFor.endedAt ?? ''}`}
         game={game}
         loaded={loaded}
+        startedSinceLoaded={game.startedAt !== loadedFor.startedAt}
         onSaved={setGame}
         onInviteRenewed={(inviteCode) => setLoaded((current) => current && { ...current, inviteCode })}
         onStatusChanged={reload}

@@ -30,6 +30,8 @@ type Props = {
   game: Game;
   /** Aufgaben und eigenes Brett, wie sie zusammen mit dem Spiel geladen wurden; das Brett gibt es erst nach dem Start. */
   initial: PlayState;
+  /** `initial` ist noch von vor dem Start; dann lädt das eigene Brett selbst (Issue 156). */
+  startedSinceLoaded: boolean;
   userId: string;
   /** Größe und Freifeld wie gerade eingestellt, auch wenn das Speichern noch läuft; so passt das Brett sofort. */
   size: number;
@@ -220,7 +222,7 @@ export function BoardSection(props: Props) {
       <OwnBoard
         game={props.game}
         userId={props.userId}
-        initial={props.initial}
+        initial={props.startedSinceLoaded ? null : props.initial}
         ranking={props.ranking}
         onCells={props.onCells}
         witnesses={props.witnesses}
