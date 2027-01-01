@@ -3,6 +3,7 @@ import { answerWithin, connectionLost, connectionProven } from './connection';
 import { copyTitle } from './copyRules';
 import { GAME_MESSAGES, type Game, type GameSettings, type ProofType } from './gameRules';
 import { INVITE_MESSAGES } from './inviteRules';
+import { beginLoad } from './saved';
 import { PATIENCE_MS } from './savedRules';
 import { sessionReady } from './session';
 import { supabase } from './supabase';
@@ -138,13 +139,13 @@ export async function orNotPreparing(id: string, error: ActionResult): Promise<A
 }
 
 const listeners = new Set<() => void>();
-/** Wie oft schon etwas geändert wurde, seit die App offen ist, und was gerade noch auf Antwort wartet (Issue 166). */
-let changes = 0;
+/** Die letzte gelungene Änderung, gezählt wie die Ladevorgänge (`beginLoad`), und was noch auf Antwort wartet (Issue 166). */
+let changedAt = 0;
 const changing = new Set<Promise<unknown>>();
 
 /** Meldet eine gelungene Änderung. */
 function announceChange() {
-  changes += 1;
+  changedAt = beginLoad();
   for (const listener of listeners) listener();
 }
 
@@ -173,16 +174,20 @@ export async function runChange<T>(query: Query<T>): Promise<{ data: T | null; e
 export async function loadAfterChanges<T>(
   load: () => Promise<{ data: T | null; error: ActionResult }>,
 ): Promise<{ data: T | null; error: ActionResult }> {
-  const before = changes;
+  const before = changedAt;
   const result = await load();
-  return result.error || before === changes ? result : loadAfterChanges(load);
+  return result.error || before === changedAt ? result : loadAfterChanges(load);
 }
 
-/** Wartet auf alle Änderungen, die gerade unterwegs sind; `true`, wenn inzwischen etwas geändert wurde (Issue 166). */
-export async function pendingChanged(): Promise<boolean> {
-  const before = changes;
-  await Promise.all(changing);
-  return before !== changes;
+/** Die letzte gelungene Änderung als Nummer; ein Ladevorgang mit höherer Nummer kennt sie (Issue 166). */
+export function lastChange(): number {
+  return changedAt;
+}
+
+/** Ruft `done` nach jeder Änderung auf, die jetzt unterwegs ist und gelingt; eine hängende hält die anderen nicht auf (Issue 166). */
+export function afterPendingChanges(done: () => void) {
+  const before = changedAt;
+  for (const answer of changing) void answer.then(() => before !== changedAt && done());
 }
 
 /** Alle Spiele, in denen die angemeldete Person mitspielt (Szenario A1, A8); sortiert wird in der App. */

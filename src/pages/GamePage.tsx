@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { onReconnect, reloadOpenPages } from '../lib/connection';
-import { loadAfterChanges, loadGame, onChange, pendingChanged } from '../lib/games';
+import { afterPendingChanges, lastChange, loadAfterChanges, loadGame, onChange } from '../lib/games';
 import { GAME_MESSAGES, editableParts, gameStatus, type Game, type GameSettings, type GameStatus } from '../lib/gameRules';
 import { INVITE_MESSAGES } from '../lib/inviteRules';
 import { loadWholeGame, saveGame, type GameParts, type WholeGame } from '../lib/lastState';
-import { SAVED, loadOrSaved } from '../lib/saved';
+import { SAVED, loadOrSaved, savedAfter } from '../lib/saved';
 import { BoardSection } from './BoardSection';
 import { ConfirmationRequests, useOpenRequests } from './ConfirmationRequests';
 import { CopiedNotice } from './CopyGame';
@@ -388,18 +388,20 @@ function useLoadedGame(gameId: string, userId: string, onMissing: () => void) {
     const reloading = shown.current;
     const loadAll = () => loadWholeGame(gameId, userId);
     const load = reloading ? () => loadAfterChanges(loadAll) : loadAll;
+    let savedShown = false;
     void loadOrSaved(SAVED.game(gameId), load, ({ data, error: failed, old, late }) => {
       if (!active) return;
-      // Der gespeicherte Stand ist meist von vor der Änderung, nach der hier neu geladen wird. Die Anzeige bleibt dann, bis
-      // die Antwort doch noch kommt oder die Seite beim nächsten Netz selbst nachsieht (`useStatusWhileAway`).
-      if (reloading && old) return;
+      // Ein gespeicherter Stand von vor der letzten Änderung ersetzt das offene Spiel nicht. Die Anzeige bleibt dann, bis die
+      // Antwort doch noch kommt oder die Seite beim nächsten Netz selbst nachsieht (`useStatusWhileAway`).
+      if (old && reloading && !savedAfter(SAVED.game(gameId), lastChange())) return;
       // Zu sehen ist schon der gespeicherte Stand: Die Seite lädt ihre Teile selbst neu, damit Eingetipptes und offene
       // Fenster bleiben.
-      if (!reloading && late && data) return reloadOpenPages();
+      if (late && data && savedShown) return reloadOpenPages();
+      savedShown = old;
       show(data, failed);
       // Ist noch eine Änderung unterwegs, kommt ihre Antwort auf der alten Seite an. Warten hieße, dass eine hängende
       // Antwort das laufende Spiel aufhält; stattdessen laden die Teile der neuen Seite nach, sobald sie gelungen ist.
-      if (reloading) void pendingChanged().then((changed) => changed && active && reloadOpenPages());
+      if (reloading) afterPendingChanges(() => active && reloadOpenPages());
     });
     return () => {
       active = false;

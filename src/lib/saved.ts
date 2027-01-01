@@ -52,6 +52,8 @@ export function savedOwner(): string | null {
 let begun = 0;
 /** Zu jedem Namen der Ladevorgang, von dem der gespeicherte Stand ist. */
 const savedFrom = new Map<string, number>();
+/** Dasselbe ohne `amend`: Was dort nachgetragen wird, macht den Rest des Stands nicht neuer (Issue 166). */
+const loadedFrom = new Map<string, number>();
 
 /** Nummer für einen Ladevorgang, der jetzt beginnt; ein später begonnener weiß mehr. */
 export function beginLoad(): number {
@@ -91,6 +93,11 @@ export function savedData<T>(key: string): T | null {
   return read<T>(key)?.data ?? null;
 }
 
+/** Ob der gespeicherte Stand nach dieser Nummer (`beginLoad`) geladen wurde, seit die App offen ist. */
+export function savedAfter(key: string, number: number): boolean {
+  return (loadedFrom.get(key) ?? 0) > number;
+}
+
 /** Von wann der Stand ist, der unter diesem Namen zu sehen ist. */
 export function savedTime(key: string): number | null {
   return loadedAt.get(key) ?? read(key)?.savedAt ?? null;
@@ -104,6 +111,7 @@ export function savedTime(key: string): number | null {
 export function save(owner: string | null, key: string, data: unknown, from = beginLoad()) {
   if (owner !== savedOwner() || from < (savedFrom.get(key) ?? 0)) return;
   savedFrom.set(key, from);
+  loadedFrom.set(key, from);
   const savedAt = Date.now();
   loadedAt.set(key, savedAt);
   if (owner === null) return;
