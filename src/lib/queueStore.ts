@@ -112,9 +112,16 @@ export const storeProblem = (id: string, problem: Problem) => note(id, { problem
  */
 export function uploadBookmark(id: string): Bookmark {
   const entry = () => inOneStep('readonly', (step) => step.objectStore(ENTRIES).get(id) as IDBRequest<WaitingEntry | undefined>);
+  // Ohne Platz auf dem Handy gab es den Eintrag nie; das heißt nicht, dass ihn jemand verworfen hat.
+  let existed = false;
   return {
-    read: async () => (await entry().catch(() => null))?.upload ?? null,
+    read: async () => {
+      const found = await entry().catch(() => null);
+      existed = Boolean(found);
+      return found?.upload ?? null;
+    },
     write: (upload) => note(id, { upload }).catch(() => undefined),
+    discarded: async () => existed && (await entry().then((found) => !found, () => false)),
   };
 }
 

@@ -11,7 +11,12 @@ const PATH = 'upload/resumable';
 const VERSION = { 'tus-resumable': '1.0.0' };
 
 /** Merkt sich die Kennung eines angefangenen Hochladens, auch über das Schließen der App hinaus. */
-export type Bookmark = { read: () => Promise<string | null>; write: (upload: string) => Promise<void> };
+export type Bookmark = {
+  read: () => Promise<string | null>;
+  write: (upload: string) => Promise<void>;
+  /** Ob der Eintrag dazu inzwischen gelöscht ist (abgemeldet, „Nicht senden“); dann soll nichts mehr hinaus (G193). */
+  discarded: () => Promise<boolean>;
+};
 
 /**
  * `done`: Alles ist da. `refused`: Man darf es nicht (mehr). `declined`: So geht es gerade nicht; dann bleibt der Weg in
@@ -106,6 +111,8 @@ export async function uploadResumable(upload: Upload): Promise<Result> {
       askedAgain = true;
       const known = await positionOf(id);
       if (typeof known !== 'number') return 'declined';
+      // Alles da, und doch gescheitert: Ob die Datei fertig ist, sagt wie in `start` erst das Anlegen.
+      if (known >= upload.file.size) return (await begin(upload)) === 'done' ? 'done' : 'declined';
       position = known;
       continue;
     }

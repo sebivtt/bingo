@@ -67,7 +67,8 @@ export async function uploadWithProgress(bucket: string, path: string, file: Blo
   let complete = false;
   try {
     const result = bookmark ? await uploadInPieces(bucket, path, file, { ...options, bookmark }, screen) : 'declined';
-    const error = result === 'refused' ? new Error('Speicher: 403') : result === 'done' ? null : await uploadWhole(bucket, path, file, options, screen);
+    const stop = result === 'refused' || (result === 'declined' && (await bookmark?.discarded()));
+    const error = stop ? new Error('Speicher: nicht (mehr) erlaubt') : result === 'done' ? null : await uploadWhole(bucket, path, file, options, screen);
     complete = error === null;
     return { data: complete || null, error };
   } finally {
