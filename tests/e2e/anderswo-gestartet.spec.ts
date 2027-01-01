@@ -14,6 +14,7 @@ import {
 } from '../support/local-supabase';
 import { closeSettings, openSettings } from '../support/settings';
 
+const STARTED = 'Das Spiel ist schon gestartet.';
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 
 // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
@@ -186,4 +187,33 @@ test('G155 Tom tippt schon weiter, während das Brett nachlädt: Enddatum und an
   await closeSettings(page);
   await expectRunningBoard(page);
   expect(await stored(gameId)).toEqual({ title: 'Skiurlaub 2029', ends_on: berlinDate(7) });
+});
+
+test('G155 eine späte Ablehnung vom Brett schließt die Einstellungen nicht, und Eingetipptes bleibt (Prüfung, M1)', async ({ page }) => {
+  const gameId = await openTomsSettings(page);
+  await closeSettings(page);
+  await startGame(gameId);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/rest\/v1\/rpc\/swap_cells/, async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  await cells(page).nth(0).click();
+  await page.getByRole('button', { name: 'Tauschen', exact: true }).click();
+  await cells(page).nth(1).click();
+  await openSettings(page);
+  await rename(page, 'Skiurlaub 2028');
+  await expectStartNoticed(page);
+  await title(page).fill('Skiurlaub 2029');
+  answer();
+  await expect(page.getByText(STARTED, { exact: true })).toBeAttached();
+  await page.waitForTimeout(1000);
+  await expect(settingsHeading(page)).toBeVisible();
+  await expect(title(page)).toHaveValue('Skiurlaub 2029');
+  await closeSettings(page);
+  await expect(page.getByText(STARTED, { exact: true })).toBeVisible();
+  await expectRunningBoard(page);
+  expect((await stored(gameId)).title).toBe('Skiurlaub 2029');
 });
