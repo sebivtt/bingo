@@ -152,6 +152,9 @@ export async function verifyCode(email: string, code: string): Promise<ActionRes
 
 let linkResult: Promise<ActionResult> | undefined;
 
+/** Ob die Seite gerade mit einem Link aus der Mail geöffnet wurde, den noch niemand ausgewertet hat. */
+export const hasSignInLink = () => new URLSearchParams(window.location.search).has('token_hash');
+
 /**
  * Meldet über den Link aus der Mail an, falls die Seite mit einem geöffnet wurde (Issue #3, S3), und entfernt ihn
  * aus der Adresse. Läuft je Seitenaufruf nur einmal, denn ein Link gilt nur einmal (S12).

@@ -13,7 +13,9 @@ type Props = {
 
 /** Startseite ohne Anmeldung: Mail-Adresse eingeben, Code anfordern (Issue #3, Bildschirm 1). */
 export function SignInPage({ notice, initialEmail, onSent }: Props) {
-  const [email, setEmail] = useState(initialEmail);
+  const [typed, setTyped] = useState<string | null>(null);
+  // Verfällt die Adresse, während die Seite offen ist, leert sich das Feld, außer man hat selbst etwas eingetippt.
+  const email = typed ?? initialEmail;
   const [message, setMessage] = useState<string | null>(notice);
   const [busy, setBusy] = useState(false);
 
@@ -45,7 +47,7 @@ export function SignInPage({ notice, initialEmail, onSent }: Props) {
           autoCorrect="off"
           spellCheck={false}
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => setTyped(event.target.value)}
         />
         {message && <p className="message" role="alert">{message}</p>}
         <button type="submit" disabled={busy}>

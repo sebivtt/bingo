@@ -4,6 +4,7 @@ import {
   codeStillCounts,
   consumeSignInLink,
   forgetPendingSignIn,
+  hasSignInLink,
   loadDisplayName,
   loadPendingSignIn,
   MESSAGES,
@@ -12,7 +13,7 @@ import {
 } from './lib/auth';
 import { loadPendingInvite, storePendingInvite, takeInviteFromAddress } from './lib/invites';
 import { leaveSafely } from './lib/leaving';
-import { loadOrder } from './lib/loadOrder';
+import { loadOrder, outcomeOf } from './lib/loadOrder';
 import { loadPendingGame, storePendingGame, takeGameFromAddress } from './lib/gameLink';
 import { connectionSlow, onReconnect, useConnectionWatch } from './lib/connection';
 import { clearQueue, startQueue } from './lib/queue';
@@ -57,11 +58,12 @@ function offlineState(): SessionState {
 
 /**
  * Liest die Anmeldung dieses Geräts und hält sie aktuell; wertet zuerst einen Link aus der Mail aus. `linkError` ist die
- * Meldung dazu; sie gilt, bis man angemeldet ist oder `dismissLinkError` sie verwirft.
+ * Meldung dazu; sie gilt, bis man angemeldet ist oder `dismissLinkError` sie verwirft. `checksLink`: Er wird noch geprüft.
  */
 function useSession() {
   const [session, setSession] = useState<SessionState>(undefined);
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [checksLink, setChecksLink] = useState(hasSignInLink);
 
   useEffect(() => {
     let active = true;
@@ -74,6 +76,7 @@ function useSession() {
     });
     let patience: ReturnType<typeof setTimeout> | undefined;
     void consumeSignInLink().then(async (error) => {
+      if (active) setChecksLink(false);
       // Eine abgelaufene Anmeldung zu erneuern versucht die Bibliothek ohne Netz rund 26 Sekunden lang; so lange wartet
       // niemand am Lift, wenn ein Stand auf dem Handy liegt (#40).
       if (active && savedOwner() !== null) {
@@ -110,7 +113,7 @@ function useSession() {
     setSession(stateOf(null));
     void signOutThisDevice();
   };
-  return { session, linkError, dismissLinkError: () => setLinkError(null), signOut };
+  return { session, linkError, checksLink, dismissLinkError: () => setLinkError(null), signOut };
 }
 
 /**
@@ -126,7 +129,10 @@ function SignedOut({ notice, onCodeUnderWay }: { notice: string | null; onCodeUn
   useEffect(() => {
     const returned = () => {
       if (document.visibilityState !== 'visible') return;
-      setSignIn((current) => (current.pending && !codeStillCounts(current.pending) ? loadPendingSignIn() : current));
+      setSignIn((current) => {
+        const stillCounts = current.pending ? codeStillCounts(current.pending) : current.email === '';
+        return stillCounts ? current : loadPendingSignIn();
+      });
     };
     document.addEventListener('visibilitychange', returned);
     return () => document.removeEventListener('visibilitychange', returned);
@@ -157,15 +163,16 @@ function SignedOut({ notice, onCodeUnderWay }: { notice: string | null; onCodeUn
 
 /**
  * Solange die Anmeldung dieses Geräts noch gelesen wird (`offline`: sie ließ sich ohne Netz nicht erneuern). „Nochmal
- * versuchen“ lädt die App neu; bis das wirkt, steht „Lädt …“ da.
+ * versuchen“ lädt die App neu; bis das wirkt, steht „Lädt …“ da. Solange ein Link aus der Mail geprüft wird (`checksLink`),
+ * gibt es den Knopf nicht: Der Link gilt nur einmal und ginge dabei verloren.
  */
-function SessionLoading({ offline }: { offline: boolean }) {
+function SessionLoading({ offline, checksLink }: { offline: boolean; checksLink: boolean }) {
   const [attempt, setAttempt] = useState(0);
   const retry = () => {
     setAttempt((count) => count + 1);
     window.location.reload();
   };
-  return <StartLoading message={offline && attempt === 0 ? MESSAGES.offline : null} attempt={attempt} onRetry={retry} />;
+  return <StartLoading message={offline && attempt === 0 ? MESSAGES.offline : null} attempt={attempt} onRetry={retry} patient={checksLink} />;
 }
 
 type NameState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'loaded'; name: string | null };
@@ -340,8 +347,9 @@ function useOwnName(userId: string) {
     };
     load.current = (byTap) => {
       const from = order.begin(byTap);
-      void loadOrSaved(SAVED.name, read, ({ data, error }) => {
-        if (!active || !order.counts(from, data !== null)) return;
+      void loadOrSaved(SAVED.name, read, (loaded) => {
+        const { data, error } = loaded;
+        if (!active || !order.counts(from, outcomeOf(loaded))) return;
         if (data) setState({ status: 'loaded', name: data.name });
         // Scheitert das Neuladen, bleibt der Name, der schon dasteht.
         else setState((current) => (current.status === 'loaded' ? current : { status: 'error', message: error ?? '' }));
@@ -418,8 +426,10 @@ export function App() {
   // Vor allem anderen, damit Einladung (E3) und Link zum Spiel (Issue 115) auch die Anmeldung überstehen.
   useState(takeLinkFromAddress);
   useConnectionWatch();
-  const { session, linkError, dismissLinkError, signOut } = useSession();
-  if (session === undefined || session === 'offline') return <SessionLoading offline={session === 'offline'} />;
+  const { session, linkError, checksLink, dismissLinkError, signOut } = useSession();
+  if (session === undefined || session === 'offline') {
+    return <SessionLoading offline={session === 'offline'} checksLink={checksLink} />;
+  }
   if (session === null) return <SignedOut notice={linkError} onCodeUnderWay={dismissLinkError} />;
   // Der Schlüssel sorgt dafür, dass ein anderes Konto nie den Namen des vorigen sieht.
   return <SignedIn key={session.userId} userId={session.userId} onSignOut={() => void signOut()} />;

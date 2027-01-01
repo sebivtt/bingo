@@ -8,7 +8,7 @@ import { onReconnect } from '../lib/connection';
 import { gameStatus, type Game } from '../lib/gameRules';
 import type { GameStore } from '../lib/gameStore';
 import { loadPlayState, type GameParts, type PlayState } from '../lib/lastState';
-import { loadOrder } from '../lib/loadOrder';
+import { loadOrder, outcomeOf } from '../lib/loadOrder';
 import { GAME_RULE, PLAY_MESSAGES, doneLabel, hasBegun, isWaiting, placeOnBoard, signsHint, type BoardCell } from '../lib/playRules';
 import { useQueue } from '../lib/queue';
 import { SAVED, loadOrSaved } from '../lib/saved';
@@ -43,11 +43,12 @@ function useOtherBoard(gameId: string, ownerId: string) {
     const order = loadOrder();
     load.current = (byTap) => {
       const from = order.begin(byTap);
-      void loadOrSaved(SAVED.board(gameId, ownerId), () => loadPlayState(gameId, ownerId), ({ data, error: failed }) => {
-        if (!active || !order.counts(from, data !== null)) return;
-        setError(failed);
-        if (data) setState(data);
-        if (order.settles(from)) setRetrying(false);
+      void loadOrSaved(SAVED.board(gameId, ownerId), () => loadPlayState(gameId, ownerId), (loaded) => {
+        if (!active || !order.counts(from, outcomeOf(loaded))) return;
+        setError(loaded.error);
+        // Auch mit der Antwort auf einen anderen Versuch: Was man sehen wollte, steht dann da.
+        setRetrying(false);
+        if (loaded.data) setState(loaded.data);
       });
     };
     const reload = () => {

@@ -12,6 +12,7 @@ const TOO_LATE_MS = 15_000;
 /** So lange steht „Lädt …“ nach dem Antippen mindestens da; ohne Netz scheitert es sofort, und der Tipp wirkte wie verschluckt. */
 const ANSWER_TAP_MS = 500;
 
+type Situation = Omit<Props, 'onRetry'>;
 type Phase = 'quiet' | 'tapped' | 'visible' | 'late';
 
 type Props = {
@@ -22,10 +23,12 @@ type Props = {
   /** Zählt jedes „Nochmal versuchen“. */
   attempt: number;
   onRetry: () => void;
+  /** Es bleibt bei „Lädt …“, auch wenn es länger dauert, weil ein neuer Versuch den laufenden zunichtemachte. */
+  patient?: boolean;
 };
 
 /** Wie lange der laufende Versuch schon dauert. Mit `first` beginnt es beim Öffnen; jeder weitere ist angetippt. */
-function usePhase(loading: boolean, attempt: number, first: number): Phase {
+function usePhase({ loading, attempt, patient }: Situation, first: number): Phase {
   const [reached, setReached] = useState<{ attempt: number; phase: Phase } | null>(null);
   const byTap = attempt !== first;
   useEffect(() => {
@@ -36,12 +39,12 @@ function usePhase(loading: boolean, attempt: number, first: number): Phase {
   useEffect(() => {
     if (!loading) return;
     const visible = setTimeout(() => setReached({ attempt, phase: 'visible' }), VISIBLE_AFTER_MS);
-    const late = setTimeout(() => setReached({ attempt, phase: 'late' }), TOO_LATE_MS);
+    const late = patient ? undefined : setTimeout(() => setReached({ attempt, phase: 'late' }), TOO_LATE_MS);
     return () => {
       clearTimeout(visible);
       clearTimeout(late);
     };
-  }, [loading, attempt]);
+  }, [loading, attempt, patient]);
   if (reached?.attempt === attempt) return reached.phase;
   return byTap ? 'tapped' : 'quiet';
 }
@@ -55,9 +58,10 @@ type Shown = {
 };
 
 /** Was in dieser Lage zu sehen ist: „Lädt …“, eine Meldung oder nichts. */
-function useShown({ loading, message, attempt }: Omit<Props, 'onRetry'>): Shown {
+function useShown(situation: Situation): Shown {
+  const { loading, message, attempt } = situation;
   const [first] = useState(attempt);
-  const phase = usePhase(loading, attempt, first);
+  const phase = usePhase(situation, first);
   const failed = message ?? (loading && phase === 'late' ? MESSAGES.offline : null);
   const text = phase === 'tapped' ? loading || message !== null : loading && !failed && phase === 'visible';
   return { text, problem: phase === 'tapped' ? null : failed, locked: text && attempt !== first };
@@ -120,8 +124,8 @@ export function LoadingCard({ message, attempt, onRetry }: Omit<Props, 'loading'
 }
 
 /** Blauviolette Seite, solange beim Start noch etwas fehlt: erst leer, damit nichts aufblitzt, dann wie `LoadStatus`. */
-export function StartLoading({ message, attempt, onRetry }: Omit<Props, 'loading'>) {
-  const shown = useShown({ loading: message === null, message, attempt });
+export function StartLoading({ message, attempt, onRetry, patient }: Omit<Props, 'loading'>) {
+  const shown = useShown({ loading: message === null, message, attempt, patient });
   return (
     <BrandScreen busy={!shown.text && !shown.problem}>
       <LoadView {...shown} attempt={attempt} onRetry={onRetry} />

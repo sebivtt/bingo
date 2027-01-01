@@ -8,7 +8,7 @@ import { deadlineNotice } from '../lib/expiryRules';
 import { onChange } from '../lib/games';
 import { INVITE_MESSAGES } from '../lib/inviteRules';
 import { loadHome, saveGames, type GameTitle, type HomeState } from '../lib/lastState';
-import { loadOrder } from '../lib/loadOrder';
+import { loadOrder, outcomeOf } from '../lib/loadOrder';
 import { newerVersionReady } from '../registerServiceWorker';
 import { deleteLeftovers } from '../lib/photos';
 import { sortGames, summaryLine, type Game } from '../lib/gameRules';
@@ -60,8 +60,9 @@ function useMyGames(userId: string, visit: VisitMemory) {
     const order = loadOrder();
     const load = (background: boolean, byTap = false) => {
       const from = order.begin(byTap);
-      void loadOrSaved(SAVED.home, () => loadHome(visit.since(), userId), ({ data: home, error, old }) => {
-        if (!active || (background && (error || old)) || !order.counts(from, home !== null)) return;
+      void loadOrSaved(SAVED.home, () => loadHome(visit.since(), userId), (loaded) => {
+        const { data: home, error, old } = loaded;
+        if (!active || (background && (error || old)) || !order.counts(from, outcomeOf(loaded))) return;
         // Steht die Liste inzwischen da, bleibt sie stehen.
         if (!home) return setState((current) => (current.status === 'loaded' ? current : { status: 'error', message: error ?? '' }));
         setState({ status: 'loaded', home });

@@ -133,7 +133,9 @@ export function gameStore(gameId: string, userId: string) {
     const { rebuilds, waits } = switchTo(whole.game);
     held = waits ? loaded : null;
     const error = from > failedFrom ? null : view.error;
-    if (waits) return set({ error });
+    // „Nochmal versuchen“ ist damit beantwortet, auch wenn der Stand von einem anderen Nachsehen kommt (Issue 83).
+    const retrying = false;
+    if (waits) return set({ error, retrying });
     closesSettings = false;
     shownFrom = from;
     partsOf = whole.game;
@@ -145,6 +147,7 @@ export function gameStore(gameId: string, userId: string) {
       partsOutdated: false,
       screen: view.screen + (rebuilds ? 1 : 0),
       error,
+      retrying,
     });
   }
 

@@ -44,7 +44,7 @@ function useInvite(code: string, onMember: (gameId: string) => void) {
       const from = order.begin(byTap);
       void previewInvite(code).then(({ preview, error }) => {
         const final = FINAL.includes(error ?? '');
-        if (!active || !order.counts(from, preview !== null || final)) return;
+        if (!active || !order.counts(from, preview || final ? 'fresh' : 'failed')) return;
         if (preview?.status === 'member') return onMember(preview.gameId);
         const next: State = preview
           ? { status: 'open', invite: preview, message: null, askName: false }
