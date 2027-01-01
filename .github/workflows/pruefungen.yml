@@ -51,16 +51,7 @@ jobs:
       - name: WebKit und Chromium für Playwright
         run: npx playwright install --with-deps webkit chromium
       - name: Rauchtests mit WebKit in iPhone-Größe, Kernabläufe auch mit Chromium
-        run: |
-          cat /proc/sys/net/ipv4/ip_local_port_range
-          sed -i 's|      grep: /@chromium/,||' playwright.config.ts
-          if [ ${{ matrix.teil }} -gt 2 ]; then
-            git fetch --depth=1 origin 313c9ebbbba48f9dbc493a5ff68f4412801630d9
-            git checkout FETCH_HEAD -- tests
-            echo "ALTE Tests"
-          else echo "NEUE Tests"; fi
-          npx playwright test anmeldung video gestaltung einladen foto funkloch warteschlange --repeat-each=12 --workers=6 --retries=0 --reporter=list,html \
-            -g "S13 |S39 aufnehmen|„Abbrechen“ schaltet|Escape bei der Aufnahme|Startseite bleibt blauviolett|Befund 7: lädt der Code|V35 das Spiel|503|G42 das Spiel startete"
+        run: npm run test:e2e -- --shard=${{ matrix.teil }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

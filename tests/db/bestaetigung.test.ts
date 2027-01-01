@@ -632,16 +632,27 @@ describe('Grenzfälle', () => {
     expect((await onBoard(people.Anna, gameId)).find((row) => row.status === 'rejected')?.reason).toBe('nein');
   });
 
-  /** Hält Annas Feld kurz gesperrt, damit mehrere Anfragen wirklich gleichzeitig warten, und lässt sie dann los. */
-  async function atOnce<T>(gameId: string, calls: (() => PromiseLike<T>)[]): Promise<T[]> {
+  /**
+   * Hält Annas Feld kurz gesperrt, damit mehrere Anfragen wirklich gleichzeitig warten, und lässt sie dann los. Ohne
+   * `allWait` darf eine auch vorher fertig werden, weil sie die Sperre nicht braucht; die übrigen warten trotzdem.
+   */
+  async function atOnce<T>(gameId: string, calls: ((holding: pg.Client) => PromiseLike<T>)[], { allWait = true } = {}): Promise<T[]> {
     const holding = new pg.Client({ connectionString: localSupabase().DB_URL });
     await holding.connect();
     try {
       await holding.query('begin');
       await holding.query('select 1 from public.board_cells where game_id = $1 and user_id = $2 for update', [gameId, people.Anna.id]);
       // `then` schickt die Anfragen sofort ab; ohne liefen sie erst beim `await` unten los.
-      const running = calls.map((call) => Promise.resolve(call().then((result) => result)));
-      await untilBlocked(holding, calls.length);
+      let open = calls.length;
+      const running = calls.map((call) =>
+        Promise.resolve(
+          call(holding).then((result) => {
+            open -= 1;
+            return result;
+          }),
+        ),
+      );
+      await untilBlocked(holding, () => (allWait ? calls.length : open));
       await holding.query('commit');
       return await Promise.all(running);
     } finally {
@@ -683,10 +694,20 @@ describe('Grenzfälle', () => {
     for (let round = 0; round < 3; round += 1) {
       const gameId = await runningGame();
       const request = await ask(people.Anna, gameId);
-      const [removed, confirmed] = await atOnce(gameId, [
-        () => people.Tom.client.rpc('remove_player', { game: gameId, player: people.Ben.id }),
-        () => confirm(people.Ben, request),
-      ]);
+      // In der ersten Runde kommt Toms Entfernen sicher an, während Bens Bestätigung noch läuft; danach ist die Reihenfolge frei.
+      const collide = round === 0;
+      const [removed, confirmed] = await atOnce(
+        gameId,
+        [
+          async (holding) => {
+            if (collide) await untilBlocked(holding);
+            return people.Tom.client.rpc('remove_player', { game: gameId, player: people.Ben.id });
+          },
+          () => confirm(people.Ben, request),
+        ],
+        { allWait: collide },
+      );
+      if (collide) expect(confirmed!.error).toBeNull();
       expect(removed!.error).toBeNull();
       if (confirmed!.error) expect(confirmed!.error.message).toBe('not_allowed');
       expect(await isDone(gameId, people.Anna)).toBe(confirmed!.error === null);
