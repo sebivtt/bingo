@@ -177,7 +177,11 @@ test('G155 Tom tippt schon weiter, während das Brett nachlädt: Enddatum und an
   await expectStartNoticed(page);
   const endsOn = berlinDate(7);
   await endDate(page).fill(endsOn);
-  await title(page).fill('Skiurlaub 2029');
+  // Taste für Taste wie ein Mensch: `fill` wählt aus und fügt in zwei Schritten ein. Traf die Antwort zum Enddatum genau
+  // dazwischen ein, kam der Text nicht an (Issue #191). Dass sie da ist, zeigt die Seite nirgends; darauf warten geht nicht.
+  await title(page).click();
+  await title(page).press('ControlOrMeta+a');
+  await title(page).pressSequentially('Skiurlaub 2029');
   const loaded = page.waitForResponse((response) => response.url().includes('/rest/v1/tasks'));
   release();
   await loaded;
