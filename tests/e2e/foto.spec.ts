@@ -300,16 +300,25 @@ test.describe('wenn etwas nicht klappt', () => {
     expect(await filesOf(gameId)).toEqual([]);
   });
 
-  test('V35 das Spiel ist inzwischen vorbei: „Das Spiel ist vorbei.“, keine Datei bleibt', async ({ page }) => {
-    const { gameId } = await runningGame(page, 'Anna');
-    await openGame(page);
-    const file = await jpeg(page);
-    await cell(page).click();
-    await endGame(gameId);
-    await choose(page, 'Foto hinzufügen', file);
-    await expect(card(page).getByRole('alert')).toHaveText('Das Spiel ist vorbei.');
-    expect(await filesOf(gameId)).toEqual([]);
-  });
+  // Zwei feste Fälle: Mit einem Enddatum von gestern hing es von der Uhrzeit ab, ob die Nachfrist noch lief und das Löschen
+  // überhaupt geprüft wurde (Issue #140, F15).
+  for (const [when, uploaded] of [['in der Nachfrist', true], ['nach der Nachfrist', false]] as const) {
+    test(`V35 das Spiel ist inzwischen vorbei, ${when}: „Das Spiel ist vorbei.“, keine Datei bleibt`, async ({ page }) => {
+      const { gameId, people } = await runningGame(page, 'Anna');
+      await openGame(page);
+      const file = await jpeg(page);
+      await cell(page).click();
+      if (uploaded) expect((await people.Tom.client.rpc('end_game', { game: gameId })).error).toBeNull();
+      else await endGame(gameId, 2);
+      const upload = page.waitForResponse((response) => response.url().includes('/storage/v1/object/evidence/') && response.request().method() === 'POST');
+      await choose(page, 'Foto hinzufügen', file);
+      // In der Nachfrist nimmt der Speicher die Datei noch an; die Datenbank lehnt ab, und die App löscht sie wieder.
+      expect((await upload).ok()).toBe(uploaded);
+      await expect(card(page).getByRole('alert')).toHaveText('Das Spiel ist vorbei.');
+      // Die Meldung steht schon da, während die App die Datei noch löscht.
+      await expect.poll(() => filesOf(gameId)).toEqual([]);
+    });
+  }
 
   test('G21 ein echtes Video, das Safari auch als Bild lesen könnte: „Diese Datei ist kein Foto.“ (Prüfung, Befund 2)', async ({ page }) => {
     const { gameId } = await runningGame(page, 'Anna');

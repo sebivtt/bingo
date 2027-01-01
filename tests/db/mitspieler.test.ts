@@ -16,6 +16,7 @@ import {
   signedInClient,
   startGame,
   uniqueEmail,
+  untilBlocked,
 } from '../support/local-supabase';
 
 type Listed = { user_id: string; display_name: string; removed: boolean };
@@ -283,7 +284,7 @@ describe('Grenzfälle', () => {
       await renewing.query('update public.game_invites set code = public.new_invite_code() where game_id = $1', [gameId]);
       // `then` schickt die Anfrage sofort ab; ohne liefe sie erst beim `await` unten los.
       const joining = guest.client.rpc('join_game', { invite_code: oldCode }).then((result) => result);
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await untilBlocked(renewing);
       await renewing.query('commit');
       expect((await joining).data).toEqual({ status: 'invalid' });
     } finally {

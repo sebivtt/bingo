@@ -326,13 +326,15 @@ describe('wer das nicht darf', () => {
     expect(open.ok).toBe(false);
   });
 
-  it('V33 ein kopierter Link geht nach Ablauf nicht mehr', async () => {
+  it('V33 ein kopierter Link geht nach Ablauf nicht mehr', { timeout: 20_000 }, async () => {
+    // Lang genug, dass der Link beim ersten Öffnen auch unter Last noch gilt (Issue #140, F12).
+    const LINK_SECONDS = 5;
     const { Anna } = people;
     const gameId = await runningGame();
     const path = await addPhoto(Anna, gameId);
-    const { data } = await Anna.client.storage.from(BUCKET).createSignedUrl(path, 1);
+    const { data } = await Anna.client.storage.from(BUCKET).createSignedUrl(path, LINK_SECONDS);
     expect((await fetch(data!.signedUrl)).ok).toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await new Promise((resolve) => setTimeout(resolve, (LINK_SECONDS + 1.5) * 1000));
     expect((await fetch(data!.signedUrl)).ok).toBe(false);
   });
 

@@ -12,6 +12,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { withoutSavedState } from '../support/saved-state';
 import { settingsButton } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
@@ -344,6 +345,8 @@ test.describe('Befunde der unabhängigen Prüfung', () => {
       const gameId = await createGameFor(tomId);
       const code = await codeOf(gameId);
       await page.route(/\/rest\/v1\/game_invites/, (route) => route.abort());
+      // Hat die Startseite das Spiel schon gespeichert, zeigte die App diesen Stand statt der Meldung (Issue #140, F14).
+      await withoutSavedState(page);
       await page.reload();
       await page.getByRole('listitem').filter({ hasText: 'Skiurlaub 2027' }).getByRole('button').click();
       await page.getByRole('button', { name: 'Nochmal versuchen' }).waitFor();

@@ -63,7 +63,11 @@ async function loseConnection(page: Page, path = '/') {
   expect(await page.evaluate(() => navigator.onLine)).toBe(true);
 }
 
-/** Über eine Stunde im Hintergrund: Die gespeicherte Anmeldung ist abgelaufen. */
+/**
+ * Über eine Stunde im Hintergrund: Die gespeicherte Anmeldung ist abgelaufen. Soll das Erneuern am
+ * fehlenden Netz scheitern, erst aufrufen, wenn das Netz schon weg ist: Sonst erneuert die App sie manchmal noch schnell,
+ * und es gibt nichts mehr zu prüfen (Issue #140, F13).
+ */
 async function expireSession(page: Page) {
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find((name) => /^sb-.*-auth-token$/.test(name))!;
@@ -145,8 +149,8 @@ test.describe('Anmeldung wird im Funkloch erneuert', () => {
   }) => {
     test.setTimeout(120_000);
     await annaInRunningGame(page);
-    await expireSession(page);
     await loseConnection(page);
+    await expireSession(page);
     await returnToApp(page);
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
 
@@ -172,8 +176,8 @@ test.describe('Anmeldung wird im Funkloch erneuert', () => {
   test('G3 nur das Erneuern scheitert, Abfragen kämen durch: „Keine Verbindung“, nie 42501', async ({ page }) => {
     test.setTimeout(120_000);
     await annaInRunningGame(page);
-    await expireSession(page);
     await loseConnection(page, '/auth/v1/token');
+    await expireSession(page);
     await returnToApp(page);
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
     await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
@@ -183,8 +187,8 @@ test.describe('Anmeldung wird im Funkloch erneuert', () => {
   test('G4 „Erledigt“ im Funkloch wartet; ist das Netz zurück, gehen dieser und der nächste Haken gleich hinaus', async ({ page }) => {
     test.setTimeout(120_000);
     await annaInRunningGame(page);
-    await expireSession(page);
     await loseConnection(page);
+    await expireSession(page);
     const cell = (task: number) => page.getByTestId('brett').getByRole('button', { name: new RegExp(`Aufgabe ${task}\\b`) });
     await cell(7).click();
     await card(page).getByRole('button', { name: 'Erledigt' }).click();
@@ -199,8 +203,8 @@ test.describe('Anmeldung wird im Funkloch erneuert', () => {
   test('V2 Konto inzwischen gelöscht: „Nochmal versuchen“ führt nach dem Funkloch zur Anmeldung', async ({ page }) => {
     test.setTimeout(120_000);
     const { annaId } = await annaInRunningGame(page);
-    await expireSession(page);
     await loseConnection(page);
+    await expireSession(page);
     await returnToApp(page);
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
     const { error } = await adminClient().auth.admin.deleteUser(annaId);
@@ -228,8 +232,8 @@ test.describe('Funde der unabhängigen Prüfung', () => {
     test.setTimeout(120_000);
     await page.clock.install();
     await annaInRunningGame(page);
-    await expireSession(page);
     await loseConnection(page);
+    await expireSession(page);
     await returnToApp(page);
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
     const refreshes = countRefreshes(page);
@@ -244,9 +248,9 @@ test.describe('Funde der unabhängigen Prüfung', () => {
   test('Befund 1: dasselbe nach dem Flugmodus', async ({ page, context }) => {
     test.setTimeout(60_000);
     await annaInRunningGame(page);
-    await expireSession(page);
-    const refreshes = countRefreshes(page);
     await context.setOffline(true);
+    const refreshes = countRefreshes(page);
+    await expireSession(page);
     await returnToApp(page);
     await expect(page.getByRole('alert')).toHaveText(OFFLINE);
     await expect.poll(() => refreshes.value, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
@@ -271,8 +275,8 @@ test.describe('Funde der unabhängigen Prüfung', () => {
     await cell.click();
     await card(page).getByRole('button', { name: 'Erledigt' }).click();
     await expect(page.getByText('1 von 25 erledigt')).toBeVisible();
-    await expireSession(page);
     await loseConnection(page);
+    await expireSession(page);
     await cell.click();
     await card(page).getByRole('button', { name: 'Doch nicht erledigt' }).click();
     const done = card(page).getByRole('button', { name: 'Zurücknehmen' });
@@ -295,9 +299,9 @@ test.describe('Funde der unabhängigen Prüfung', () => {
   test('Befund 3: App im Funkloch gestartet: bleibt angemeldet, danach klappt „Nochmal versuchen“', async ({ page }) => {
     test.setTimeout(120_000);
     await signIn(page, 'Anna');
-    await expireSession(page);
     await withoutSavedState(page);
     await loseConnection(page);
+    await expireSession(page);
     await page.reload();
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: REFRESH_GIVES_UP });
     await page.unrouteAll();
@@ -325,8 +329,8 @@ test.describe('Funde der unabhängigen Prüfung', () => {
     await openProfile(page);
     await page.getByRole('button', { name: 'Name ändern' }).click();
     await page.getByRole('textbox').fill('Annika');
-    await expireSession(page);
     await context.setOffline(true);
+    await expireSession(page);
     await page.getByRole('button', { name: 'Speichern' }).click();
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: 2_000 });
     await context.setOffline(false);
@@ -366,8 +370,8 @@ test.describe('Gegenproben', () => {
 
   test('S2 Flugmodus mit abgelaufener Anmeldung: „Keine Verbindung“ ohne Wartezeit', async ({ page, context }) => {
     await annaInRunningGame(page);
-    await expireSession(page);
     await context.setOffline(true);
+    await expireSession(page);
     await returnToApp(page);
     await expect(page.getByRole('alert')).toHaveText(OFFLINE, { timeout: 2_000 });
     await context.setOffline(false);

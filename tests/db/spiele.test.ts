@@ -160,8 +160,9 @@ describe('Regeln für die Einstellungen', () => {
 describe('vor dem Start (erlaubt)', () => {
   it('A4 Tom setzt das Enddatum und entfernt es wieder', async () => {
     const id = await tomsGame();
-    expect((await tom.from('games').update({ ends_on: berlinDate(97) }).eq('id', id)).error).toBeNull();
-    expect((await gameInDatabase(id))?.ends_on).toBe(berlinDate(97));
+    const endsOn = berlinDate(97);
+    expect((await tom.from('games').update({ ends_on: endsOn }).eq('id', id)).error).toBeNull();
+    expect((await gameInDatabase(id))?.ends_on).toBe(endsOn);
     expect((await tom.from('games').update({ ends_on: null }).eq('id', id)).error).toBeNull();
     expect((await gameInDatabase(id))?.ends_on).toBeNull();
   });

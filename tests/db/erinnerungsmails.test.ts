@@ -98,6 +98,7 @@ const germanDate = (days: number) => berlinDate(days).split('-').reverse().join(
 
 describe('erlaubt', () => {
   it('S65, G51 nach der Nachfrist bekommen alle Mitspieler Mail 1, jeder eine eigene und nur einmal', async () => {
+    const lastDay = germanDate(28);
     const { title, gameId } = await endedGame(2);
     const first = await sendReminders();
     expect(first.status).toBe(200);
@@ -106,7 +107,7 @@ describe('erlaubt', () => {
     for (const mail of mails) {
       expect(mail.from).toBe('Bingo <bingo@scpisteundprosecco.de>');
       expect(mail.subject).toBe(`‚${title}‘ ist vorbei`);
-      expect(mail.text).toContain(`Anna hat gewonnen! Fotos und Videos sind noch bis ${germanDate(28)} da.`);
+      expect(mail.text).toContain(`Anna hat gewonnen! Fotos und Videos sind noch bis ${lastDay} da.`);
       expect(mail.text).toContain(`/spiel/${gameId}`);
       // Niemand erfährt die Adresse der anderen.
       expect(mail.html + mail.text + mail.subject).not.toContain('@');
@@ -118,12 +119,13 @@ describe('erlaubt', () => {
   it('S66 sieben Tage vor dem Löschen kommt Mail 2, auch wenn Mail 1 schon da war, und nur einmal', async () => {
     const { title, gameId } = await endedGame(22);
     expect(about((await sendReminders()).mails, title).map((mail) => mail.subject)).toEqual(Array(3).fill(`‚${title}‘ ist vorbei`));
+    const deletedOn = germanDate(7);
     await endGame(gameId, 23);
     const mails = about((await sendReminders()).mails, title);
     expect(recipients(mails)).toEqual(emails('Tom', 'Anna', 'Ben'));
     for (const mail of mails) {
       expect(mail.subject).toBe(`Noch 7 Tage: Fotos aus ‚${title}‘`);
-      expect(mail.text).toContain(`Am ${germanDate(7)} werden alle Fotos und Videos aus ‚${title}‘ gelöscht.`);
+      expect(mail.text).toContain(`Am ${deletedOn} werden alle Fotos und Videos aus ‚${title}‘ gelöscht.`);
     }
     expect(about((await sendReminders()).mails, title)).toEqual([]);
   });
@@ -132,11 +134,12 @@ describe('erlaubt', () => {
     const [byHand, yesterday, today] = [await endedGame(2), await endedGame(1), await endedGame(2)];
     const endByHand = (gameId: string, day: string) =>
       runSql("update public.games set ends_on = null, ended_at = ($2 || ' 00:01')::timestamp at time zone 'Europe/Berlin' where id = $1", [gameId, day], { skipTriggers: true });
+    const lastDay = germanDate(28);
     await endByHand(byHand.gameId, berlinDate(-2));
     await endByHand(today.gameId, berlinDate());
     const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit' }).format(new Date()));
     const { mails } = await sendReminders();
-    expect(about(mails, byHand.title)[0]?.text).toContain(`noch bis ${germanDate(28)} da`);
+    expect(about(mails, byHand.title)[0]?.text).toContain(`noch bis ${lastDay} da`);
     expect(about(mails, yesterday.title)).toHaveLength(hour >= 12 ? 3 : 0);
     expect(about(mails, today.title)).toEqual([]);
   });

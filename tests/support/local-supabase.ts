@@ -235,6 +235,36 @@ export async function untilWaiting(client: pg.Client): Promise<void> {
   throw new Error('Die zweite Verbindung wartet nicht auf die erste.');
 }
 
+/**
+ * Wartet, bis `expected()` andere Verbindungen auf eine Sperre von `holder` warten, direkt oder hintereinander in
+ * der Schlange.
+ * Für Anfragen über die Schnittstelle, deren Verbindung der Test nicht kennt; eine feste Pause verfehlte unter Last ihren
+ * Zweck, ohne dass es auffiele (Issue #140, F5).
+ */
+export async function untilBlocked(holder: pg.Client, expected = () => 1): Promise<void> {
+  const pid = (holder as unknown as { processID: number }).processID;
+  // Eine eigene Verbindung: In der offenen Transaktion von `holder` zeigte `pg_stat_activity` immer denselben Stand.
+  const client = new pg.Client({ connectionString: localSupabase().DB_URL });
+  await client.connect();
+  try {
+    for (let tries = 0; tries < 60; tries += 1) {
+      const { rows } = await client.query(
+        `with recursive waiting as (
+          select pid from pg_stat_activity where $1 = any (pg_blocking_pids(pid))
+          union
+          select other.pid from pg_stat_activity other join waiting on waiting.pid = any (pg_blocking_pids(other.pid))
+        ) select count(*)::int as count from waiting`,
+        [pid],
+      );
+      if ((rows[0] as { count: number }).count >= expected()) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  } finally {
+    await client.end();
+  }
+  throw new Error('Auf die Sperre warten nicht genug Anfragen.');
+}
+
 /** Führt `sql` aus und liefert den Fehler statt ihn zu werfen; danach ist die Transaktion beendet. */
 export async function finish(client: pg.Client, sql: string, values: unknown[] = []): Promise<string | null> {
   try {

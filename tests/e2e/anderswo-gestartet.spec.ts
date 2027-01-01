@@ -105,11 +105,12 @@ test('S152 Titel geändert: Die Einstellungen bleiben offen, danach steht das vo
 test('S153 dasselbe mit dem Enddatum', async ({ page }) => {
   const gameId = await openTomsSettings(page);
   await startGame(gameId);
-  await endDate(page).fill(berlinDate(7));
+  const endsOn = berlinDate(7);
+  await endDate(page).fill(endsOn);
   await expectStartNoticed(page);
   await closeSettings(page);
   await expectRunningBoard(page);
-  expect((await stored(gameId)).ends_on).toBe(berlinDate(7));
+  expect((await stored(gameId)).ends_on).toBe(endsOn);
 });
 
 test('V94 solange die Aufgaben noch laden, steht kein leeres Brett da', async ({ page }) => {
@@ -174,19 +175,20 @@ test('G155 Tom tippt schon weiter, während das Brett nachlädt: Enddatum und an
   const release = await holdTasks(page);
   await rename(page, 'Skiurlaub 2028');
   await expectStartNoticed(page);
-  await endDate(page).fill(berlinDate(7));
+  const endsOn = berlinDate(7);
+  await endDate(page).fill(endsOn);
   await title(page).fill('Skiurlaub 2029');
   const loaded = page.waitForResponse((response) => response.url().includes('/rest/v1/tasks'));
   release();
   await loaded;
   await page.waitForTimeout(500);
   await expect(settingsHeading(page)).toBeVisible();
-  await expect(endDate(page)).toHaveValue(berlinDate(7));
+  await expect(endDate(page)).toHaveValue(endsOn);
   await expect(title(page)).toHaveValue('Skiurlaub 2029');
   await expect(title(page)).toBeFocused();
   await closeSettings(page);
   await expectRunningBoard(page);
-  expect(await stored(gameId)).toEqual({ title: 'Skiurlaub 2029', ends_on: berlinDate(7) });
+  expect(await stored(gameId)).toEqual({ title: 'Skiurlaub 2029', ends_on: endsOn });
 });
 
 test('G155 eine späte Ablehnung vom Brett schließt die Einstellungen nicht, und Eingetipptes bleibt (Prüfung, M1)', async ({ page }) => {

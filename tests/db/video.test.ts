@@ -289,16 +289,18 @@ describe('wer das nicht darf', () => {
     }
   });
 
-  it('V38 ein kopierter Link geht nach Ablauf nicht mehr', async () => {
+  it('V38 ein kopierter Link geht nach Ablauf nicht mehr', { timeout: 20_000 }, async () => {
+    // Lang genug, dass der Link beim ersten Öffnen auch unter Last noch gilt (Issue #140, F12).
+    const LINK_SECONDS = 5;
     const { Ben } = people;
     const gameId = await runningGame();
     const path = await addVideo(Ben, gameId);
     const links = await Promise.all([
-      Ben.client.storage.from(VIDEOS).createSignedUrl(path, 1),
-      Ben.client.storage.from(PICTURES).createSignedUrl(thumbOf(path), 1),
+      Ben.client.storage.from(VIDEOS).createSignedUrl(path, LINK_SECONDS),
+      Ben.client.storage.from(PICTURES).createSignedUrl(thumbOf(path), LINK_SECONDS),
     ]);
     for (const { data } of links) expect((await fetch(data!.signedUrl)).ok).toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await new Promise((resolve) => setTimeout(resolve, (LINK_SECONDS + 1.5) * 1000));
     for (const { data } of links) expect((await fetch(data!.signedUrl)).ok).toBe(false);
   });
 

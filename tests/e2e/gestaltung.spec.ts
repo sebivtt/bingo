@@ -106,6 +106,8 @@ async function visitGamePages(page: Page, userId: string, check: (where: string)
 
 /** Blauviolette Seite mit Bergkette als unterem Abschluss, die keinen Knopf und kein Feld verdeckt (S1, S2, G3). */
 async function expectBrandPage(page: Page) {
+  // Beim Öffnen ersetzt die App ihre leere Seite durch die richtige; dazwischen gäbe es keine Farbe (Issue #140, F10).
+  await expect(page.locator('main:not([aria-busy])')).toBeVisible();
   expect(await backgroundOf(page, 'main')).toBe(VIOLET);
   const mountains = page.getByTestId('bergkette');
   await expect(mountains).toBeVisible();
