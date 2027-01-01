@@ -48,9 +48,14 @@ export async function loadBoard(gameId: string, userId: string): Promise<{ cells
   return { cells, error: error ?? requests.error ?? photos.error };
 }
 
+/** Wie viele Aufgaben fehlen, sagt die App statt dieses Satzes, sobald sie das Brett neu geladen hat (`missingLabel`). */
+export const CELLS_MISSING = 'Es fehlen noch Aufgaben.';
+
 /** Ablehnungen der Datenbank mit eigenem Satz in der App. */
 const REFUSALS: Refusals = {
   ends_on_passed: () => PLAY_MESSAGES.endDatePassed,
+  // Ein anderes Gerät hat inzwischen ein Feld geleert (Issue 185, V104).
+  cells_missing: () => CELLS_MISSING,
   // Etwa nach Mitternacht auf einer noch offenen Seite.
   game_ended: () => PLAY_MESSAGES.gameOver,
   already_done: () => PLAY_MESSAGES.alreadyDone,

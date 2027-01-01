@@ -1,4 +1,3 @@
-import { useRef, useState } from 'react';
 import {
   finalLine,
   firstBingoLine,
@@ -9,29 +8,6 @@ import {
   type Standing,
 } from '../lib/bingoRules';
 import { gameStatus, type Game } from '../lib/gameRules';
-import { loadStandings } from '../lib/standings';
-
-/**
- * Hält die Rangliste; `refresh` lädt sie neu (nach einem eigenen Haken, nach dem Entfernen und beim Zurückkehren in die
- * App). Scheitert das, bleibt der letzte Stand stehen; die Meldung zeigt das Brett, damit es nur eine gibt.
- */
-export function useStandings(gameId: string, initial: Standing[]) {
-  const [standings, setStandings] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
-  // Nur die Antwort auf die letzte Anfrage zählt; eine ältere, die später ankommt, zeigte einen alten Stand.
-  const latest = useRef(0);
-
-  async function refresh() {
-    latest.current += 1;
-    const request = latest.current;
-    const result = await loadStandings(gameId);
-    if (request !== latest.current) return;
-    setError(result.error);
-    if (!result.error) setStandings(result.standings);
-  }
-
-  return { standings, error, refresh };
-}
 
 /**
  * Oben im Spiel (S10, S16, S18): „Anna hat das erste Bingo! Das Spiel läuft weiter.“, sobald es ein Bingo gibt (Issue 136);

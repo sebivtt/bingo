@@ -1,8 +1,10 @@
 import { useEffect, useId, useState } from 'react';
 import { ALL_NOTIFICATIONS, NOTIFICATION_LABELS, NOTIFICATION_MESSAGES, type NotificationStep, type NotificationSwitches } from '../lib/notificationRules';
 import { enableNotifications, loadNotificationStep, saveSwitch, type NotificationSettings } from '../lib/notifications';
+import type { GameStore } from '../lib/gameStore';
 import { Switch } from './GameSettingsFields';
 import { Eyebrow } from './Layout';
+import { useClosed } from './useHeldPage';
 
 /** Der Zustand dieses Geräts; sieht beim Zurückkehren neu nach, etwa aus den Einstellungen des iPhones (G57). */
 function useNotificationStep(userId: string, publicKey: string | null) {
@@ -30,16 +32,20 @@ type Props = {
   userId: string;
   /** Ein Stand auf dem Handy aus einer älteren Fassung kennt noch nicht jeden Schalter. */
   settings: Pick<NotificationSettings, 'publicKey'> & Partial<NotificationSwitches>;
+  store: GameStore;
 };
 
 /**
  * „Meine Mitteilungen“ (Issues 117 und 118), für jeden Mitspieler: dieses Gerät einschalten und wählen, was man aus diesem Spiel
  * bekommt. Fehlt, solange der Versand nicht eingerichtet ist (G66).
  */
-export function NotificationsSection({ gameId, userId, settings }: Props) {
+export function NotificationsSection({ gameId, userId, settings, store }: Props) {
   const titleId = useId();
   const { publicKey, ...stored } = settings;
-  const [switches, setSwitches] = useState<NotificationSwitches>({ ...ALL_NOTIFICATIONS, ...stored });
+  // Was gerade gespeichert wird, steht schon da; sonst gilt immer der gespeicherte Stand (Issue 185, S170).
+  const [saving, setSaving] = useState<Partial<NotificationSwitches>>({});
+  const switches: NotificationSwitches = { ...ALL_NOTIFICATIONS, ...stored, ...saving };
+  const closed = useClosed();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const { step, check } = useNotificationStep(userId, publicKey);
@@ -54,11 +60,13 @@ export function NotificationsSection({ gameId, userId, settings }: Props) {
 
   async function change(name: keyof NotificationSwitches, on: boolean) {
     setBusy(true);
-    setSwitches((current) => ({ ...current, [name]: on }));
+    setSaving({ [name]: on });
     const error = await saveSwitch(gameId, userId, name, on);
+    if (!error) store.change((parts) => ({ ...parts, notifications: parts.notifications && { ...parts.notifications, [name]: on } }));
     // Nichts soll gespeichert aussehen, was es nicht ist.
-    if (error) setSwitches((current) => ({ ...current, [name]: !on }));
+    setSaving({});
     setMessage(error);
+    if (error && closed.current) store.failedLate(error);
     setBusy(false);
   }
 

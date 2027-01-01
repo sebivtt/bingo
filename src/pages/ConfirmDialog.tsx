@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useHeldPage } from './useHeldPage';
 
 type Props = {
   /** Die Frage und, falls nötig, Zusätze darunter, je ein Absatz. */
@@ -20,6 +21,7 @@ type Props = {
  */
 export function ConfirmDialog({ lines, confirmLabel, look, busy, message, onConfirm, onCancel }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  useHeldPage('window');
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();

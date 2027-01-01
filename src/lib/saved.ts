@@ -93,9 +93,9 @@ export function savedData<T>(key: string): T | null {
   return read<T>(key)?.data ?? null;
 }
 
-/** Ob der gespeicherte Stand nach dieser Nummer (`beginLoad`) geladen wurde, seit die App offen ist. */
-export function savedAfter(key: string, number: number): boolean {
-  return (loadedFrom.get(key) ?? 0) > number;
+/** Von welchem Ladevorgang (`beginLoad`) der gespeicherte Stand ist; 0, wenn er von vor dem Öffnen der App stammt. */
+export function savedNumber(key: string): number {
+  return loadedFrom.get(key) ?? 0;
 }
 
 /** Von wann der Stand ist, der unter diesem Namen zu sehen ist. */

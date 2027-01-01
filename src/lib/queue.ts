@@ -129,7 +129,7 @@ async function accepted(entry: WaitingEntry, fields: SentFields): Promise<void> 
 async function sendWaiting(entry: WaitingEntry): Promise<Outcome> {
   const options = { patience: QUEUE_PATIENCE_MS };
   const evidence = await readFile(entry).catch(() => null);
-  if (hasFile(entry) && !evidence) return { status: 'failed', error: MESSAGES.failed, stale: false };
+  if (hasFile(entry) && !evidence) return { status: 'failed', error: MESSAGES.failed };
   const outcome = await sendEntry(entry, evidence, options);
   const witnessGone = outcome.status === 'failed' && outcome.error === CONFIRMATION_MESSAGES.witnessGone;
   return witnessGone ? sendEntry({ ...entry, witness: null }, null, options) : outcome;
@@ -231,9 +231,9 @@ async function wait(entry: WaitingEntry): Promise<void> {
 /** Was nach dem Absenden gilt; `error` ist die Meldung für die Karte. */
 export type Submitted =
   | { status: 'sent' | 'waiting' }
-  | { status: 'refused' | 'failed'; error: string; stale: boolean };
+  | { status: 'refused' | 'failed'; error: string };
 
-const noSpace = ({ kind }: WaitingEntry): Submitted => ({ status: 'failed', error: noSpaceMessage(kind), stale: false });
+const noSpace = ({ kind }: WaitingEntry): Submitted => ({ status: 'failed', error: noSpaceMessage(kind) });
 
 /** Legt einen Eintrag auf dem Handy ab; `false`, wenn dort kein Platz ist. */
 const keep = (entry: WaitingEntry, evidence: EvidenceFile | null, replaced?: WaitingEntry) =>
@@ -266,7 +266,7 @@ async function submitNow(entry: WaitingEntry, evidence: EvidenceFile | null, onP
   }
   await drop(entry.id);
   if (outcome.status === 'offline') return noSpace(entry);
-  return { status: outcome.status, error: outcome.error, stale: outcome.status === 'refused' || outcome.stale };
+  return { status: outcome.status, error: outcome.error };
 }
 
 /**

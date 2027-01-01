@@ -8,6 +8,7 @@ import { notSending } from '../lib/queue';
 import type { EvidenceFile } from '../lib/queueStore';
 import { prepareVideo } from '../lib/videoFile';
 import type { EvidenceSource, PhotoActions, Upload } from './PhotoCard';
+import { useCarryOver } from './useCarryOver';
 import type { Submit } from './useSubmit';
 
 type Options = {
@@ -23,8 +24,10 @@ type Options = {
   onCells: (change: (cells: BoardCell[]) => BoardCell[]) => void;
   /** Schließt die Karte dieser Aufgabe, falls sie noch offen ist. */
   onDone: (taskId: string) => void;
-  /** Der Stand hier ist veraltet (G22): neu laden. */
-  onStale: () => void;
+  /** Fremdes Brett: Der Stand hier ist veraltet (G22), neu laden; das eigene lädt von selbst (`gameStore`). */
+  onStale?: () => void;
+  /** Bekommt die Meldung, wenn sich die Seite während des Hochladens neu aufgebaut hat (Issue 185). */
+  onFailedLate?: (message: string) => void;
 };
 
 /** Macht aus der Auswahl eine Datei zum Hochladen, ohne Ortsangaben; oder die Meldung, warum das nicht geht. */
@@ -34,10 +37,10 @@ async function prepare(source: EvidenceSource): Promise<EvidenceFile | { problem
   return file ? { file, ending: 'jpg', seconds: null, thumbnail: null } : { problem: PHOTO_MESSAGES.notAPhoto };
 }
 
-type SaveOptions = Pick<Options, 'gameId' | 'ownerId' | 'tasks' | 'cells' | 'send' | 'onStale'>;
+type SaveOptions = Pick<Options, 'gameId' | 'ownerId' | 'tasks' | 'cells' | 'send'>;
 
 /** Speichert ein vorbereitetes Foto oder Video zu einem eigenen Feld; `change` übernimmt ein ersetztes. */
-function useSave({ gameId, ownerId, tasks, cells, send, onStale }: SaveOptions, change: (taskId: string, fields: Partial<BoardCell>) => void) {
+function useSave({ gameId, ownerId, tasks, cells, send }: SaveOptions, change: (taskId: string, fields: Partial<BoardCell>) => void) {
   const latest = useRef(cells);
   useEffect(() => {
     latest.current = cells;
@@ -47,8 +50,7 @@ function useSave({ gameId, ownerId, tasks, cells, send, onStale }: SaveOptions, 
   async function replace(taskId: string, replaces: string, evidence: EvidenceFile, onProgress: (percent: number) => void) {
     const phoneTime = new Date().toISOString();
     const entry = { id: crypto.randomUUID(), gameId, userId: ownerId, taskId, phoneTime, evidence, replaces };
-    const { photo, seconds, checkedAt, error, refused } = await sendEvidence(entry, onProgress);
-    if (refused) onStale();
+    const { photo, seconds, checkedAt, error } = await sendEvidence(entry, onProgress);
     if (!error) change(taskId, { photo, seconds, checkedAt, removed: null, confirmation: null });
     return error;
   }
@@ -71,13 +73,16 @@ function useSave({ gameId, ownerId, tasks, cells, send, onStale }: SaveOptions, 
  * Hochladen, Ersetzen und Löschen von Fotos und Videos auf einem Brett (Issues #9, #10). Das Hochladen gehört zum Brett, nicht zur Karte:
  * Schließt man sie, läuft es weiter, und eine Meldung geht nicht verloren (G20).
  */
-export function usePhotos({ gameId, ownerId, ended, tasks, cells, send, onCells, onDone, onStale }: Options) {
+export function usePhotos({ gameId, ownerId, ended, tasks, cells, send, onCells, onDone, onStale, onFailedLate }: Options) {
+  const unread = useCarryOver(onFailedLate);
   const [uploads, setUploads] = useState<Record<string, Upload>>({});
   const change = (taskId: string, fields: Partial<BoardCell>) =>
     onCells((current) => current.map((cell) => (cell.taskId === taskId ? { ...cell, ...fields } : cell)));
   const setUpload = (taskId: string, upload: Upload) => setUploads((current) => ({ ...current, [taskId]: upload }));
 
-  const save = useSave({ gameId, ownerId, tasks, cells, send, onStale }, change);
+  const failed = (taskId: string, error: string) => unread.add(taskId, `${tasks.find(({ id }) => id === taskId)?.text}: ${error}`);
+
+  const save = useSave({ gameId, ownerId, tasks, cells, send }, change);
 
   async function choose(cell: BoardCell, source: EvidenceSource) {
     const { taskId } = cell;
@@ -86,21 +91,23 @@ export function usePhotos({ gameId, ownerId, ended, tasks, cells, send, onCells,
     const phoneTime = source.phoneTime ?? new Date().toISOString();
     // Eine Aufnahme aus der App gibt es sonst nirgends; sie bleibt auch, wenn danach etwas anderes scheitert (#50).
     const kept = uploads[taskId]?.retry;
+    unread.remove(taskId);
     setUpload(taskId, { noun, busy: true, message: null });
     const evidence = await prepare(source);
     if ('problem' in evidence) return setUpload(taskId, { noun, busy: false, message: evidence.problem, retry: kept });
     const error = await save(cell, phoneTime, evidence, (percent) => {
       if (noun === 'Video') setUpload(taskId, { noun, busy: true, message: null, percent });
     });
-    const failed = 'video' in source ? { ...source, phoneTime } : kept;
-    setUpload(taskId, { noun, busy: false, message: error, retry: error ? failed : undefined });
+    const retry = 'video' in source ? { ...source, phoneTime } : kept;
+    setUpload(taskId, { noun, busy: false, message: error, retry: error ? retry : undefined });
     if (!error) onDone(taskId);
+    else failed(taskId, error);
   }
 
   async function remove(cell: BoardCell): Promise<string | null> {
     if (!cell.photo) return null;
     const { error, refused } = await removePhoto(cell.photo);
-    if (refused) onStale();
+    if (refused) onStale?.();
     if (error) return error;
     change(cell.taskId, ended ? { photo: null, seconds: null } : { photo: null, seconds: null, checkedAt: null });
     onDone(cell.taskId);
@@ -123,9 +130,11 @@ export function usePhotos({ gameId, ownerId, ended, tasks, cells, send, onCells,
         return message ? [`${task.text}: ${message}`] : [];
       }),
     /** Die Karte geht zu: Ihre Meldung ist gelesen; ein laufendes Hochladen und ein gescheitertes Video bleiben. */
-    closed: (taskId: string | undefined) =>
+    closed: (taskId: string | undefined) => {
+      if (taskId) unread.remove(taskId);
       setUploads((current) =>
         taskId && current[taskId] && !current[taskId].busy ? { ...current, [taskId]: { ...current[taskId], message: null } } : current,
-      ),
+      );
+    },
   };
 }

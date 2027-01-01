@@ -1081,3 +1081,20 @@ Reine Testtechnik; an der App ändert sich nichts. Klärung in den Issues, Messw
 3. **Ein Foto oder Video nach dem Spielende hat jetzt je zwei Tests,** einen in und einen nach der Nachfrist. Bisher hing es von der Uhrzeit des Laufs ab, welcher Fall geprüft wurde.
 4. **Der Rauchtest G42 (#140, F11) bleibt, wie er ist.** Beim Nachstellen zeigte sich eine Lücke in der App; sie hat ein eigenes Issue (#188).
 5. **Befunde der unabhängigen Prüfung,** fünf, alle „gering“: G1: Beim Video hing derselbe Test an der Uhrzeit, siehe Nr. 3. G2: Die Korrektur zu F8 hatte selbst ein Zeitfenster von einer Sekunde. G3: An weiteren Stellen wurde das erwartete Datum erst nach dem Beenden berechnet. G4: Ein Kommentar war zu allgemein. G5: Ein Test in `ohne-netz.spec.ts` hatte die Reihenfolge aus F13. Alle behoben; nur Tests, die „heute“ selbst prüfen, können genau um Mitternacht noch rot werden.
+
+## 2027-01-01 Ein gemeinsamer Stand je Spiel (#185, #173, #177, #188)
+
+Für EIN-02, BRT-05 und SPL-02; die Anforderungen selbst ändern sich nicht. Klärung und Szenarien in den vier Issues. Ersetzt in „Spiel starten und Felder ohne Nachweis abhaken (#6)“ den zweiten Satz von Nr. 7.
+
+**Wann die offene Spielseite nachsieht** (Sebastian am 01.01.2027, Protokoll in #185): beim Zurückkehren in die App, wenn das Netz zurück ist, nach jeder Antwort auf eine eigene Änderung und beim Antippen von „Brett“, „Rangliste“ oder „Verlauf“. Nie in festen Abständen, denn das kostete Akku und mobile Daten.
+
+### Von der KI entschieden
+
+1. **Alle Teile der Spielseite lesen aus einem Stand, und geladen wird immer alles zusammen** (`src/lib/gameStore.ts`). Vorher hielt jeder Teil seine eigene Kopie, und immer wieder wurde eine vergessen. „Brett von Ben“ bleibt eine eigene Seite mit eigenem Stand.
+2. **Jeder Ladevorgang hat eine Nummer.** Eine ältere Antwort ersetzt nie eine neuere, und was vor einer eigenen Änderung gelesen wurde, wird noch einmal geladen.
+3. **Auch eine Ablehnung der Datenbank lässt die Seite nachsehen.** Sie heißt fast immer, dass sich anderswo etwas geändert hat.
+4. **Wechselt die Seite, weil das Spiel gestartet oder vorbei ist, wartet sie auf offene Fenster und einen angefangenen Text** (`src/lib/heldPage.ts`). Lehnt die Datenbank etwas in den Einstellungen ab, bleiben auch sie mit der Meldung offen, bis man sie schließt. Alles andere erscheint sofort dahinter.
+5. **Gespeichert wird nur, was sich gegenüber dem Öffnen des Fensters geändert hat,** je Angabe einzeln: Wer nur den Nachweis ändert, setzt den Text vom anderen Gerät nicht zurück.
+6. **Der Name in „Tom bereitet das Brett noch vor.“ kommt aus der Mitspielerliste** statt aus einer eigenen Abfrage.
+7. **Scheitert ein Foto, Video oder eine Korrektur, während die Seite zum beendeten Spiel wechselt, steht die Meldung danach oben im Spiel,** wie bei #177. Sonst sähe sie niemand.
+8. **Befunde der unabhängigen Prüfung,** acht: Befund 1 (hoch): Verließ Safari das Titelfeld beim Antippen von „Zurück“ nicht, blieb nach „Spiel starten“ die Vorbereitung stehen. Befund 2 (mittel): siehe Nr. 7. Befund 3 (mittel): Eine hängende Antwort schaltete das Nachladen nach eigenen Änderungen ab. Befund 4 (mittel): Nach einer Ablehnung beim Verlassen der Einstellungen wurde nicht nachgesehen. Befund 5 (mittel): Tauschen auf einem verkleinerten Brett nannte manchmal noch die Fehlernummer. Befund 6 (gering): Beschreibung und Nr. 4 waren unvollständig. 1 bis 6 behoben. Befund 7 (gering): Beim Zurückkehren lädt die App alles zweimal; das bleibt, weil vorhandene Tests die Zahl der Abfragen festhalten. Befund 8 (gering): Es gibt nur Browsertests, keine Tests der einzelnen Bausteine; das bleibt, denn die Fehler entstehen im Zusammenspiel mit Browser und Datenbank. Die zweite Prüfung, nur zu Befund 1, fand zwei Reste (beide mittel), behoben: Ein nicht speicherbarer Titel konnte samt Meldung verschwinden, und ein leeres „Ablehnen“ hielt das beendete Spiel auf.

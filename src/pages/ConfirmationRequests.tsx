@@ -1,39 +1,16 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { checkReason, requestCountLine, requestDetails, requestLine, type OpenRequest } from '../lib/confirmationRules';
-import { confirmRequest, loadOpenRequests, rejectRequest, whyRequestIsGone, type ConfirmationResult } from '../lib/confirmations';
+import { confirmRequest, rejectRequest, whyRequestIsGone, type ConfirmationResult } from '../lib/confirmations';
 import { onReconnect } from '../lib/connection';
 import { ActionMessage, useAction } from './CardActions';
 import { Fold } from './Fold';
 import { Eyebrow } from './Layout';
-
-/**
- * Hält die offenen Anfragen eines Spiels; `refresh` lädt sie neu (beim Zurückkehren in die App und wenn jemand entfernt
- * wurde). Scheitert das, bleibt der letzte Stand; die Meldung zeigt das Brett, wie bei der Rangliste.
- */
-export function useOpenRequests(gameId: string, initial: OpenRequest[]) {
-  const [requests, setRequests] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
-  // Nur die Antwort auf die letzte Anfrage zählt, wie bei der Rangliste.
-  const latest = useRef(0);
-
-  async function refresh() {
-    latest.current += 1;
-    const current = latest.current;
-    const result = await loadOpenRequests(gameId);
-    if (current !== latest.current) return;
-    setError(result.error);
-    if (!result.error) setRequests(result.requests);
-  }
-
-  return { requests, error, refresh };
-}
+import { useHeldPage } from './useHeldPage';
 
 type Props = {
   requests: OpenRequest[];
   /** Im Spiel eine Zeile zum Aufklappen ohne den Titel des Spiels, auf der Startseite alles offen und mit Titel. */
   inGame: boolean;
-  /** Eine Anfrage ist erledigt: beantwortet, oder jemand anderes war schneller. */
-  onDone?: () => void;
   /** Die Anfrage aus der Mitteilung, auf die jemand getippt hat (Issue 118). */
   tapped?: string | null;
 };
@@ -64,7 +41,7 @@ function FoldedRequests({ count, tappedIsOpen, children }: { count: number; tapp
  * Befund 3). Nach dem Tipp auf eine Mitteilung holt er sich ins Bild; wartet die Anfrage nicht mehr, steht dort, was aus
  * ihr wurde (Issue 118, S82, G58, G69).
  */
-export function ConfirmationRequests({ requests, inGame, onDone, tapped = null }: Props) {
+export function ConfirmationRequests({ requests, inGame, tapped = null }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [done, setDone] = useState<string[]>([]);
   const section = useRef<HTMLElement>(null);
@@ -104,7 +81,6 @@ export function ConfirmationRequests({ requests, inGame, onDone, tapped = null }
           onDone={(message) => {
             setNotice(message);
             setDone((current) => [...current, request.id]);
-            onDone?.();
           }}
         />
       ))}
@@ -184,6 +160,7 @@ type RejectProps = { message: string | null; busy: boolean; onReject: (reason: s
 function RejectForm({ message, busy, onReject, onCancel }: RejectProps) {
   const [reason, setReason] = useState('');
   const fieldId = useId();
+  useHeldPage('typing', reason.trim() !== '');
   return (
     <form
       onSubmit={(event) => {

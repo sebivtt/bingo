@@ -139,17 +139,19 @@ export async function orNotPreparing(id: string, error: ActionResult): Promise<A
 }
 
 const listeners = new Set<() => void>();
-/** Die letzte gelungene Änderung, gezählt wie die Ladevorgänge (`beginLoad`), und was noch auf Antwort wartet (Issue 166). */
+/** Die letzte Antwort auf eine Änderung, gezählt wie die Ladevorgänge (`beginLoad`, Issue 166). */
 let changedAt = 0;
-const changing = new Set<Promise<unknown>>();
 
-/** Meldet eine gelungene Änderung. */
-function announceChange() {
+/**
+ * Meldet, dass die Datenbank eine Änderung angenommen oder abgelehnt hat. Auch eine Ablehnung heißt, dass der Stand hier
+ * veraltet ist: Was sie ablehnt, hätte man sonst gar nicht antippen können (Issue 185).
+ */
+export function announceChange() {
   changedAt = beginLoad();
   for (const listener of listeners) listener();
 }
 
-/** Ruft `listener` nach jeder gelungenen Änderung auf; liefert das Abmelden, passend für `useEffect`. */
+/** Ruft `listener` nach jeder Antwort auf eine Änderung auf; liefert das Abmelden, passend für `useEffect`. */
 export function onChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -158,36 +160,19 @@ export function onChange(listener: () => void): () => void {
 }
 
 /**
- * Wie `run`, für alles, was etwas ändert: Danach ist der gespeicherte Stand auf dem Handy veraltet und wird neu geladen
- * (#40); sonst fehlte ohne Netz der eigene letzte Haken.
+ * Wie `run`, für alles, was etwas ändert: Danach ist veraltet, was vorher geladen wurde, auf der Seite (Issue 185) und auf
+ * dem Handy (#40), und wird neu geladen. Nur ohne Verbindung nicht; dann holt es die App nach, sobald das Netz zurück ist.
+ * `refusalCounts` ist falsch, wenn der Aufrufer nach einer Ablehnung selbst nachsieht.
  */
-export async function runChange<T>(query: Query<T>): Promise<{ data: T | null; error: ActionResult }> {
-  const answer = run(query);
-  changing.add(answer);
-  const result = await answer;
-  changing.delete(answer);
-  if (!result.error) announceChange();
+export async function runChange<T>(query: Query<T>, refusalCounts = true): Promise<{ data: T | null; error: ActionResult }> {
+  const result = await run(query);
+  if (!result.error || (refusalCounts && result.error !== MESSAGES.offline)) announceChange();
   return result;
 }
 
-/** Lädt noch einmal, wenn währenddessen eine eigene Änderung gelang: Das Geladene kennt sie vielleicht nicht (Issue 166). */
-export async function loadAfterChanges<T>(
-  load: () => Promise<{ data: T | null; error: ActionResult }>,
-): Promise<{ data: T | null; error: ActionResult }> {
-  const before = changedAt;
-  const result = await load();
-  return result.error || before === changedAt ? result : loadAfterChanges(load);
-}
-
-/** Die letzte gelungene Änderung als Nummer; ein Ladevorgang mit höherer Nummer kennt sie (Issue 166). */
+/** Die letzte Antwort auf eine Änderung als Nummer; ein Ladevorgang mit höherer Nummer kennt sie (Issue 166). */
 export function lastChange(): number {
   return changedAt;
-}
-
-/** Ruft `done` nach jeder Änderung auf, die jetzt unterwegs ist und gelingt; eine hängende hält die anderen nicht auf (Issue 166). */
-export function afterPendingChanges(done: () => void) {
-  const before = changedAt;
-  for (const answer of changing) void answer.then(() => before !== changedAt && done());
 }
 
 /** Alle Spiele, in denen die angemeldete Person mitspielt (Szenario A1, A8); sortiert wird in der App. */
@@ -242,9 +227,13 @@ export async function copyGame(source: Game, id: string): Promise<ActionResult> 
   return existing.game ? null : (existing.error ?? error);
 }
 
-/** Speichert nur die geänderten Einstellungen, damit zwei Geräte sich nicht gegenseitig überschreiben (G4). */
+/**
+ * Speichert nur die geänderten Einstellungen, damit zwei Geräte sich nicht gegenseitig überschreiben (G4). Eine Ablehnung
+ * meldet der Aufrufer selbst weiter (`announceChange`): Beim Verlassen der Einstellungen sieht er ohnehin nach (`whyClosed`).
+ */
 export async function updateGame(id: string, change: Partial<GameSettings>): Promise<{ game: Game | null; error: ActionResult }> {
-  const { data, error } = await runChange(() => supabase.from('games').update(toRow(change)).eq('id', id).select(COLUMNS).single());
+  const query = () => supabase.from('games').update(toRow(change)).eq('id', id).select(COLUMNS).single();
+  const { data, error } = await runChange(query, false);
   return { game: data ? fromRow(data as GameRow) : null, error };
 }
 

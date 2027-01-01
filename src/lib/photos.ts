@@ -163,8 +163,15 @@ const LINK_MARGIN_MS = 10 * 60_000;
  */
 const links = new Map<string, { url: string; until: number }>();
 
+/**
+ * Links, deren Bild nicht geladen hat. In derselben Sekunde liefert Supabase denselben noch einmal; gemerkt, bliebe das Bild
+ * bis zu seinem Ablauf kaputt (Issue 185). Für einen sofortigen neuen Versuch taugt er trotzdem.
+ */
+const broken = new Set<string>();
+
 /** Vergisst einen Link, dessen Bild nicht geladen hat; ein neuer ist für den Browser ein neuer Versuch. */
 export function forgetLink(url: string): void {
+  broken.add(url);
   for (const [photo, link] of links) if (link.url === url) links.delete(photo);
 }
 
@@ -172,18 +179,22 @@ export function forgetLink(url: string): void {
 export async function photoLinks(photos: string[]): Promise<Map<string, string>> {
   const now = Date.now();
   const missing = photos.filter((photo) => (links.get(photo)?.until ?? 0) < now);
+  const fresh = new Map<string, string>();
   if (missing.length > 0) {
     const signed = await Promise.all(
       byBucket(missing).map(([bucket, own]) => run(() => files(bucket).createSignedUrls(own, LINK_SECONDS))),
     );
     for (const { path, signedUrl } of signed.flatMap(({ data }) => data ?? [])) {
-      if (path && signedUrl) links.set(path, { url: signedUrl, until: now + LINK_SECONDS * 1000 - LINK_MARGIN_MS });
+      if (!path || !signedUrl) continue;
+      fresh.set(path, signedUrl);
+      if (!broken.has(signedUrl)) links.set(path, { url: signedUrl, until: now + LINK_SECONDS * 1000 - LINK_MARGIN_MS });
     }
   }
   return new Map(
     photos.flatMap((photo): [string, string][] => {
       const link = links.get(photo);
-      return link && link.until >= now ? [[photo, link.url]] : [];
+      const url = fresh.get(photo) ?? (link && link.until >= now ? link.url : undefined);
+      return url ? [[photo, url]] : [];
     }),
   );
 }

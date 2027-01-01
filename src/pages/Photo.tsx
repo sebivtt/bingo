@@ -4,6 +4,7 @@ import { useOffline } from '../lib/connection';
 import { OFFLINE_EVIDENCE, PHOTO_MESSAGES } from '../lib/photoRules';
 import { forgetLink, photoLinks } from '../lib/photos';
 import { SaveButton } from './Saving';
+import { useHeldPage } from './useHeldPage';
 
 /** Stand der Links zu Fotos: `undefined` heißt, die App holt ihn noch; `null`, er ließ sich nicht holen. */
 export type LinkOf = (photo: string) => string | null | undefined;
@@ -72,6 +73,7 @@ type FullScreenProps = { title: string; className?: string; onClose: () => void;
  */
 export function FullScreen({ title, className = '', onClose, children }: FullScreenProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  useHeldPage('window');
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
