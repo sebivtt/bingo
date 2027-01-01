@@ -409,6 +409,30 @@ test.describe('G128 Tom öffnet Feld 2 wieder, bevor die Antwort da ist', () => 
     expect(await stored(gameId, 0, 1)).toEqual(['Als Erster am Lift']);
   });
 
+  test('danach kommt noch die Antwort für Feld 3: Das Fenster von Feld 2 bleibt beim Gespeicherten (Prüfung zu Issue 150, Befund 1)', async ({
+    page,
+  }) => {
+    const gameId = await openTomsGame(page, GAPS);
+    const second = await holdAnswer(page);
+    await fill(page, 2, 'Als Erster am Lift');
+    await second.sent;
+    await button(page, 'Abbrechen').click();
+    const third = await holdAnswer(page);
+    await fill(page, 3, 'Kopfstand mit Skiern');
+    await third.sent;
+    await button(page, 'Abbrechen').click();
+    await cell(page, 2).click();
+    await second.release();
+    await expect(text(page)).toHaveValue('Als Erster am Lift');
+    await third.release();
+    await expect(text(page)).toHaveValue('Als Erster am Lift');
+    await text(page).fill('Glühwein getrunken');
+    await button(page, 'Speichern').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(await stored(gameId, 0, 1)).toEqual(['Glühwein getrunken']);
+    expect(await stored(gameId, 0, 2)).toEqual(['Kopfstand mit Skiern']);
+  });
+
   test('scheitert das erste Speichern, bleibt der neue Text, und nach dem zweiten ist keine Meldung mehr da', async ({ page }) => {
     const gameId = await openTomsGame(page, GAPS);
     const answer = await holdAnswer(page, { lost: true });

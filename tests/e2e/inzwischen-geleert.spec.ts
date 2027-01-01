@@ -208,6 +208,18 @@ test.describe('am iPad steht dort inzwischen eine andere Aufgabe: Sie bleibt, un
     });
   }
 
+  test('V91 „Feld leeren“ löscht nach einem Wechsel der App nicht die Aufgabe vom iPad (Prüfung, Befund 4)', async ({ page }) => {
+    const gameId = await openTomsGame(page);
+    await cell(page, 3).click();
+    await clearOnIpad(gameId, 'Aufgabe 3');
+    await fillOnIpad(gameId);
+    await returnToApp(page);
+    await button(page, 'Feld leeren').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(cell(page, 3)).toContainText(FROM_IPAD);
+    expect(on(await stored(gameId), 0, 2).map((task) => task.text)).toEqual([FROM_IPAD]);
+  });
+
   test('V91 kommt die Antwort erst nach „Abbrechen“, steht die Meldung mit der Nummer des Felds am Brett', async ({ page }) => {
     const gameId = await openTomsGame(page);
     await edit(page, 3);
@@ -280,6 +292,31 @@ test.describe('Grenzfälle', () => {
     expect(tasks.filter((task) => task.text === TYPED)).toHaveLength(1);
   });
 
+  test('G147 beim Füllen geht nur die Antwort verloren, dann ist das Netz zurück: Das Fenster kennt seine eigene Aufgabe (Prüfung, Befund 2)', async ({
+    page,
+    context,
+  }) => {
+    const gameId = await openTomsGame(page, FULL.filter((task) => task.text !== 'Aufgabe 3'));
+    await edit(page, 3);
+    await page.route(
+      /\/rest\/v1\/tasks/,
+      async (route) => {
+        await route.fetch();
+        await context.setOffline(true);
+        await route.abort('internetdisconnected');
+      },
+      { times: 1 },
+    );
+    await button(page, 'Speichern').click();
+    await expect(dialogAlert(page)).toHaveText(OFFLINE);
+    await context.setOffline(false);
+    await expect(button(page, 'Feld leeren')).toBeVisible();
+    await expect(page.getByText('Steht schon auf Feld 3.')).toHaveCount(0);
+    await button(page, 'Speichern').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect((await stored(gameId)).filter((task) => task.text === TYPED)).toHaveLength(1);
+  });
+
   test('G148 am iPad verkleinert, die Aufgabe steht unter „Nicht mehr auf dem Brett“: dort geändert, keine zweite', async ({ page }) => {
     const gameId = await openTomsGame(page, fullBoard(4, { keyword: false }), 4);
     await edit(page, 4);
@@ -287,6 +324,18 @@ test.describe('Grenzfälle', () => {
     await button(page, 'Speichern').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(alert(page)).toHaveCount(0);
+    const tasks = await stored(gameId);
+    expect(tasks).toHaveLength(16);
+    expect(tasks.filter((task) => task.text === TYPED)).toMatchObject([{ row_index: null, column_index: null }]);
+  });
+
+  test('G148 auch nach einem Wechsel der App entsteht keine zweite (Prüfung, Befund 4)', async ({ page }) => {
+    const gameId = await openTomsGame(page, fullBoard(4, { keyword: false }), 4);
+    await edit(page, 4);
+    await resizeOnIpad(gameId, 3);
+    await returnToApp(page);
+    await button(page, 'Speichern').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     const tasks = await stored(gameId);
     expect(tasks).toHaveLength(16);
     expect(tasks.filter((task) => task.text === TYPED)).toMatchObject([{ row_index: null, column_index: null }]);
