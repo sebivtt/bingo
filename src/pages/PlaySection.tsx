@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import { fullLines } from '../lib/bingoRules';
 import { cellNumber, isFreeCell, taskAt, type Cell, type Task } from '../lib/boardRules';
@@ -341,28 +341,12 @@ function useShownCells({ game, ownerId, userId, state }: BoardProps): BoardCell[
 }
 
 /** Meldungen zu gescheitertem Hochladen (#9, G20) und Korrigieren (Issue 76, G127), wenn das Fenster des Felds schon zu ist. */
-function LateMessages({ messages, onUnread }: { messages: string[]; onUnread?: (message: string) => void }) {
-  useCarryOver(messages, onUnread);
+function LateMessages({ messages }: { messages: string[] }) {
   return messages.map((message) => (
     <p key={message} className="message" role="alert">
       {message}
     </p>
   ));
-}
-
-/** Baut sich die Seite neu auf, stehen ungelesene Meldungen danach oben im Spiel (Issue 185). */
-function useCarryOver(messages: string[], carry?: (message: string) => void) {
-  const latest = useRef({ messages, carry });
-  useEffect(() => {
-    latest.current = { messages, carry };
-  });
-  useEffect(
-    () => () => {
-      const { messages: unread, carry: pass } = latest.current;
-      if (unread.length > 0) pass?.(unread.join(' '));
-    },
-    [],
-  );
 }
 
 /**
@@ -405,7 +389,7 @@ function PlayBoard(props: BoardProps) {
           tap(cell);
         }}
       />
-      <LateMessages messages={[...photos.messages(placed, task?.id), ...failures.messages]} onUnread={props.onFailedLate} />
+      <LateMessages messages={[...photos.messages(placed, task?.id), ...failures.messages]} />
       {mode === 'play' && <Celebration count={celebrate} />}
       {open && correcting && (
         <CorrectDialog game={game} placed={placed} cell={open} {...dialogFor(open)} onClose={close} />

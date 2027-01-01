@@ -26,7 +26,7 @@ import { Eyebrow } from './Layout';
 import { OwnBoard } from './PlaySection';
 import { ProofIcons } from './ProofIcons';
 import { StartGame } from './StartGame';
-import { useClosed } from './useHeldPage';
+import { useCarryOver } from './useCarryOver';
 
 type Props = {
   game: Game;
@@ -87,7 +87,8 @@ const sameCell = (a: Cell, b: Cell) => a.row === b.row && a.column === b.column;
  * schon sehen konnte: Hinter einem offenen Fenster oder den Einstellungen steht sie verdeckt.
  */
 function useLateFailures({ size, freeCell, onFailedLate }: Board) {
-  const pageClosed = useClosed();
+  const unread = useCarryOver(onFailedLate);
+  const keyOf = (cell: Cell) => `${cell.row}-${cell.column}`;
   const [failures, setFailures] = useState<LateFailure[]>([]);
   return {
     // Ein Feld, das es nicht mehr gibt, hat auch keine Nummer mehr (Issue 185, G177).
@@ -95,14 +96,19 @@ function useLateFailures({ size, freeCell, onFailedLate }: Board) {
       .filter(({ cell, text }) => text === CELL_GONE || taskCells(size, freeCell).some((entry) => sameCell(entry, cell)))
       .map(({ cell, text }) => (text === CELL_GONE ? text : `Feld ${cellNumber(cell, size)}: ${text}`)),
     add: (cell: Cell, text: string) => {
-      if (pageClosed.current) onFailedLate?.(`Feld ${cellNumber(cell, size)}: ${text}`);
+      unread.add(keyOf(cell), `Feld ${cellNumber(cell, size)}: ${text}`);
       setFailures((current) => [...current.filter((entry) => !sameCell(entry.cell, cell)), { cell, text, seen: false }]);
     },
     /** Jemand tippt auf das Brett; was dort steht, war also zu sehen. */
-    seen: () => setFailures((current) => current.map((entry) => ({ ...entry, seen: true }))),
+    seen: () => {
+      unread.remove();
+      setFailures((current) => current.map((entry) => ({ ...entry, seen: true })));
+    },
     /** Eine Änderung ist gelungen, bei `cell` an diesem Feld. */
-    succeeded: (cell?: Cell) =>
-      setFailures((current) => current.filter((entry) => !entry.seen && !(cell && sameCell(entry.cell, cell)))),
+    succeeded: (cell?: Cell) => {
+      if (cell) unread.remove(keyOf(cell));
+      setFailures((current) => current.filter((entry) => !entry.seen && !(cell && sameCell(entry.cell, cell))));
+    },
   };
 }
 
