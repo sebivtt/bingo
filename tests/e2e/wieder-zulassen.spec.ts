@@ -159,4 +159,17 @@ test.describe('G145 Carla ist inzwischen beigetreten: Sie erscheint in der Liste
     await expect(entry(page, 'Mitspieler', 'Carla')).toBeVisible();
     await expect(entry(page, 'Entfernt', 'Ben')).toHaveCount(0);
   });
+
+  test('und bleibt dort, wenn eine ältere Liste ohne sie erst danach ankommt', async ({ page }) => {
+    const { gameId } = await openTomsSettings(page);
+    const returnToApp = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const lists = await holdLists(page);
+    await returnToApp();
+    await lists.bothRead();
+    await carlaJoins(gameId);
+    await returnToApp();
+    await expect(entry(page, 'Mitspieler', 'Carla')).toBeVisible();
+    await lists.release();
+    await expect(entry(page, 'Mitspieler', 'Carla')).toBeVisible();
+  });
 });
