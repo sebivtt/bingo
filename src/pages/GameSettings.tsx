@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { canEnd, isProvisional } from '../lib/bingoRules';
 import { canCopy } from '../lib/copyRules';
 import { MESSAGES } from '../lib/auth';
-import { deleteGame, lookUpGame, updateGame, whyClosed } from '../lib/games';
+import { deleteGame, isGone, lookUpGame, updateGame, whyClosed } from '../lib/games';
 import {
   GAME_MESSAGES,
   checkTitle,
@@ -236,7 +236,8 @@ function pick(game: Game, change: Partial<GameSettings>): Partial<GameSettings> 
  * Ob die Einstellungen offen sind. Sie beginnen oben; `close` führt an die Stelle im Spiel zurück, an der man war. Lässt
  * sich Eingetipptes nicht speichern, bleiben sie mit der Meldung offen (G92, G93), auch wenn man auf eine Mitteilung
  * getippt hat; dorthin geht es dann mit dem nächsten gelungenen „Zurück“ (G96). Ist das Spiel vorbei, gehen sie zu, und
- * `onFoundOver` sagt es im Spiel (Issue 79, S123). Gibt es das Spiel nicht mehr, führt `onFoundGone` hinaus (Issue 152).
+ * `onFoundOver` sagt es im Spiel (Issue 79, S123). Gibt es das Spiel nicht mehr, führt `onFoundGone` hinaus (Issue 152),
+ * auch wenn nichts ungespeichert war; dann erst, sobald die Datenbank das nach dem Schließen sagt (Issue 171).
  */
 export function useSettingsPage(
   gameId: string,
@@ -288,6 +289,8 @@ export function useSettingsPage(
       onFoundOver();
     }
     setOpen(false);
+    // Im Hintergrund, damit „Zurück“ nie aufs Netz wartet. Wer inzwischen woanders ist, bleibt dort (Issue 78).
+    void isGone(gameId).then((isMissing) => isMissing && onFoundGone());
   }
   // Bei jedem Zeichnen neu, damit es das zuletzt Getippte kennt.
   useEffect(() => {

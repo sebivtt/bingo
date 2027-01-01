@@ -1,18 +1,32 @@
-// Tom löscht das Spiel auf dem iPad, während am Handy in den Einstellungen etwas ungespeichert ist (Issue #152, Szenarien
-// S150, S151, V93, G150–G152), in iPhone-Größe mit WebKit gegen die lokale Supabase. Tom, alle Adressen und Aufgaben sind
-// erfunden.
+// Tom löscht das Spiel auf dem iPad, während am Handy die Einstellungen offen sind: mit etwas Ungespeichertem (Issue #152,
+// Szenarien S150, S151, V93, G150–G152) und ohne (Issue #171, Szenarien S159, S160, V98, G165, G166), in iPhone-Größe mit
+// WebKit gegen die lokale Supabase. Tom, alle Adressen und Aufgaben sind erfunden.
 import { expect, test, type Page } from '@playwright/test';
-import { addTasks, adminClient, createAccount, createGameFor, fullBoard, latestMail, uniqueEmail } from '../support/local-supabase';
-import { openSettings } from '../support/settings';
+import { SETTING_LABELS } from '../../src/lib/gameRules';
+import { INVITE_MESSAGES } from '../../src/lib/inviteRules';
+import { PATIENCE_MS } from '../../src/lib/savedRules';
+import {
+  addPlayer,
+  addTasks,
+  adminClient,
+  createAccount,
+  createGameFor,
+  fullBoard,
+  latestMail,
+  signedInClient,
+  uniqueEmail,
+} from '../support/local-supabase';
+import { openSettings, settingsButton } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
 const FAILED = 'Das hat nicht geklappt. Versuch es gleich noch einmal.';
 
-/** Toms Spiel in Vorbereitung; er hat die Einstellungen offen. */
-async function openToms(page: Page) {
+/** Toms Spiel in Vorbereitung; er hat die Einstellungen offen. Mit `creatorId` gehört es jemand anderem, und er spielt mit. */
+async function openToms(page: Page, creatorId?: string) {
   const email = uniqueEmail('tom');
   const tomId = await createAccount(email, 'Tom');
-  const gameId = await createGameFor(tomId, { size: 3 });
+  const gameId = await createGameFor(creatorId ?? tomId, { size: 3 });
+  if (creatorId) await addPlayer(gameId, tomId);
   await addTasks(gameId, fullBoard(3, { keyword: false }));
   await page.goto('/');
   await page.getByLabel('Deine Mail-Adresse').fill(email);
@@ -175,5 +189,144 @@ test.describe('ohne Netz oder mit gescheitertem Speichern', () => {
     await page.unroute(/\/rest\/v1\/games/);
     await back(page).click();
     await expectHomeWithoutGame(page);
+  });
+});
+
+/** Hält Antworten auf Fragen nach diesem Spiel fest, bis `release` sie freigibt; gelesen ist da schon. */
+async function holdLookUps(page: Page, gameId: string) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let read = 0;
+  await page.route(new RegExp(`/rest/v1/games.*${gameId}`), async (route) => {
+    const response = await route.fetch();
+    read += 1;
+    await released;
+    await route.fulfill({ response });
+  });
+  return { lookedUp: () => expect.poll(() => read).toBeGreaterThan(0), release: () => release() };
+}
+
+/** Das Spiel in Vorbereitung steht da, nicht mehr die Einstellungen; `timeout` begrenzt, wie lange „Zurück“ dauern darf. */
+async function expectGame(page: Page, timeout?: number) {
+  await expect(settingsButton(page)).toBeVisible({ timeout });
+  await expect(heading(page, 'Skiurlaub 2027')).toBeVisible({ timeout });
+}
+
+/** Der Hinweis oben, dass das Netz fehlt (#40). */
+const offlineNotice = (page: Page) => page.getByText(/^Ohne Netz · /).filter({ visible: true });
+
+test.describe('nichts ist ungespeichert (Issue #171)', () => {
+  // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
+  test.use({ serviceWorkers: 'block' });
+
+  test('S159 nichts geändert, das Spiel ist gelöscht: Ein „Zurück“ führt zu „Meine Spiele“', async ({ page }) => {
+    const { gameId } = await openToms(page);
+    await deleteOnIpad(gameId);
+    await back(page).click();
+    await expectHomeWithoutGame(page);
+  });
+
+  test('S160 ein Schalter ist wegen des gelöschten Spiels zurückgesprungen: Ein „Zurück“ führt zu „Meine Spiele“', async ({ page }) => {
+    const { gameId } = await openToms(page);
+    await deleteOnIpad(gameId);
+    const toggle = page.getByLabel(SETTING_LABELS.shufflePerPlayer);
+    const before = await toggle.isChecked();
+    await toggle.click();
+    await expect(page.locator('#settings-message')).toContainText(FAILED);
+    await expect(toggle).toBeChecked({ checked: before });
+    await back(page).click();
+    await expectHomeWithoutGame(page);
+  });
+
+  test('S160 nach der Meldung steht der alte Titel wieder da: Ein „Zurück“ führt zu „Meine Spiele“', async ({ page }) => {
+    const { gameId } = await openToms(page);
+    await deleteOnIpad(gameId);
+    const title = page.getByLabel('Titel');
+    await title.fill('Skiurlaub 2028');
+    await title.blur();
+    await expect(page.locator('#title-message')).toContainText(FAILED);
+    await title.fill('Skiurlaub 2027');
+    await back(page).click();
+    await expectHomeWithoutGame(page);
+  });
+
+  test('Ben hat Tom inzwischen entfernt: Ein „Zurück“ führt zu „Meine Spiele“, und dort steht es', async ({ page }) => {
+    const email = uniqueEmail('ben');
+    const { gameId, tomId } = await openToms(page, await createAccount(email, 'Ben'));
+    const { error } = await (await signedInClient(email)).rpc('remove_player', { game: gameId, player: tomId });
+    expect(error).toBeNull();
+    await back(page).click();
+    await expect(page.getByRole('heading', { name: 'Hallo Tom', exact: true })).toBeVisible();
+    await expect(alert(page)).toContainText(INVITE_MESSAGES.removed);
+    await expect(page.getByRole('button', { name: /^Skiurlaub 2027/ })).toHaveCount(0);
+  });
+
+  test('V98 das Spiel gibt es noch: Tom bleibt im Spiel, ohne Meldung', async ({ page }) => {
+    const { gameId } = await openToms(page);
+    const { lookedUp, release } = await holdLookUps(page, gameId);
+    await back(page).click();
+    await lookedUp();
+    release();
+    // So lange hätte ein falscher Wechsel zu „Meine Spiele“ Zeit.
+    await page.waitForTimeout(1000);
+    await expectGame(page);
+    await expect(alert(page)).toHaveCount(0);
+  });
+
+  test('V98 das Nachsehen scheitert mit einem Fehler: Tom bleibt im Spiel, ohne Meldung', async ({ page }) => {
+    const { gameId } = await openToms(page);
+    let asked = 0;
+    await page.route(new RegExp(`/rest/v1/games.*${gameId}`), (route) => {
+      asked += 1;
+      return route.fulfill({ status: 400, json: { message: 'erfundener Fehler' } });
+    });
+    await back(page).click();
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    await page.waitForTimeout(1000);
+    await expectGame(page);
+    await expect(alert(page)).toHaveCount(0);
+  });
+
+  test('G165 kein Netz: „Zurück“ geht sofort, das Spiel bleibt stehen', async ({ page, context }) => {
+    const { gameId } = await openToms(page);
+    await deleteOnIpad(gameId);
+    await context.setOffline(true);
+    await back(page).click();
+    await expectGame(page, 1000);
+    await page.waitForTimeout(1000);
+    await expectGame(page);
+    await expect(alert(page)).toHaveCount(0);
+    await context.setOffline(false);
+  });
+
+  test('G165 langsames Netz: „Zurück“ geht sofort, kein Hinweis „Ohne Netz“; erst die Antwort führt hinaus', async ({ page }) => {
+    const { gameId } = await openToms(page);
+    await deleteOnIpad(gameId);
+    const { lookedUp, release } = await holdLookUps(page, gameId);
+    await back(page).click();
+    await expectGame(page, 1000);
+    await lookedUp();
+    // Länger, als die App sonst auf eine Antwort wartet (`PATIENCE_MS`).
+    await page.waitForTimeout(PATIENCE_MS + 1000);
+    await expectGame(page);
+    await expect(offlineNotice(page)).toHaveCount(0);
+    release();
+    await expectHomeWithoutGame(page);
+  });
+
+  test('G166 Tom öffnet inzwischen ein anderes Spiel: Die späte Antwort lässt ihn dort', async ({ page }) => {
+    const { gameId, tomId } = await openToms(page);
+    await createGameFor(tomId, { title: 'Osterurlaub 2027' });
+    await deleteOnIpad(gameId);
+    const { lookedUp, release } = await holdLookUps(page, gameId);
+    await back(page).click();
+    await expectGame(page);
+    await lookedUp();
+    await back(page).click();
+    await page.getByRole('button', { name: /^Osterurlaub 2027/ }).click();
+    await expect(heading(page, 'Osterurlaub 2027')).toBeVisible();
+    release();
+    await page.waitForTimeout(1000);
+    await expect(heading(page, 'Osterurlaub 2027')).toBeVisible();
   });
 });
