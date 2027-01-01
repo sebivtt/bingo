@@ -25,6 +25,7 @@ import { cameraPhoto } from '../support/photo';
 import { openProfile } from '../support/profile';
 import { closeSettings, openSettings } from '../support/settings';
 import { openTab } from '../support/tabs';
+import { tapProblems } from '../support/tap-targets';
 import { needsRecording } from '../support/video-support';
 import { fakeShareMenu } from '../support/waiting';
 
@@ -37,10 +38,14 @@ const dialog = (page: Page) => page.getByRole('dialog');
 const cell = (page: Page, number: number) => page.getByTestId('brett').filter({ visible: true }).getByRole('button', { name: new RegExp(`^Feld ${number}:`) });
 const gameEntry = (page: Page) => page.getByRole('button', { name: /^Skiurlaub 2027/ });
 
-/** Hält fest, dass auf der Seite jeder Knopf aussieht wie in der Tabelle und gut lesbar ist (S92). */
+/**
+ * Hält fest, dass auf der Seite jeder Knopf aussieht wie in der Tabelle und gut lesbar ist (S92) und dass sich alles gut
+ * antippen lässt (Issue #87, S191, G208).
+ */
 async function check(page: Page, where: string) {
   expect(await lookProblems(page), where).toEqual([]);
   expect(await contrastProblems(page), where).toEqual([]);
+  expect(await tapProblems(page), where).toEqual([]);
 }
 
 async function signIn(page: Page, email: string, name: string) {

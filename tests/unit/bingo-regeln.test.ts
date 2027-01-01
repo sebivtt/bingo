@@ -102,6 +102,17 @@ describe('Wortlaut', () => {
     );
   });
 
+  it('S188, G203 hat niemand ein Feld erledigt, gibt es keinen Sieger; das Freifeld zählt dabei nicht', () => {
+    const nobody = 'Kein Bingo – niemand hat ein Feld erledigt.';
+    expect(finalLine([standing('Anna', 1, 0, 0), standing('Ben', 1, 0, 0)], false)).toBe(nobody);
+    expect(finalLine([standing('Anna', 1, 0, 1), standing('Ben', 1, 0, 1)], true)).toBe(nobody);
+  });
+
+  it('G204 ein einziges Feld genügt für den Sieger nach Punkten', () => {
+    expect(finalLine([standing('Ben', 1, 0, 1), standing('Anna', 2, 0, 0)], false)).toBe('Kein Bingo – Sieger nach Punkten: Ben');
+    expect(finalLine([standing('Ben', 1, 0, 2), standing('Anna', 2, 0, 1)], true)).toBe('Kein Bingo – Sieger nach Punkten: Ben');
+  });
+
   it('S16 Rückfrage beim Beenden', () => {
     expect(endQuestion('Skiurlaub 2027')).toBe(
       '‚Skiurlaub 2027‘ jetzt beenden? Danach lässt sich nichts mehr abhaken.',

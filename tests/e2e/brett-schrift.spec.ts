@@ -199,6 +199,39 @@ async function expectSquareCells(page: Page, size: number, width: number, where:
   }
 }
 
+/**
+ * G199 aus #186: Was bisher ganz dastand, steht auch in größerer Schrift ganz da, ohne Trennung mitten im Wort. Verglichen
+ * wird mit demselben Feld ohne die größere Schrift (`data-grown`). Dazu, welche Felder überhaupt größer sind.
+ */
+function growthProblems(page: Page) {
+  return page.getByTestId('brett').evaluate((board) => {
+    const problems: string[] = [];
+    let grown = 0;
+    const isCut = (text: HTMLElement) => text.scrollHeight > text.clientHeight + 1;
+    for (const text of board.querySelectorAll<HTMLElement>('.cell-text')) {
+      const name = `„${text.textContent!.slice(0, 20)}“`;
+      const size = parseFloat(getComputedStyle(text).fontSize);
+      const [cut, attribute] = [isCut(text), text.getAttribute('data-grown')];
+      if (size > parseFloat(getComputedStyle(document.documentElement).fontSize) + 0.01) problems.push(`${name} größer als der übrige Text`);
+      if (attribute === null) continue;
+      grown += 1;
+      // Jedes Wort steht in einer Zeile; an einem Bindestrich darf es umbrechen.
+      for (const word of text.textContent!.matchAll(/[^\s-]+/g)) {
+        const range = document.createRange();
+        range.setStart(text.firstChild!, word.index);
+        range.setEnd(text.firstChild!, word.index + word[0].length);
+        const lines = new Set([...range.getClientRects()].map((box) => Math.round(box.top)));
+        if (lines.size > 1) problems.push(`${name} mitten im Wort umgebrochen`);
+      }
+      text.removeAttribute('data-grown');
+      if (cut && !isCut(text)) problems.push(`${name} war vorher ganz zu lesen`);
+      if (size < parseFloat(getComputedStyle(text).fontSize)) problems.push(`${name} kleiner als vorher`);
+      text.setAttribute('data-grown', attribute);
+    }
+    return { problems, grown };
+  });
+}
+
 const setBaseSize = (page: Page, size: number) =>
   page.evaluate((value) => (document.documentElement.style.fontSize = `${value}px`), size);
 
@@ -217,6 +250,10 @@ async function checkAllSizes(page: Page, size: number, state: string) {
       const where = `${size}×${size} ${state}, ${width} Punkte, Grundschrift ${base}`;
       await expectSquareCells(page, size, width, where);
       problems.push(...(await textProblems(page, size >= 6)).map((problem) => `${where}: ${problem}`));
+      const growth = await growthProblems(page);
+      problems.push(...growth.problems.map((problem) => `${where}: ${problem}`));
+      // Kurze Aufgaben gibt es auf jedem Brett bis 5×5; 6×6 und 7×7 bleiben, wie sie sind (#186).
+      if (growth.grown > 0 !== size <= 5) problems.push(`${where}: ${growth.grown} Felder in größerer Schrift`);
     }
   }
   expect(problems).toEqual([]);
@@ -260,7 +297,9 @@ test('ändert sich die Textgröße bei offenem Brett, passt sich die Schrift in 
   await openFilledBoard(page, 5, fullBoard(5).map((task) => ({ ...task, text: 'SCHWIMMBAD' })));
   await setBaseSize(page, 11);
   const small = await fontSizeOf(page, 1);
-  expect(small).toBeCloseTo(11 * 0.7, 1);
+  // Seit #186 so groß, wie das Feld es erlaubt, höchstens wie der übrige Text.
+  expect(small).toBeGreaterThanOrEqual(11 * 0.7 - 0.1);
+  expect(small).toBeLessThanOrEqual(11.01);
   await setBaseSize(page, 53);
   await expect.poll(() => textProblems(page, true)).toEqual([]);
   await setBaseSize(page, 11);
@@ -272,7 +311,8 @@ test('G3 Handy quer und iPad: Die Schrift wird höchstens so groß, wie die Text
   await setBaseSize(page, 17);
   for (const viewport of [{ width: 844, height: 390 }, { width: 1024, height: 1366 }]) {
     await page.setViewportSize(viewport);
-    expect(await fontSizeOf(page, 1)).toBeCloseTo(17 * 0.7, 1);
+    // „Gondel“ steht seit #186 so groß da wie der übrige Text, größer nie.
+    await expect.poll(() => fontSizeOf(page, 1)).toBeCloseTo(17, 1);
     expect(await textProblems(page, false)).toEqual([]);
   }
 });

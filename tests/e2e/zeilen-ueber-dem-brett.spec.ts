@@ -74,9 +74,9 @@ async function confirmAs({ people }: Game, name: Name, request: string) {
   if (error) throw error;
 }
 
-/** Hakt für jemanden die unterste Reihe ab, als wäre es gerade angekommen; das ist ein Bingo. */
-async function bingoFor({ gameId, people }: Game, name: Name) {
-  const texts = [21, 22, 23, 24, 25].map((number) => `Aufgabe ${number}`);
+/** Hakt für jemanden Felder ab, als wäre es gerade angekommen. */
+async function checkFor({ gameId, people }: Game, name: Name, numbers: number[]) {
+  const texts = numbers.map((number) => `Aufgabe ${number}`);
   const { data } = await adminClient().from('tasks').select('id').eq('game_id', gameId).in('text', texts);
   const now = new Date().toISOString();
   const { error } = await adminClient()
@@ -86,6 +86,9 @@ async function bingoFor({ gameId, people }: Game, name: Name) {
     .in('task_id', (data as { id: string }[]).map((row) => row.id));
   if (error) throw error;
 }
+
+/** Die unterste Reihe; das ist ein Bingo. */
+const bingoFor = (game: Game, name: Name) => checkFor(game, name, [21, 22, 23, 24, 25]);
 
 async function openGame(page: Page) {
   await entry(page).click();
@@ -255,6 +258,8 @@ test.describe('beide Zeilen', () => {
       await ask(game, 'Anna', 1);
       await ask(game, 'Ben', 2);
       await bingoFor(game, 'Tom');
+      // Mit dem ersten eigenen Feld ist die Spielregel weg, die sonst darüber steht (#186).
+      await checkFor(game, 'Carla', [20]);
       const { error } = await adminClient().from('profiles').update({ display_name: winner }).eq('id', game.people.Tom.id);
       expect(error).toBeNull();
       await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);

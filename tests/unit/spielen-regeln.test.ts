@@ -8,9 +8,11 @@ import {
   canCheckHere,
   doneLabel,
   endDatePassed,
+  hasBegun,
   isConfirmed,
   parkedNotice,
   placeOnBoard,
+  signsHint,
   startQuestion,
   uncheckQuestion,
   type BoardCell,
@@ -56,6 +58,28 @@ describe('Wortlaut', () => {
       alreadyDone: 'Das Feld ist schon erledigt.',
       freeCell: 'Freifeld – von Anfang an erledigt.',
     });
+  });
+});
+
+describe('Spielregel über dem Brett (#186)', () => {
+  const proofs = (...types: Task['proofTypes'][]) => types.map((proofTypes, index) => ({ ...task(`${index}`, 0, index), proofTypes }));
+
+  it('G200 der Satz zu den Zeichen nennt nur, was vorkommt, immer in derselben Reihenfolge', () => {
+    const start = 'Die Zeichen in den Feldern zeigen, was als Nachweis zählt: ';
+    expect(signsHint(proofs(['confirmation'], ['video'], ['none'], ['photo', 'confirmation']))).toBe(`${start}Foto, Video oder Bestätigung.`);
+    expect(signsHint(proofs(['confirmation'], ['photo']))).toBe(`${start}Foto oder Bestätigung.`);
+    expect(signsHint(proofs(['photo'], ['none']))).toBe(`${start}Foto.`);
+    expect(signsHint(proofs(['none'], ['none']))).toBeNull();
+  });
+
+  it('S187, G201 angefangen hat, wer ein Feld erledigt hat oder auf Bestätigung oder Netz wartet', () => {
+    const open = cellOf('a', 0, 0);
+    const request = (status: 'open' | 'rejected') => ({ ...open, confirmation: { requestId: 'r', status } }) as BoardCell;
+    expect(hasBegun([open, open])).toBe(false);
+    expect(hasBegun([open, cellOf('b', 0, 1, '2027-03-05T09:00:00Z')])).toBe(true);
+    expect(hasBegun([open, request('open')])).toBe(true);
+    expect(hasBegun([open, request('rejected')])).toBe(false);
+    expect(hasBegun([{ ...open, waiting: { kind: 'request' } } as BoardCell])).toBe(true);
   });
 });
 
