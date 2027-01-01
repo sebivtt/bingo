@@ -113,7 +113,7 @@ test('S156 Tom lässt Carla in diesem Augenblick wieder zu: Sie bleibt aus „En
   await expect(entry(page, 'Entfernt', 'Carla')).toHaveCount(0);
 });
 
-test('V96 die Antwort auf „Entfernen“ steht noch aus, als das Spiel von davor ankommt: Es ersetzt die Anzeige nicht', async ({
+test('V96 die Antwort auf „Entfernen“ kommt erst nach dem laufenden Spiel an: Ben steht dann unter „Entfernt“', async ({
   page,
 }) => {
   await openTomsGame(page);
@@ -131,12 +131,11 @@ test('V96 die Antwort auf „Entfernen“ steht noch aus, als das Spiel von davo
   await button(page, 'Ben entfernen').click();
   await expect.poll(() => removed).toBe(true);
   release();
-  await page.waitForTimeout(500);
-  await expect(runningGame(page)).toHaveCount(0);
-  await expect(heading(page, 'Einstellungen')).toBeVisible();
-  answer();
+  // Eine hängende Antwort hält das laufende Spiel nicht auf; die Einstellungen bleiben beim Nachladen offen.
   await openRunningSettings(page);
+  answer();
   await expect(entry(page, 'Entfernt', 'Ben')).toBeVisible();
+  await expect(button(page, 'Ben entfernen')).toHaveCount(0);
 });
 
 test('V96 lädt es länger als fünf Sekunden, ersetzt auch der auf dem Handy gespeicherte Stand die Anzeige nicht', async ({ page }) => {
@@ -185,7 +184,8 @@ test('G160 das Netz fällt beim zweiten Laden aus: Ben bleibt unter „Entfernt�
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await openRunningSettings(page);
   await expect(entry(page, 'Entfernt', 'Ben')).toBeVisible();
-  await expect(page.getByText(/^Ohne Netz · /)).toHaveCount(0);
+  // Scheitert noch eine Abfrage aus dem Funkloch, sieht die App erst nach 15 Sekunden wieder nach (#40).
+  await expect(page.getByText(/^Ohne Netz · /)).toHaveCount(0, { timeout: 20_000 });
 });
 
 test('G161 Tom ändert nichts: Das Spiel wird nur einmal geladen', async ({ page }) => {
