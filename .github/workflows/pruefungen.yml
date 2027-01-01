@@ -51,13 +51,7 @@ jobs:
       - name: WebKit und Chromium für Playwright
         run: npx playwright install --with-deps webkit chromium
       - name: Rauchtests mit WebKit in iPhone-Größe, Kernabläufe auch mit Chromium
-        run: |
-          if [ ${{ matrix.teil }} -gt 2 ]; then
-            git fetch --depth=1 origin c69b223eb1f48c84e09dd36237eea0b92caecbee
-            git checkout FETCH_HEAD -- tests/e2e/funkloch.spec.ts
-            echo "ALTER Test"
-          else echo "NEUER Test"; fi
-          npx playwright test funkloch.spec.ts -g "dasselbe nach dem Flugmodus" --repeat-each=20 --workers=4 --retries=0 --timeout=25000
+        run: npm run test:e2e -- --shard=${{ matrix.teil }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
