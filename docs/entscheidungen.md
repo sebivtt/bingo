@@ -913,3 +913,13 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 3. **Öffnet man dasselbe Feld wieder, bevor die Antwort da ist, wartet „Speichern“ auf sie;** tippen kann man schon. Sonst könnte die ältere Eingabe die neuere überholen. Was man dort nicht angefasst hat, zeigt danach den gespeicherten Stand.
 4. **Tauschen, „Zurückholen“ und „Spiel starten“ warten, solange noch ein Feld gespeichert wird.** Sonst könnte eine ältere Eingabe eine neuere überholen, oder das Spiel liefe mit dem alten Text, ohne dass man es erfährt. Andere Felder füllen geht weiter.
 5. **Befunde der unabhängigen Prüfung,** keiner „hoch“, alle behoben: M1 und M2 (mittel): Nr. 4 galt noch nicht. G1 (gering): „Zurückholen“ nahm eine sichtbare Meldung nicht weg. G2 (gering): nach dem Start ein Haken auch nicht. G3 (gering): Eine späte Antwort beim Leeren konnte eine neuere Meldung zum Tauschen löschen.
+
+## 2027-01-01 Namenslisten bei großer Schrift (#85)
+
+Für NFA-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #85.
+
+### Von der KI entschieden
+
+1. **In der Rangliste steht der Name bei großer Schrift unter dem Platz,** über die ganze Breite. Daneben blieb auf dem iPhone SE so wenig Raum, dass Namen zu Säulen aus zwei, drei Buchstaben wurden.
+2. **An „Mitspieler“ und „Entfernt“ ändert sich nichts.** Dort steht der Knopf seit #133 (Nr. 6) bei großer Schrift unter dem Namen; neu sind nur die Tests, die das absichern.
+3. **Ein einzelnes sehr langes Wort darf neben dem Knopf getrennt werden,** auch wenn es in eine eigene Zeile passte. Sonst sähe die Liste bei normaler Schrift anders aus als bisher.

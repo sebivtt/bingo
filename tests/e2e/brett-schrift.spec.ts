@@ -186,7 +186,7 @@ function textProblems(page: Page, whole: boolean) {
 
 /**
  * Alle Felder quadratisch und so groß wie vor #86; damit passt das Brett auch in die Breite. Die ganze Seite prüft
- * `gestaltung.spec.ts`: Bei der größten Schrift ragt dort noch die Mitspielerliste über (#85).
+ * `gestaltung.spec.ts`.
  */
 async function expectSquareCells(page: Page, size: number, width: number, where: string) {
   const boxes = await page.locator('[data-cell]').evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().toJSON() as DOMRect));
