@@ -17,6 +17,9 @@ const LOCAL_DB_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 /** Beim Abschließen riss die Verbindung ab: Ob die Datenbank fertig wurde, weiß hier niemand. */
 class UnclearOutcome extends Error {}
 
+/** Die Verbindung stand und riss vor dem Abschließen ab: Die Datenbank verwirft dann alles. */
+class ConnectionLost extends Error {}
+
 const amount = (accounts: number, games: number) => `${accounts} Konten, ${games} Spiele`;
 
 /** Was in der Sicherung steckt, für die Anzeige: Zeitpunkt und Anzahlen. */
@@ -110,23 +113,30 @@ async function markBingosAsAnnounced(client: pg.Client): Promise<void> {
 function reasonOf(error: unknown): string {
   if (error instanceof pg.DatabaseError && error.code === '28P01') return 'Das Passwort in der Adresse der Datenbank stimmt nicht.';
   if (error instanceof pg.DatabaseError) return `Die Datenbank meldet ${error.code ?? 'einen Fehler'}${error.table ? ` bei ${error.table}` : ''}.`;
+  if (error instanceof ConnectionLost) return 'Die Verbindung zur Datenbank riss ab.';
   if (error instanceof Error && 'code' in error) return `Keine Verbindung zur Datenbank (${String(error.code)}).`;
-  // So meldet das Paket `pg` einen Abbruch.
-  if (error instanceof Error && error.message.startsWith('Connection terminated')) return 'Die Verbindung zur Datenbank riss ab.';
+  // So meldet das Paket `pg`, dass die Gegenseite schon beim Aufbau aufgelegt hat.
+  if (error instanceof Error && error.message.startsWith('Connection terminated')) return 'Keine Verbindung zur Datenbank (beim Aufbau abgebrochen).';
   return error instanceof Error ? error.message : 'Unbekannter Fehler.';
 }
 
-async function restore(client: pg.Client, backup: Backup, replace: boolean): Promise<void> {
-  await client.query('begin');
+/**
+ * Spielt alles in einer Transaktion zurück. `isCutOff` sagt, ob die Verbindung abgerissen ist: Wie das System einen Abriss
+ * meldet, hängt davon ab, wie viel gerade unterwegs war (#164).
+ */
+async function restore(client: pg.Client, backup: Backup, replace: boolean, isCutOff: () => boolean): Promise<void> {
   try {
+    await client.query('begin');
     await checkVersion(client, backup);
     await makeRoom(client, backup, replace);
     await restoreAccounts(client, backup.accounts);
     for (const [table, rows] of Object.entries(backup.tables)) await restoreTable(client, qualified(table), rows);
     if (!('announced_bingos' in backup.tables)) await markBingosAsAnnounced(client);
   } catch (error) {
+    // Vor dem Zurückrollen festhalten: Reißt die Verbindung erst dabei ab, bleibt der eigentliche Grund der wichtigere.
+    const reason = isCutOff() && !(error instanceof pg.DatabaseError) ? new ConnectionLost() : error;
     await client.query('rollback').catch(() => undefined);
-    throw error;
+    throw reason;
   }
   await client.query('commit').catch((error: unknown) => {
     // Hat die Datenbank selbst abgelehnt, ist alles beim Alten; ohne Antwort ist es offen.
@@ -146,10 +156,13 @@ async function main(): Promise<void> {
   // Zusätze hinter „?“ würden die Prüfung des Zertifikats verstellen.
   const client = new pg.Client({ connectionString: url.split('?')[0], ssl: isLocal(url) ? false : { ca } });
   // Reißt die Verbindung ab, scheitert der laufende Befehl; ohne diese Zeile stürzte das Programm ohne Auskunft ab.
-  client.on('error', () => undefined);
+  let cutOff = false;
+  client.on('error', () => {
+    cutOff = true;
+  });
   await client.connect();
   try {
-    await restore(client, backup, args.includes('--ersetzen'));
+    await restore(client, backup, args.includes('--ersetzen'), () => cutOff);
   } finally {
     await client.end();
   }
