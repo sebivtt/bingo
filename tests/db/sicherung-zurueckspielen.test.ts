@@ -106,6 +106,13 @@ function variant(name: string, change: Partial<Backup>) {
   return path;
 }
 
+/** Eine Sicherung mit so vielen Konten, dass sie beim Abriss noch nicht ganz verschickt ist (#164). */
+function largeBackup() {
+  const more = Array.from({ length: 20_000 }, (_, index) => ({ id: randomUUID(), email: `viele-${index}@example.org`, confirmed: true }));
+  const accounts = [...backup.accounts, ...more];
+  return { path: variant('gross.json.gz', { accounts }), accounts: accounts.length };
+}
+
 const counts = async () =>
   (await target.query('select (select count(*)::int from auth.users) as accounts, (select count(*)::int from public.games) as games')).rows[0] as { accounts: number; games: number };
 
@@ -191,6 +198,31 @@ describe('abgelehnt, ohne etwas zu ändern', () => {
     expect(run.output).toContain('nichts geändert. Die Verbindung');
     expect(run.output).not.toContain('Unhandled');
     expect(await counts()).toEqual({ accounts: 0, games: 0 });
+  });
+
+  it('G156, V95 (#164) auch bei einer großen Sicherung heißt ein Abriss mittendrin Abriss, und kein Teil davon bleibt', async () => {
+    const run = await restoreCutAt('insert into auth.identities', [largeBackup().path]);
+    expect(run.exitCode).toBe(1);
+    expect(run.output).toBe('Nicht zurückgespielt, an der Datenbank ist nichts geändert. Die Verbindung zur Datenbank riss ab.\n');
+    expect(await counts()).toEqual({ accounts: 0, games: 0 });
+  });
+
+  it('G156 (#164) dasselbe, wenn die Verbindung gleich beim ersten Befehl abreißt', async () => {
+    const run = await restoreCutAt('begin', [file]);
+    expect(run.output).toContain('nichts geändert. Die Verbindung zur Datenbank riss ab.');
+    expect(await counts()).toEqual({ accounts: 0, games: 0 });
+  });
+
+  it('G157 (#164) kommt die Verbindung gar nicht erst zustande, steht das da', async () => {
+    const url = new URL(empty.DB_URL);
+    url.port = '1';
+    const off = restore([file], url.href);
+    expect(off.exitCode).toBe(1);
+    expect(off.output).toContain('nichts geändert. Keine Verbindung zur Datenbank (ECONNREFUSED).');
+    // Auch wenn die Gegenseite zwar abnimmt, aber noch vor der Anmeldung auflegt: Da stand die Verbindung noch nie.
+    const hungUp = await restoreCutAt('client_encoding', [file]);
+    expect(hungUp.exitCode).toBe(1);
+    expect(hungUp.output).toContain('nichts geändert. Keine Verbindung zur Datenbank (');
   });
 
   it('scheitert ein Teil, bleibt die Datenbank ganz, wie sie war', async () => {
@@ -284,6 +316,18 @@ describe('eine Datenbank, in der schon etwas steht', () => {
     const { rows } = await target.query('select count(*)::int as count from public.tasks where game_id = $1', [gameId]);
     expect(rows[0].count).toBeGreaterThan(210);
     expect((await counts()).games).toBe(tables.games.length);
+  });
+
+  it('S154, V95 (#164) eine große Sicherung kommt ganz zurück; reißt sie vorher mittendrin ab, bleibt alles, was da war', async () => {
+    const before = await counts();
+    const large = largeBackup();
+    const cut = await restoreCutAt('insert into auth.identities', [large.path, '--ersetzen']);
+    expect(cut.output).toContain('nichts geändert. Die Verbindung zur Datenbank riss ab.');
+    expect(await counts()).toEqual(before);
+    const run = restore([large.path, '--ersetzen']);
+    expect(run.exitCode, run.output).toBe(0);
+    expect(run.output).toMatch(new RegExp(`^Zurückgespielt: Stand vom .+, ${large.accounts} Konten, ${backup.tables.games!.length} Spiele\\.\n$`));
+    expect(await counts()).toEqual({ accounts: large.accounts, games: backup.tables.games!.length });
   });
 
   it('reißt die Verbindung ganz am Ende ab, behauptet das Programm nicht, es sei nichts geändert (Prüfung, Befund 1)', async () => {
