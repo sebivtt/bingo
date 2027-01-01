@@ -1069,3 +1069,14 @@ Von Sebastian angeregt (Chat, 01.01.2027, Wortlaut im Issue #182). Reine Technik
 3. **Playwright verteilt die Testdateien selbst.** Verworfen: eine eigene Liste je Teil, denn dort ließe sich eine neue Testdatei vergessen.
 4. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Ein schon bekannter wackliger Test (#140, F10) machte seit der Aufteilung die meisten Läufe rot; siehe Nr. 5. G1 (gering): Ein später ergänzter Teil hätte im Gesamtergebnis vergessen werden können. G2 (gering): Die Tests bemerkten einen Filter oder eine Bedingung nicht, die Prüfungen weglassen. G3 (gering): Die Anleitung „Prüfungen rot“ führte zuerst zum falschen Eintrag. G1 bis G3 behoben.
 5. **Dieser eine Test ist hier mit korrigiert, der Rest von #140 nicht.** Er wollte nach dem Flugmodus „Nochmal versuchen“ antippen, während die App sich schon selbst wieder verband und der Knopf verschwand. Jetzt zählt nur, dass die Meldung in 3 Sekunden weg ist. Erholt sich die App nicht, bleibt der Test rot.
+
+## 2027-01-01 Wacklige Tests (#140, #178)
+
+Reine Testtechnik; an der App ändert sich nichts. Klärung in den Issues, Messwerte im Pull Request.
+
+### Von der KI entschieden
+
+1. **Tests warten auf das Ereignis, nicht eine feste Zeit,** z. B. bis eine Anfrage wirklich an der Sperre der Datenbank wartet. Eine zu kurze Pause macht einen Test rot oder, schlimmer, er prüft unbemerkt nichts mehr.
+2. **Die zweite Datenbank des Probelaufs nutzt die Anschlüsse 243xx statt 553xx.** Verworfen: ein zweiter Versuch, denn er verdeckt die Ursache nur.
+3. **Ein Foto nach dem Spielende hat jetzt zwei Tests,** einen in und einen nach der Nachfrist. Bisher hing es von der Uhrzeit des Laufs ab, welcher Fall geprüft wurde.
+4. **Der Rauchtest G42 (#140, F11) bleibt, wie er ist.** Beim Nachstellen zeigte sich eine Lücke in der App; sie hat ein eigenes Issue (#188).
