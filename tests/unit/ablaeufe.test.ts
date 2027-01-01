@@ -74,12 +74,12 @@ function checkJobs(): Map<string, string> {
   return new Map(jobs.split(/^(?= {2}\w[\w-]*:$)/m).map((job) => [/^ {2}([\w-]+):/.exec(job)?.[1] ?? '', job]));
 }
 
-/** Führt den Schritt aus, der das Gesamtergebnis bildet, mit diesen Ergebnissen der beiden Teile. */
-function overallResult(CHECKS: string, SMOKE_TESTS: string) {
+/** Führt den Schritt aus, der das Gesamtergebnis bildet, mit diesen Ergebnissen der Teile. */
+function overallResult(...results: string[]) {
   const script = /run: \|\n([\s\S]*)$/.exec(checkJobs().get('pruefen') ?? '')?.[1];
   expect(script, 'das Gesamtergebnis hat einen Schritt').toBeTruthy();
   // `bash -e` wie auf GitHub.
-  return spawnSync('bash', ['-e', '-c', script!], { encoding: 'utf8', env: { PATH: process.env.PATH, CHECKS, SMOKE_TESTS } }).status;
+  return spawnSync('bash', ['-e', '-c', script!], { encoding: 'utf8', env: { PATH: process.env.PATH, RESULTS: results.join(' ') } }).status;
 }
 
 describe('Prüfungen laufen gleichzeitig in Teilen', () => {
@@ -90,18 +90,21 @@ describe('Prüfungen laufen gleichzeitig in Teilen', () => {
     expect(needs.sort()).toEqual([...jobs.keys()].filter((name) => name !== 'pruefen').sort());
     // Ohne das gälte „pruefen“ nach einem roten Teil als übersprungen, und das zählt auf GitHub wie grün.
     expect(overall).toMatch(/^ {4}if: always\(\)$/m);
-    expect(overall).toContain('CHECKS: ${{ needs.grundpruefungen.result }}');
-    expect(overall).toContain('SMOKE_TESTS: ${{ needs.rauchtests.result }}');
+    // Alle Ergebnisse auf einmal, damit ein später ergänzter Teil nicht vergessen wird.
+    expect(overall).toContain("RESULTS: ${{ join(needs.*.result, ' ') }}");
     // Ein eigener Anzeigename würde die Pflichtprüfung umbenennen.
     expect(overall).not.toMatch(/^ {4}name:/m);
   });
 
   it('„pruefen“ ist nur grün, wenn alle Teile grün sind', () => {
     expect(overallResult('success', 'success')).toBe(0);
+    expect(overallResult('success', 'success', 'success')).toBe(0);
     for (const result of ['failure', 'cancelled', 'skipped', '']) {
-      expect(overallResult(result, 'success'), `Grundprüfungen: „${result}“`).toBe(1);
-      expect(overallResult('success', result), `Rauchtests: „${result}“`).toBe(1);
+      expect(overallResult(result, 'success'), `erster Teil: „${result}“`).toBe(1);
+      expect(overallResult('success', result), `zweiter Teil: „${result}“`).toBe(1);
+      expect(overallResult('success', 'success', result), `dritter Teil: „${result}“`).toBe(1);
     }
+    expect(overallResult(), 'ohne jedes Ergebnis').toBe(1);
   });
 
   it('jeder Rauchtest läuft in genau einem Teil: Die Teile sind lückenlos gezählt, und ihre Anzahl ergibt sich daraus', () => {
@@ -109,7 +112,8 @@ describe('Prüfungen laufen gleichzeitig in Teilen', () => {
     const parts = /^ {8}teil: \[(.*)\]$/m.exec(smokeTests)?.[1]?.split(', ').map(Number) ?? [];
     expect(parts.length).toBeGreaterThan(1);
     expect(parts).toEqual(parts.map((_, index) => index + 1));
-    expect(smokeTests).toContain('--shard=${{ matrix.teil }}/${{ strategy.job-total }}');
+    // Bis zum Zeilenende: Ein Filter dahinter würde Tests weglassen.
+    expect(smokeTests).toContain('run: npm run test:e2e -- --shard=${{ matrix.teil }}/${{ strategy.job-total }}\n');
   });
 
   it('scheitert ein Teil der Rauchtests, laufen die anderen zu Ende', () => {
@@ -121,7 +125,9 @@ describe('Prüfungen laufen gleichzeitig in Teilen', () => {
     for (const command of ['npm audit --audit-level=low', 'npm run typecheck', 'npm run lint', 'npm test']) {
       expect(jobs.get('grundpruefungen')).toContain(`run: ${command}\n`);
     }
-    expect(jobs.get('rauchtests')).toContain('run: npm run test:e2e -- --shard=');
     expect([...jobs.values()].join('')).not.toContain('continue-on-error');
+    // Bedingungen würden eine Prüfung still überspringen; erlaubt sind nur der Bericht und das Gesamtergebnis.
+    const conditions = [...jobs].flatMap(([name, job]) => [...job.matchAll(/\bif: (.*)$/gm)].map((match) => `${name}: ${match[1]}`));
+    expect(conditions).toEqual(['rauchtests: failure()', 'pruefen: always()']);
   });
 });
