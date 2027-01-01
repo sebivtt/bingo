@@ -133,7 +133,8 @@ export function loadWholeGame(gameId: string, userId: string, feedAmount = FEED_
  * Supabase einzelne Teile von selbst noch einmal, und der Rest ist noch von vor dem Start.
  */
 function isMixed({ game, parts }: WholeGame, userId: string): boolean {
-  if (game.startedAt !== null) return parts.standings.length === 0 || (parts.tasks.length > 0 && parts.cells.length === 0);
+  // Nach dem Start hat jeder, der das Spiel sieht, Aufgaben, ein Brett und einen Platz in der Rangliste.
+  if (game.startedAt !== null) return [parts.tasks, parts.cells, parts.standings].some((part) => part.length === 0);
   const tasksHidden = game.creatorId !== userId && !game.tasksVisibleBeforeStart;
   return parts.cells.length > 0 || parts.standings.length > 0 || (tasksHidden && parts.tasks.length > 0);
 }

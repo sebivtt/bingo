@@ -197,7 +197,7 @@ export function useOpenCell({ tasks, setTasks, reload, size, freeCell }: Board, 
       failures.succeeded(cell);
       if (late) lateAnswers.add({ cell, task: undefined });
       if (place && isMoved(id, cell, place)) {
-        // Bis neu geladen ist, sähe sonst das falsche Feld leer aus; gelingt das nicht, ist die Aufgabe trotzdem weg (#173).
+        // Bis neu geladen ist, sähe sonst das falsche Feld leer aus; gelingt das nicht, ist die Aufgabe trotzdem weg (Issue 173).
         void reloadMoved(cell, false).then((loaded) => !loaded && remove());
         return;
       }

@@ -1,4 +1,4 @@
-// Was gerade offen oder angefangen ist und deshalb beim Nachladen stehen bleiben soll (Issues #80 und #185). Der Stand der
+// Was gerade offen oder angefangen ist und deshalb beim Nachladen stehen bleiben soll (Issues 80 und 185). Der Stand der
 // Spielseite (`gameStore.ts`) sieht hier nach, bevor er die Seite wechselt.
 
 /**

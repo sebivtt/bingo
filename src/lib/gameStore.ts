@@ -55,7 +55,7 @@ export function gameStore(gameId: string, userId: string) {
   /** Ein neuer Stand, der die Seite wechselt, sobald nichts mehr offen ist. */
   let held: Loaded | null = null;
   let goneWhileHeld = false;
-  /** Beim nächsten Wechsel gehen auch offene Einstellungen zu: nach Start und Ende von hier, Zurückkehren und Funkloch (#156, Nr. 4). */
+  /** Beim nächsten Wechsel gehen auch offene Einstellungen zu: nach Start und Ende von hier, Zurückkehren und Funkloch (Issue 156, Nr. 4). */
   let closesSettings = false;
   /** Nach Start und Ende entscheidet allein `reload`, was erscheint; was nebenher fürs Handy lädt, hält sich zurück. */
   let reloading = false;

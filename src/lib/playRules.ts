@@ -32,8 +32,6 @@ export type BoardCell = {
 /** Wortlaut aus dem Issue #6, „Beispiel“. */
 export const PLAY_MESSAGES = {
   endDatePassed: 'Das Enddatum ist schon vorbei. Wähle in den Einstellungen ein neues.',
-  /** Wie viele fehlen, sagt die App dazu, sobald sie das Brett neu geladen hat (`missingLabel`). */
-  cellsMissing: 'Es fehlen noch Aufgaben.',
   gameOver: 'Das Spiel ist vorbei.',
   alreadyDone: 'Das Feld ist schon erledigt.',
   freeCell: 'Freifeld – von Anfang an erledigt.',

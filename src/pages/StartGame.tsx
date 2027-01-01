@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { startGame } from '../lib/boards';
+import { CELLS_MISSING, startGame } from '../lib/boards';
 import type { Game } from '../lib/gameRules';
 import { PLAY_MESSAGES, endDatePassed, parkedNotice, startQuestion } from '../lib/playRules';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -42,7 +42,7 @@ export function StartGame({ game, missing, parkedCount, waiting, onStarted, onRe
     setBusy(true);
     const error = await startGame(game.id);
     // Erst das Brett, dann die Meldung: Sie nennt die Zahl der Felder, die jetzt leer sind.
-    if (error === PLAY_MESSAGES.cellsMissing) await onRefresh();
+    if (error === CELLS_MISSING) await onRefresh();
     inFlight.current = false;
     setBusy(false);
     if (!error) {
@@ -77,7 +77,7 @@ export function StartGame({ game, missing, parkedCount, waiting, onStarted, onRe
           lines={notice ? [startQuestion(game.title), notice] : [startQuestion(game.title)]}
           confirmLabel="Starten"
           busy={busy}
-          message={message === PLAY_MESSAGES.cellsMissing ? (missing ?? message) : message}
+          message={message === CELLS_MISSING ? (missing ?? message) : message}
           onConfirm={() => void start()}
           onCancel={() => {
             setAsking(false);
