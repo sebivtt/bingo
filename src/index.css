@@ -797,12 +797,14 @@ button.back {
   list-style: none;
 }
 
-/* Platz links, dahinter Name und Zahlen als ein Text, der bei langen Namen umbricht. */
+/* Platz links, dahinter Name und Zahlen als ein Text, der bei langen Namen umbricht. Bei großer Schrift steht der Name
+   unter dem Platz, und der Rand wächst nicht weiter mit; sonst würde der Name zur Buchstabensäule (Issue 85). */
 .ranking li {
   display: flex;
-  gap: var(--space-s);
+  flex-wrap: wrap;
+  column-gap: var(--space-s);
   align-items: baseline;
-  padding: var(--space-m) var(--space-s);
+  padding: var(--space-m) min(var(--space-s), 3vw);
 }
 
 .ranking li + li {
@@ -823,6 +825,7 @@ button.back {
 }
 
 .ranking-player {
+  flex: 1 1 6rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
