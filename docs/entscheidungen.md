@@ -956,3 +956,18 @@ Damit gilt wieder, was unter 2026-12-05 „Einladen und Beitreten (#36)“, Nr. 
 1. **Die Datenbank löscht Fehlversuche mit Einladungscodes alle 5 Minuten selbst,** auch wenn niemand mehr einen Code prüft. So ist jeder spätestens nach 20 Minuten weg.
 2. **Gelöscht wird weiterhin auch beim Prüfen eines Codes.** Die Sperre hängt so nicht davon ab, dass der Zeitplan läuft.
 3. **Grenze:** Schläft die Datenbank (kostenlose Stufe, `docs/betrieb.md`), läuft auch der Zeitplan nicht. Was in den letzten Minuten davor dazukam, verschwindet erst kurz nach dem Wecken.
+
+## 2027-01-01 Telefonnummern ablehnen (#96)
+
+Klärung und Szenarien im Issue #96.
+
+### Von Sebastian entschieden
+
+1. **Die Datenbank lehnt Telefonnummern bei Konten ab,** mit einer weiteren Regel in der Tabelle `auth.users` („#57, #78 und #96 bitte wie empfohlen“, 31.12.2026, Chat; Protokoll im Issue).
+
+### Von der KI entschieden
+
+1. **Dieselbe Art Regel wie bei #56 und #92** (Migration `20270101130000_reject_phone.sql`), auch für noch unbestätigte Nummern und beim Anlegen eines Kontos. Anders als bei #92 gilt sie auch für die Verwaltung mit dem geheimen Schlüssel: Bingo braucht nirgends eine Nummer.
+2. **Schon gespeicherte Nummern bleiben unberührt.** Betroffene können sich weiter anmelden, und die Nummer lässt sich entfernen.
+3. **Risiko wie bei #56 und #92:** Die Tabelle gehört Supabase; `docs/betrieb.md`, „Wenn etwas schiefgeht“, nennt den Befehl zum Abschalten.
+4. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Es wird weniger gespeichert, nicht mehr.
