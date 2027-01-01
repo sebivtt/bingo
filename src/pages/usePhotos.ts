@@ -23,8 +23,8 @@ type Options = {
   onCells: (change: (cells: BoardCell[]) => BoardCell[]) => void;
   /** Schließt die Karte dieser Aufgabe, falls sie noch offen ist. */
   onDone: (taskId: string) => void;
-  /** Der Stand hier ist veraltet (G22): neu laden. */
-  onStale: () => void;
+  /** Fremdes Brett: Der Stand hier ist veraltet (G22), neu laden; das eigene lädt von selbst (`gameStore`). */
+  onStale?: () => void;
 };
 
 /** Macht aus der Auswahl eine Datei zum Hochladen, ohne Ortsangaben; oder die Meldung, warum das nicht geht. */
@@ -34,10 +34,10 @@ async function prepare(source: EvidenceSource): Promise<EvidenceFile | { problem
   return file ? { file, ending: 'jpg', seconds: null, thumbnail: null } : { problem: PHOTO_MESSAGES.notAPhoto };
 }
 
-type SaveOptions = Pick<Options, 'gameId' | 'ownerId' | 'tasks' | 'cells' | 'send' | 'onStale'>;
+type SaveOptions = Pick<Options, 'gameId' | 'ownerId' | 'tasks' | 'cells' | 'send'>;
 
 /** Speichert ein vorbereitetes Foto oder Video zu einem eigenen Feld; `change` übernimmt ein ersetztes. */
-function useSave({ gameId, ownerId, tasks, cells, send, onStale }: SaveOptions, change: (taskId: string, fields: Partial<BoardCell>) => void) {
+function useSave({ gameId, ownerId, tasks, cells, send }: SaveOptions, change: (taskId: string, fields: Partial<BoardCell>) => void) {
   const latest = useRef(cells);
   useEffect(() => {
     latest.current = cells;
@@ -47,8 +47,7 @@ function useSave({ gameId, ownerId, tasks, cells, send, onStale }: SaveOptions, 
   async function replace(taskId: string, replaces: string, evidence: EvidenceFile, onProgress: (percent: number) => void) {
     const phoneTime = new Date().toISOString();
     const entry = { id: crypto.randomUUID(), gameId, userId: ownerId, taskId, phoneTime, evidence, replaces };
-    const { photo, seconds, checkedAt, error, refused } = await sendEvidence(entry, onProgress);
-    if (refused) onStale();
+    const { photo, seconds, checkedAt, error } = await sendEvidence(entry, onProgress);
     if (!error) change(taskId, { photo, seconds, checkedAt, removed: null, confirmation: null });
     return error;
   }
@@ -77,7 +76,7 @@ export function usePhotos({ gameId, ownerId, ended, tasks, cells, send, onCells,
     onCells((current) => current.map((cell) => (cell.taskId === taskId ? { ...cell, ...fields } : cell)));
   const setUpload = (taskId: string, upload: Upload) => setUploads((current) => ({ ...current, [taskId]: upload }));
 
-  const save = useSave({ gameId, ownerId, tasks, cells, send, onStale }, change);
+  const save = useSave({ gameId, ownerId, tasks, cells, send }, change);
 
   async function choose(cell: BoardCell, source: EvidenceSource) {
     const { taskId } = cell;
@@ -100,7 +99,7 @@ export function usePhotos({ gameId, ownerId, ended, tasks, cells, send, onCells,
   async function remove(cell: BoardCell): Promise<string | null> {
     if (!cell.photo) return null;
     const { error, refused } = await removePhoto(cell.photo);
-    if (refused) onStale();
+    if (refused) onStale?.();
     if (error) return error;
     change(cell.taskId, ended ? { photo: null, seconds: null } : { photo: null, seconds: null, checkedAt: null });
     onDone(cell.taskId);

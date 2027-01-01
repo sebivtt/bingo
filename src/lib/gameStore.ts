@@ -85,21 +85,24 @@ export function gameStore(gameId: string, userId: string) {
     return answer.error || !answer.stale || !isOpen ? answer : read();
   }
 
+  /** Ob ein neuer Stand die Seite neu aufbaut, weil das Spiel gestartet oder vorbei ist, und ob er auf etwas Offenes wartet. */
+  function switchTo(game: Game): { rebuilds: boolean; waits: boolean } {
+    const switches = partsOf !== null && !sameStatus(partsOf, game);
+    // Wusste die Seite schon vom Start, lädt sie nur ihre Teile nach.
+    const isNews = view.game !== null && !sameStatus(view.game, game);
+    const rebuilds = switches && (closesSettings || (isNews && !isHeld('settings')));
+    return { rebuilds, waits: switches && (isHeld('window') || (rebuilds && isHeld('typing'))) };
+  }
+
   /** Zeigt einen neuen Stand, außer er ist älter als der gezeigte oder etwas Offenes soll erst fertig werden. */
   function take(loaded: Loaded) {
     const { whole, from } = loaded;
     if (view.game && from <= Math.max(shownFrom, held?.from ?? 0)) return;
-    held = null;
     goneWhileHeld = false;
-    const switches = partsOf !== null && !sameStatus(partsOf, whole.game);
-    // Wusste die Seite schon vom Start, lädt sie nur ihre Teile nach.
-    const isNews = view.game !== null && !sameStatus(view.game, whole.game);
-    const rebuilds = switches && (closesSettings || (isNews && !isHeld('settings')));
-    if (switches && (isHeld('window') || (rebuilds && isHeld('typing')))) {
-      held = loaded;
-      if (from > failedFrom) set({ error: null });
-      return;
-    }
+    const { rebuilds, waits } = switchTo(whole.game);
+    held = waits ? loaded : null;
+    const error = from > failedFrom ? null : view.error;
+    if (waits) return set({ error });
     closesSettings = false;
     shownFrom = from;
     partsOf = whole.game;
@@ -110,7 +113,7 @@ export function gameStore(gameId: string, userId: string) {
       parts: { ...whole.parts, notifications: whole.parts.notifications ?? view.parts?.notifications },
       partsOutdated: false,
       screen: view.screen + (rebuilds ? 1 : 0),
-      error: from > failedFrom ? null : view.error,
+      error,
     });
   }
 

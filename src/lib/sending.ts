@@ -14,15 +14,15 @@ import { problemOf, type Problem, type WaitingEntry } from './waitingRules';
 
 /**
  * Was beim Senden herauskam. `refused`: Der Server nimmt es nicht an, auch später nicht. `failed`: Es klappte trotz Netz
- * nicht; `stale` heißt dabei, dass inzwischen etwas anderes gilt und die Anzeige neu geladen gehört.
+ * nicht.
  */
 export type Outcome =
   | { status: 'sent'; fields: SentFields }
   | { status: 'offline' }
   | { status: 'refused'; problem: Problem; error: string }
-  | { status: 'failed'; error: string; stale: boolean };
+  | { status: 'failed'; error: string };
 
-type Answer = Pick<CallResult<unknown>, 'error' | 'refused' | 'reason'>;
+type Answer = Pick<CallResult<unknown>, 'error' | 'reason'>;
 
 /** Ordnet eine Antwort ein; `null` heißt, es kam keine. */
 function outcomeOf(answer: Answer | null, fields: () => SentFields): Outcome {
@@ -30,7 +30,7 @@ function outcomeOf(answer: Answer | null, fields: () => SentFields): Outcome {
   if (!answer.error) return { status: 'sent', fields: fields() };
   const problem = problemOf(answer.reason);
   if (problem) return { status: 'refused', problem, error: answer.error };
-  return { status: 'failed', error: answer.error, stale: answer.refused };
+  return { status: 'failed', error: answer.error };
 }
 
 type Options = {

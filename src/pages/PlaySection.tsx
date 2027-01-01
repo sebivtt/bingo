@@ -6,11 +6,12 @@ import { uncheckCell } from '../lib/boards';
 import { withdrawRequest } from '../lib/confirmations';
 import { onReconnect } from '../lib/connection';
 import { gameStatus, type Game } from '../lib/gameRules';
-import { loadPlayState, type PlayState } from '../lib/lastState';
+import type { GameStore } from '../lib/gameStore';
+import { loadPlayState, type GameParts, type PlayState } from '../lib/lastState';
 import { PLAY_MESSAGES, doneLabel, isWaiting, placeOnBoard, type BoardCell } from '../lib/playRules';
 import { useQueue } from '../lib/queue';
 import { SAVED, loadOrSaved } from '../lib/saved';
-import { onSent, withFields } from '../lib/sent';
+import { withFields } from '../lib/sent';
 import { REQUEST_WAITS, withWaiting, type EntryKind } from '../lib/waitingRules';
 import { useOpenCell } from './BoardSection';
 import { CellDialog } from './CellDialog';
@@ -24,35 +25,25 @@ import { useSubmit, type Submit } from './useSubmit';
 import { CloudSign } from './Waiting';
 
 /**
- * Hält Aufgaben und Brett einer Person und lädt beides neu, wenn man in die App zurückkehrt; dazwischen gibt es keine
- * Live-Aktualisierung (Akzeptanzkriterium „Stand beim Öffnen bzw. beim Zurückkehren in die App“). Ohne `own.initial`
- * lädt es sofort (Issue 156); ein fremdes Brett (`own` ist `null`, S7) ebenso, ohne Netz den gespeicherten Stand (#40).
- * `own.onReload` lädt mit, was sonst noch vom Stand abhängt (Rangliste, #7). Kommt das Netz nach einem Funkloch zurück,
- * lädt es ebenfalls neu.
+ * Hält Aufgaben und Brett eines anderen Mitspielers (S7), ohne Netz den gespeicherten Stand (#40). Lädt beim Öffnen, beim
+ * Zurückkehren in die App und nach einem Funkloch. Das eigene Brett liest dagegen aus dem gemeinsamen Stand (Issue 185).
  */
-function usePlay(gameId: string, ownerId: string, own: { initial: PlayState | null; onReload: () => void } | null) {
-  const initial = own?.initial ?? null;
-  const isOwn = own !== null;
-  const [state, setState] = useState<PlayState | null>(initial);
+function useOtherBoard(gameId: string, ownerId: string) {
+  const [state, setState] = useState<PlayState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    const load = () => loadPlayState(gameId, ownerId);
     const reload = () => {
       if (document.visibilityState !== 'visible') return;
-      own?.onReload();
-      // Das eigene Brett liegt mit dem ganzen Spiel auf dem Handy; hier geht es nur noch um neuere Stände.
-      const show = ({ data, error: failed }: Awaited<ReturnType<typeof load>>) => {
+      void loadOrSaved(SAVED.board(gameId, ownerId), () => loadPlayState(gameId, ownerId), ({ data, error: failed }) => {
         if (!active) return;
         setError(failed);
         if (data) setState(data);
-      };
-      if (!isOwn) void loadOrSaved(SAVED.board(gameId, ownerId), load, show);
-      else void load().then(show);
+      });
     };
-    if (initial === null || attempt > 0) reload();
+    reload();
     document.addEventListener('visibilitychange', reload);
     const unsubscribe = onReconnect(reload);
     return () => {
@@ -60,20 +51,10 @@ function usePlay(gameId: string, ownerId: string, own: { initial: PlayState | nu
       unsubscribe();
       document.removeEventListener('visibilitychange', reload);
     };
-    // `initial` zählt nur beim ersten Mal; danach hält dieser Baustein den Stand selbst. `own` ändert sich bei
-    // jedem Zeichnen, tut aber immer dasselbe.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- sonst lüde jedes Zeichnen der Spielseite neu
   }, [gameId, ownerId, attempt]);
 
-  // Was hinausgegangen ist, zeigt das eigene Brett sofort, ohne auf das Neuladen zu warten (#41).
-  useEffect(() => {
-    if (!isOwn) return undefined;
-    return onSent((sentGame, taskId, fields) => {
-      if (sentGame === gameId) setState((current) => current && { ...current, cells: withFields(current.cells, taskId, fields) });
-    });
-  }, [gameId, isOwn]);
-
-  return { state, setState, error, retry: () => setAttempt((count) => count + 1) };
+  const change = (apply: (state: PlayState) => PlayState) => setState((current) => current && apply(current));
+  return { state, change, error, retry: () => setAttempt((count) => count + 1) };
 }
 
 type CellProps = {
@@ -193,15 +174,17 @@ type BoardProps = {
   /** Wer zusieht; nur auf dem eigenen Brett lässt sich abhaken (V16). */
   userId: string;
   state: PlayState;
-  setState: (change: (state: PlayState | null) => PlayState | null) => void;
-  /** Nach einem eigenen Haken oder dem Zurücknehmen; die Rangliste lädt dann neu (#7). */
-  onChanged?: () => void;
+  /** Trägt eine angenommene Änderung nach. */
+  setState: (change: (state: PlayState) => PlayState) => void;
   /** Wen man bei „Wer war dabei?“ nennen kann (#8); nur auf dem eigenen Brett. */
   witnesses?: Witness[];
   /** Fremdes Brett: wie die Person heißt (#9, S34). */
   ownerName?: string;
-  /** Der Stand hier ist veraltet, z. B. weil Carla inzwischen bestätigt hat (#8, G16): neu laden. */
-  onStale: () => void;
+  /**
+   * Fremdes Brett: Der Stand hier ist veraltet, neu laden. Das eigene lädt nach jeder Ablehnung von selbst (`gameStore`), z. B.
+   * weil Carla inzwischen bestätigt hat (#8, G16).
+   */
+  onStale?: () => void;
 };
 
 const hasEnded = (game: Game) => gameStatus(game, new Date()) === 'ended';
@@ -217,10 +200,9 @@ function cardModeOf(game: Game, ownerId: string, userId: string): CardMode {
  * bleibt sie mit der Meldung offen und nichts ändert sich (G7). Zurücknehmen geht nur mit Netz. `changed` übernimmt den
  * neuen Stand, auch nach dem Löschen eines Fotos (#9). Gilt inzwischen etwas anderes, lädt das Brett neu.
  */
-function useCheck({ setState, onChanged, onStale }: BoardProps, task: Task | undefined, send: Submit, close: () => void) {
+function useCheck({ setState }: BoardProps, task: Task | undefined, send: Submit, close: () => void) {
   const changed = (change: (cells: BoardCell[]) => BoardCell[]) => {
-    setState((current) => current && { ...current, cells: change(current.cells) });
-    onChanged?.();
+    setState((current) => ({ ...current, cells: change(current.cells) }));
   };
   const check = async (): Promise<string | null> => {
     if (!task) return null;
@@ -232,8 +214,7 @@ function useCheck({ setState, onChanged, onStale }: BoardProps, task: Task | und
   };
   const uncheck = async (): Promise<string | null> => {
     if (!task) return null;
-    const { error, refused } = await uncheckCell(task.id);
-    if (refused) onStale();
+    const { error } = await uncheckCell(task.id);
     if (error) return error;
     // Mit dem Haken geht auch die Bestätigung weg (#8, S25).
     changed((cells) => withFields(cells, task.id, { checkedAt: null, confirmation: null }));
@@ -249,7 +230,7 @@ function useCheck({ setState, onChanged, onStale }: BoardProps, task: Task | und
  * offen, und das Brett lädt neu (G16).
  */
 function useConfirming(props: BoardProps, task: Task | undefined, own: BoardCell | undefined, send: Submit, close: () => void): ConfirmationActions {
-  const { witnesses = [], setState, onStale } = props;
+  const { witnesses = [], setState } = props;
   return {
     witnesses,
     onAsk: async (witnessId) => {
@@ -262,10 +243,9 @@ function useConfirming(props: BoardProps, task: Task | undefined, own: BoardCell
     },
     onWithdraw: async () => {
       if (!own?.confirmation) return null;
-      const { error, refused } = await withdrawRequest(own.confirmation.requestId);
-      if (refused) onStale();
+      const { error } = await withdrawRequest(own.confirmation.requestId);
       if (error) return error;
-      setState((current) => current && { ...current, cells: withFields(current.cells, own.taskId, { confirmation: null }) });
+      setState((current) => ({ ...current, cells: withFields(current.cells, own.taskId, { confirmation: null }) }));
       close();
       return null;
     },
@@ -300,7 +280,7 @@ type CorrectProps = {
   placed: Task[];
   cell: Cell;
   onClose: () => void;
-} & Pick<ComponentProps<typeof CellDialog>, 'busy' | 'lateAnswer' | 'onBusy' | 'onSaved' | 'onCleared' | 'onFailed'>;
+} & Pick<ComponentProps<typeof CellDialog>, 'busy' | 'lateAnswer' | 'onBusy' | 'onSaved' | 'onUnchanged' | 'onCleared' | 'onFailed'>;
 
 /** Fenster aus #33 zum Korrigieren einer Aufgabe nach dem Start (S8); leeren und tauschen geht dann nicht mehr. */
 function CorrectDialog({ game, placed, cell, ...rest }: CorrectProps) {
@@ -374,7 +354,7 @@ function PlayBoard(props: BoardProps) {
   const { game, ownerId, userId, state, setState } = props;
   const placed = placeOnBoard(state.tasks, state.cells);
   const setTasks = (change: (tasks: Task[]) => Task[]) =>
-    setState((current) => current && { ...current, tasks: change(current.tasks) });
+    setState((current) => ({ ...current, tasks: change(current.tasks) }));
   const { open, setOpen, tap, dialogFor, failures } = useOpenCell(
     { tasks: placed, setTasks, size: game.size, freeCell: game.freeCell },
     true,
@@ -449,49 +429,31 @@ export function ReloadFailed({ message, onRetry }: { message: string; onRetry: (
   );
 }
 
-/**
- * Rangliste (#7), offene Anfragen (#8) und Verlauf (#9), soweit sie das Brett angehen: neu laden, und die Meldung, wenn das scheitert.
- */
-export type RankingSync = { refresh: () => void; error: string | null };
-
 type OwnProps = {
   game: Game;
   userId: string;
-  /** `null`: noch nicht geladen; dann lädt das Brett selbst (Issue 156). */
-  initial: PlayState | null;
-  ranking: RankingSync;
-  witnesses: Witness[];
-  /** Meldet die Felder, sooft sie sich ändern (#42). */
-  onCells: (cells: BoardCell[]) => void;
+  /** `null`: Aufgaben und Brett sind noch von vor dem Start und werden gerade geladen (Issue 156). */
+  parts: GameParts | null;
+  store: GameStore;
+  error: string | null;
 };
 
-/**
- * Das eigene Brett nach dem Start (Issue #6), im Reiter „Brett“ (Issue 132). Zeigt auch, wenn die
- * Rangliste oder die Anfragen nicht neu laden, damit ohne Netz nur eine Meldung dasteht; „Nochmal versuchen“ lädt alles.
- */
-export function OwnBoard({ game, userId, initial, ranking, witnesses, onCells }: OwnProps) {
-  const { state, setState, error, retry } = usePlay(game.id, userId, { initial, onReload: ranking.refresh });
-  const cells = state?.cells;
-  useEffect(() => {
-    if (cells) onCells(cells);
-  }, [cells, onCells]);
-  const message = error ?? ranking.error;
+/** Das eigene Brett nach dem Start (Issue #6), im Reiter „Brett“ (Issue 132). „Nochmal versuchen“ lädt die ganze Spielseite. */
+export function OwnBoard({ game, userId, parts, store, error }: OwnProps) {
   return (
     <section aria-label="Brett">
-      {state && (
+      {parts && (
         <PlayBoard
           game={game}
           ownerId={userId}
           userId={userId}
-          state={state}
-          setState={setState}
-          onChanged={ranking.refresh}
-          witnesses={witnesses}
-          onStale={retry}
+          state={parts}
+          setState={(change) => store.change((current) => ({ ...current, ...change(current) }))}
+          witnesses={parts.players.filter((player) => !player.removed && player.userId !== userId)}
         />
       )}
-      {!state && <div className="card" aria-busy={!message || undefined} />}
-      {message && <ReloadFailed message={message} onRetry={retry} />}
+      {!parts && <div className="card" aria-busy={!error || undefined} />}
+      {error && <ReloadFailed message={error} onRetry={() => void store.load()} />}
     </section>
   );
 }
@@ -503,14 +465,12 @@ type OtherProps = {
   game: Game;
   userId: string;
   player: BoardOwner;
-  /** Der Ersteller hat ein Foto entfernt (#9, S34). */
-  onChanged: () => void;
   onBack: () => void;
 };
 
 /** „Brett von Ben“ (S7): nur lesen; der Ersteller kann Fotos entfernen (#9). Stand beim Öffnen und beim Zurückkehren in die App. */
-export function OtherBoardScreen({ game, userId, player, onChanged, onBack }: OtherProps) {
-  const { state, setState, error, retry } = usePlay(game.id, player.userId, null);
+export function OtherBoardScreen({ game, userId, player, onBack }: OtherProps) {
+  const { state, change, error, retry } = useOtherBoard(game.id, player.userId);
   // Mit geschweiften Klammern, damit nichts zurückgegeben wird: `scrollTo` liefert in neuem Chrome einen Wert, den React
   // beim Schließen als Aufräumfunktion aufriefe; danach war die ganze App weiß (#90).
   useEffect(() => {
@@ -528,9 +488,8 @@ export function OtherBoardScreen({ game, userId, player, onChanged, onBack }: Ot
           ownerId={player.userId}
           userId={userId}
           state={state}
-          setState={setState}
+          setState={change}
           ownerName={player.name}
-          onChanged={onChanged}
           onStale={retry}
         />
       )}

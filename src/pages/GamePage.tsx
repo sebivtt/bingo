@@ -18,7 +18,6 @@ import { OtherBoardScreen, ReloadFailed, type BoardOwner } from './PlaySection';
 import { PlayersCard } from './PlayersSection';
 import { RankingCard, ResultCard } from './Ranking';
 import { SaveOwn } from './Saving';
-import { useHeldPage } from './useHeldPage';
 import { useStartAtTop } from './useStartAtTop';
 
 type Props = {
@@ -164,15 +163,13 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'>) {
   const ended = gameStatus(game, now) === 'ended';
   const autoSave = useAutoSave(game, store);
   const { tab, selectTab } = useGameTab(ended);
-  const settings = useSettingsPage(game.id, autoSave, {
+  const settings = useSettingsPage(game, userId, autoSave, {
     onFoundOver: () => {
       props.onOutdated(INVITE_MESSAGES.ended);
       void store.load();
     },
     onFoundGone: props.onDeleted,
   });
-  useHeldPage('settings', settings.isOpen);
-  useHeldPage('input', settings.isOpen && game.creatorId === userId);
   return (
     <WorkScreen stand={SAVED.game(game.id)}>
       <div hidden={settings.isOpen}>

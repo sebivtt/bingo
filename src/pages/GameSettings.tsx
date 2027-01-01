@@ -84,6 +84,27 @@ function messageAfter(
   return { field, text: error, unanswered: unanswered && { ...before?.unanswered, ...unanswered } };
 }
 
+/** Sagt dem gemeinsamen Stand, was aus einer Änderung wurde (Issue 185). */
+function useReport(store: GameStore) {
+  // Beim Verlassen sieht `saveTyped` nach einer Ablehnung selbst nach; sonst fragte die Seite zweimal (Prüfung zu Issue 152, M1).
+  const leaving = useRef(false);
+  const closed = useClosed();
+  return {
+    report(change: Partial<GameSettings>, { stored, error, answered }: Awaited<ReturnType<typeof saveOrLookUp>>) {
+      // Nach dem Nachsehen lädt die Spielseite selbst neu; sie merkt dann auch, wenn das Spiel inzwischen gestartet ist.
+      if (stored && answered) store.changeGame(stored, change);
+      if (error !== null && answered && !leaving.current) announceChange();
+      if (error && closed.current) store.failedLate(error);
+    },
+    async whileLeaving<T>(action: () => Promise<T>): Promise<T> {
+      leaving.current = true;
+      const result = await action();
+      leaving.current = false;
+      return result;
+    },
+  };
+}
+
 /**
  * Speichert jede Änderung sofort und nacheinander, damit die zuletzt getippte gilt (Szenario G4). Scheitert das
  * Speichern, bleibt Eingetipptes (Titel, Enddatum) stehen, Schalter und Auswahl springen auf den zuletzt
@@ -103,9 +124,7 @@ function useSaveQueue(game: Game, store: GameStore) {
   const waiting = useRef<Partial<GameSettings>[]>([]);
   // Wie viele Schalter schon zurückgesprungen sind; so fällt auf, wenn es erst beim Verlassen der Seite passiert.
   const rejected = useRef(0);
-  // Beim Verlassen sieht `saveTyped` nach einer Ablehnung selbst nach; sonst fragte die Seite zweimal (Prüfung zu Issue 152, M1).
-  const leaving = useRef(false);
-  const closed = useClosed();
+  const { report, whileLeaving } = useReport(store);
   // Neu geladen, etwa nach einem Funkloch (#40): übernehmen, was hier nicht gerade anders eingegeben ist.
   useEffect(() => {
     // Was diese Seite selbst gespeichert hat, steht schon da.
@@ -133,13 +152,11 @@ function useSaveQueue(game: Game, store: GameStore) {
     const { valid } = checked;
     waiting.current = [...waiting.current, valid];
     const result = queue.current.then(async () => {
-      const { stored, error, answered } = await saveOrLookUp(game.id, valid);
+      const outcome = await saveOrLookUp(game.id, valid);
+      const { stored, error, answered } = outcome;
       if (stored) adopt(stored);
       waiting.current = waiting.current.filter((other) => other !== valid);
-      // Nach dem Nachsehen lädt die Spielseite selbst neu; sie merkt dann auch, wenn das Spiel inzwischen gestartet ist.
-      if (stored && answered) store.changeGame(stored, valid);
-      if (error !== null && answered && !leaving.current) announceChange();
-      if (error && closed.current) store.failedLate(error);
+      report(valid, outcome);
       if (error === null) setSavedCount((count) => count + 1);
       if (error !== null && field === 'settings') rejected.current += 1;
       setMessage((current) => messageAfter(current, field, error, answered ? undefined : valid));
@@ -166,14 +183,14 @@ function useSaveQueue(game: Game, store: GameStore) {
     stored: () => saved.current,
     /** Fertig, sobald nichts mehr unterwegs ist. */
     settled: () => queue.current,
-    leaving,
+    whileLeaving,
     rejections: () => rejected.current,
   };
 }
 
 /** Die Einstellungen eines Spiels, die sich selbst speichern: was in den Feldern steht, die Meldung dazu und das Speichern. */
 export function useAutoSave(game: Game, store: GameStore) {
-  const { draft, setDraft, message, setMessage, save, savedCount, stored, settled, rejections, leaving } = useSaveQueue(game, store);
+  const { draft, setDraft, message, setMessage, save, savedCount, stored, settled, rejections, whileLeaving } = useSaveQueue(game, store);
   const showMessage = useShowMessage();
   // Ein angefangener Titel; er wird erst beim Verlassen des Felds gespeichert.
   const [typing, setTyping] = useState(false);
@@ -203,12 +220,7 @@ export function useAutoSave(game: Game, store: GameStore) {
    * Gibt es das Spiel nicht mehr, bleiben Feld und Meldung, wie sie sind; zu sehen sind sie nur nach „Als Vorlage
    * kopieren“ (Issue 152, G152).
    */
-  async function saveTyped(): Promise<Outcome> {
-    leaving.current = true;
-    const outcome = await saveAndCheck();
-    leaving.current = false;
-    return outcome;
-  }
+  const saveTyped = (): Promise<Outcome> => whileLeaving(saveAndCheck);
 
   async function saveAndCheck(): Promise<Outcome> {
     const before = rejections();
@@ -256,6 +268,12 @@ function pick(game: Game, change: Partial<GameSettings>): Partial<GameSettings> 
   return Object.fromEntries(Object.keys(change).map((key) => [key, game[key as keyof GameSettings]]));
 }
 
+/** Offene Einstellungen gehen nicht von selbst zu; eingeben kann dort nur der Ersteller etwas (`heldPage.ts`). */
+function useHeldSettings(isOpen: boolean, isCreator: boolean) {
+  useHeldPage('settings', isOpen);
+  useHeldPage('input', isOpen && isCreator);
+}
+
 /**
  * Ob die Einstellungen offen sind. Sie beginnen oben; `close` führt an die Stelle im Spiel zurück, an der man war. Lässt
  * sich Eingetipptes nicht speichern, bleiben sie mit der Meldung offen (G92, G93), auch wenn man auf eine Mitteilung
@@ -264,11 +282,13 @@ function pick(game: Game, change: Partial<GameSettings>): Partial<GameSettings> 
  * auch wenn nichts ungespeichert war; dann erst, sobald die Datenbank das nach dem Schließen sagt (Issue 171).
  */
 export function useSettingsPage(
-  gameId: string,
+  game: Game,
+  userId: string,
   autoSave: ReturnType<typeof useAutoSave>,
   { onFoundOver, onFoundGone }: { onFoundOver: () => void; onFoundGone: () => void },
 ) {
   const [isOpen, setOpen] = useState(false);
+  useHeldSettings(isOpen, game.creatorId === userId);
   const scroll = useRef(0);
   const next = useRef<Leave | null>(null);
   const [saving, setSaving] = useState(false);
@@ -304,7 +324,7 @@ export function useSettingsPage(
     closing.current = false;
     if (gone.current) return (next.current ?? onFoundGone)();
     if (outcome === 'failed') return;
-    if (next.current) return next.current(over.current ? gameId : undefined);
+    if (next.current) return next.current(over.current ? game.id : undefined);
     if (over.current) {
       over.current = false;
       autoSave.setMessage(null);
@@ -314,7 +334,7 @@ export function useSettingsPage(
     }
     setOpen(false);
     // Im Hintergrund, damit „Zurück“ nie aufs Netz wartet. Wer inzwischen woanders ist, bleibt dort (Issue 78).
-    void isGone(gameId).then((isMissing) => isMissing && onFoundGone());
+    void isGone(game.id).then((isMissing) => isMissing && onFoundGone());
   }
   // Bei jedem Zeichnen neu, damit es das zuletzt Getippte kennt.
   useEffect(() => {
