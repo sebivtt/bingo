@@ -484,16 +484,24 @@ test.describe('wenn etwas nicht klappt', () => {
     await expect.poll(() => filesOf(gameId)).toEqual([]);
   });
 
-  test('V40 das Spiel ist inzwischen vorbei: „Das Spiel ist vorbei.“, keine Datei bleibt', async ({ page }) => {
-    await needsLibraryVideo(page);
-    const { gameId } = await runningGame(page, 'Ben');
-    await openGame(page);
-    await cell(page).click();
-    await endGame(gameId);
-    await choose(page, library('fahrt-25s.mov'));
-    await expect(card(page).getByRole('alert')).toHaveText('Das Spiel ist vorbei.');
-    await expect.poll(() => filesOf(gameId)).toEqual([]);
-  });
+  // Zwei feste Fälle, damit es nicht von der Uhrzeit abhängt, ob das Löschen geprüft wird (wie V35 beim Foto, Issue #140, F15).
+  for (const [when, inGrace] of [['in der Nachfrist', true], ['nach der Nachfrist', false]] as const) {
+    test(`V40 das Spiel ist inzwischen vorbei, ${when}: „Das Spiel ist vorbei.“, keine Datei bleibt`, async ({ page }) => {
+      await needsLibraryVideo(page);
+      const { gameId, people } = await runningGame(page, 'Ben');
+      await openGame(page);
+      await cell(page).click();
+      if (inGrace) expect((await people.Tom.client.rpc('end_game', { game: gameId })).error).toBeNull();
+      else await endGame(gameId, 2);
+      // Das Vorschaubild geht zuerst hinaus. Lehnt der Speicher schon das ab, schickt die App das Video gar nicht erst.
+      const path = inGrace ? VIDEO_UPLOAD : /\/storage\/v1\/object\/evidence\//;
+      const upload = page.waitForResponse((response) => path.test(response.url()) && response.request().method() === 'POST');
+      await choose(page, library('fahrt-25s.mov'));
+      expect((await upload).ok()).toBe(inGrace);
+      await expect(card(page).getByRole('alert')).toHaveText('Das Spiel ist vorbei.');
+      await expect.poll(() => filesOf(gameId)).toEqual([]);
+    });
+  }
 });
 
 test.describe('die anderen', () => {

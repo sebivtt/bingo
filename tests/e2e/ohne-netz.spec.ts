@@ -243,9 +243,10 @@ test.describe('Funkloch, obwohl das Handy „online“ meldet', () => {
       test.setTimeout(90_000);
       const { gameId, people } = await gameWith(page, 'Carla');
       await expect.poll(async () => (await savedKeys(page)).filter((key) => key.includes(gameId)).length).toBe(4);
-      await expireSession(page);
       const { origin } = new URL(localSupabase().API_URL);
       await page.route((url) => url.origin === origin, (route) => (hangs ? undefined : route.abort('connectionreset')));
+      // Erst ohne Netz, sonst erneuert die App die Anmeldung manchmal noch schnell (Issue #140, F13).
+      await expireSession(page);
       await page.reload();
       // Gewartet wird nur einmal; danach weiß die App, dass kein Netz da ist (Prüfung, Befund 4).
       await expect(hello(page, 'Carla')).toBeVisible({ timeout: 8000 });

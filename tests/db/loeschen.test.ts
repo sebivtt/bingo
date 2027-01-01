@@ -139,8 +139,9 @@ describe('erlaubt', () => {
     const gameId = await runningGame();
     await addPhoto(Anna, gameId, 1);
     expect(await lastDays(Tom, gameId)).toEqual([]);
+    const lastDay = berlinDate(30);
     expect((await Tom.client.rpc('end_game', { game: gameId })).error).toBeNull();
-    for (const person of [Tom, Anna, Ben]) expect(await lastDays(person, gameId)).toEqual([berlinDate(30)]);
+    for (const person of [Tom, Anna, Ben]) expect(await lastDays(person, gameId)).toEqual([lastDay]);
     expect(await lastDays(Dana, gameId)).toEqual([]);
   });
 
@@ -252,8 +253,9 @@ describe('Grenzfälle', () => {
     const { Tom, Anna } = people;
     const gameId = await runningGame();
     const photo = await addPhoto(Anna, gameId, 1);
+    const lastDay = berlinDate(28);
     await endGame(gameId, 2);
-    expect(await lastDays(Tom, gameId)).toEqual([berlinDate(28)]);
+    expect(await lastDays(Tom, gameId)).toEqual([lastDay]);
     expect((await Anna.client.rpc('remove_photo', { photo })).error).toBeNull();
     expect(await lastDays(Tom, gameId)).toEqual([]);
   });

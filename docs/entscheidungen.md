@@ -1078,5 +1078,6 @@ Reine Testtechnik; an der App ändert sich nichts. Klärung in den Issues, Messw
 
 1. **Tests warten auf das Ereignis, nicht eine feste Zeit,** z. B. bis eine Anfrage wirklich an der Sperre der Datenbank wartet. Eine zu kurze Pause macht einen Test rot oder, schlimmer, er prüft unbemerkt nichts mehr.
 2. **Die zweite Datenbank des Probelaufs nutzt die Anschlüsse 243xx statt 553xx.** Verworfen: ein zweiter Versuch, denn er verdeckt die Ursache nur.
-3. **Ein Foto nach dem Spielende hat jetzt zwei Tests,** einen in und einen nach der Nachfrist. Bisher hing es von der Uhrzeit des Laufs ab, welcher Fall geprüft wurde.
+3. **Ein Foto oder Video nach dem Spielende hat jetzt je zwei Tests,** einen in und einen nach der Nachfrist. Bisher hing es von der Uhrzeit des Laufs ab, welcher Fall geprüft wurde.
 4. **Der Rauchtest G42 (#140, F11) bleibt, wie er ist.** Beim Nachstellen zeigte sich eine Lücke in der App; sie hat ein eigenes Issue (#188).
+5. **Befunde der unabhängigen Prüfung,** fünf, alle „gering“: G1: Beim Video hing derselbe Test an der Uhrzeit, siehe Nr. 3. G2: Die Korrektur zu F8 hatte selbst ein Zeitfenster von einer Sekunde. G3: An weiteren Stellen wurde das erwartete Datum erst nach dem Beenden berechnet. G4: Ein Kommentar war zu allgemein. G5: Ein Test in `ohne-netz.spec.ts` hatte die Reihenfolge aus F13. Alle behoben; nur Tests, die „heute“ selbst prüfen, können genau um Mitternacht noch rot werden.

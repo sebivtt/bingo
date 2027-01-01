@@ -64,8 +64,9 @@ async function loseConnection(page: Page, path = '/') {
 }
 
 /**
- * Über eine Stunde im Hintergrund: Die gespeicherte Anmeldung ist abgelaufen. Erst aufrufen, wenn das Netz schon weg ist:
- * Sonst erneuert die App sie manchmal noch schnell, und es gibt nichts mehr zu prüfen (Issue #140, F13).
+ * Über eine Stunde im Hintergrund: Die gespeicherte Anmeldung ist abgelaufen. Soll das Erneuern am
+ * fehlenden Netz scheitern, erst aufrufen, wenn das Netz schon weg ist: Sonst erneuert die App sie manchmal noch schnell,
+ * und es gibt nichts mehr zu prüfen (Issue #140, F13).
  */
 async function expireSession(page: Page) {
   await page.evaluate(() => {

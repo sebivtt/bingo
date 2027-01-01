@@ -89,13 +89,14 @@ test('S64 Tom beendet das Spiel: Hinweis mit Datum oben im Spiel und in „Meine
   await expect(page.getByText(ANY_NOTICE)).toHaveCount(0);
   await openSettings(page);
   await page.getByRole('button', { name: 'Spiel beenden' }).click();
+  const hint = notice(30);
   await page.getByRole('button', { name: 'Beenden', exact: true }).click();
-  await expect(page.getByText(notice(30))).toBeVisible();
+  await expect(page.getByText(hint)).toBeVisible();
   // Oben im Spiel, also über dem Brett.
-  const [noticeBox, board] = [await page.getByText(notice(30)).boundingBox(), await page.getByTestId('brett').boundingBox()];
+  const [noticeBox, board] = [await page.getByText(hint).boundingBox(), await page.getByTestId('brett').boundingBox()];
   expect(noticeBox!.y).toBeLessThan(board!.y);
   await page.getByRole('button', { name: 'Zurück' }).click();
-  await expect(entry(page)).toContainText(notice(30));
+  await expect(entry(page)).toContainText(hint);
 });
 
 test('S64 am letzten Tag steht der Hinweis noch da, danach nicht mehr', async ({ page }) => {
@@ -113,15 +114,16 @@ test('S64 am letzten Tag steht der Hinweis noch da, danach nicht mehr', async ({
 test('S64 ohne Netz bleibt der Hinweis stehen', async ({ page, context }) => {
   const { gameId, ben } = await signedInGame(page, 'Anna');
   await addEvidence(page, gameId, ben, 1);
+  const hint = notice(28);
   await endGame(gameId, 2);
   await openGame(page);
-  await expect(page.getByText(notice(28))).toBeVisible();
+  await expect(page.getByText(hint)).toBeVisible();
   await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Zurück' }).click();
-  await expect(entry(page)).toContainText(notice(28));
+  await expect(entry(page)).toContainText(hint);
   await entry(page).click();
-  await expect(page.getByText(notice(28))).toBeVisible();
+  await expect(page.getByText(hint)).toBeVisible();
 });
 
 test('S67 nach dem Löschen: in Verlauf und Karten der Satz statt des Bilds, „Sichern“ ist weg @chromium', async ({ page }) => {
@@ -166,13 +168,14 @@ test('S67 nach dem Löschen: in Verlauf und Karten der Satz statt des Bilds, „
 
 test('G47 ohne Fotos und Videos kein Hinweis; löscht Anna ihr letztes, verschwindet er', async ({ page }) => {
   const { gameId, me } = await signedInGame(page, 'Anna');
+  const hint = notice(28);
   await endGame(gameId, 2);
   await page.reload();
   await expect(entry(page)).toContainText('Beendet');
   await expect(entry(page)).not.toContainText(ANY_NOTICE);
   await addEvidence(page, gameId, me, 1);
   await openGame(page);
-  await expect(page.getByText(notice(28))).toBeVisible();
+  await expect(page.getByText(hint)).toBeVisible();
   await page.getByRole('button', { name: /^Feld 1:/ }).click();
   await card(page).getByRole('button', { name: 'Foto löschen' }).click();
   await card(page).getByRole('button', { name: 'Löschen', exact: true }).click();
