@@ -98,13 +98,14 @@ export function gameStore(gameId: string, userId: string) {
    */
   function switchTo(game: Game): { rebuilds: boolean; waits: boolean } {
     const changes = partsOf !== null && !sameLayout(partsOf, game);
+    const startsOrEnds = partsOf !== null && !sameStatus(partsOf, game);
     // Wusste die Seite schon vom Start, lädt sie nur ihre Teile nach.
     const switches = changes && (closesSettings || (view.game !== null && !sameLayout(view.game, game)));
     // In offenen Einstellungen ginge sonst die Meldung verloren, warum die Datenbank etwas ablehnte.
     const keepsSettings = isHeld('settings') && !closesSettings;
     return {
-      rebuilds: switches && partsOf !== null && !sameStatus(partsOf, game),
-      waits: (changes && isHeld('window')) || (switches && (isHeld('typing') || keepsSettings)),
+      rebuilds: switches && startsOrEnds,
+      waits: (startsOrEnds && isHeld('window')) || (switches && (isHeld('typing') || keepsSettings)),
     };
   }
 
