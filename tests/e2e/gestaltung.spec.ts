@@ -307,23 +307,25 @@ test.describe('G2 langer Name und große Schrift brechen nicht aus Karten und Kn
   for (const viewport of [{ width: 390, height: 844 }, devices['iPhone SE'].viewport]) {
     test(`${viewport.width} Punkte breit, alle Seiten`, async ({ page }) => {
       await page.setViewportSize(viewport);
+      // Auf dem iPhone SE zusätzlich knapp über dem Doppelten: Dort war „Neues Spiel“ zu breit (#84).
+      const sizes = viewport.width === 320 ? ['100%', '200%', '33px'] : ['100%', '200%'];
       const email = uniqueEmail('anna');
       const userId = await createAccount(email);
       await page.goto('/');
-      await expectNothingEscapes(page, 'Startseite');
+      await expectNothingEscapes(page, 'Startseite', sizes);
       await reachCodePage(page, email);
-      await expectNothingEscapes(page, 'Code');
+      await expectNothingEscapes(page, 'Code', sizes);
       await page.getByLabel('Code', { exact: true }).fill((await latestMail(email)).code);
       await page.getByRole('button', { name: 'Anmelden' }).click();
       await page.getByLabel(NAME_QUESTION).fill('A');
       await page.getByRole('button', { name: 'Weiter' }).click();
       await expect(page.getByRole('alert')).toBeVisible();
-      await expectNothingEscapes(page, 'Name');
+      await expectNothingEscapes(page, 'Name', sizes);
       await page.getByLabel(NAME_QUESTION).fill('WWWWWWWWWWWWWWWWWWWW');
       await page.getByRole('button', { name: 'Weiter' }).click();
       await expect(page.getByRole('heading', { name: /^Hallo W+$/ })).toBeVisible();
-      await expectNothingEscapes(page, 'Startseite nach der Anmeldung');
-      await visitGamePages(page, userId, (where) => expectNothingEscapes(page, where));
+      await expectNothingEscapes(page, 'Startseite nach der Anmeldung', sizes);
+      await visitGamePages(page, userId, (where) => expectNothingEscapes(page, where, sizes));
     });
   }
 });
@@ -789,6 +791,78 @@ test.describe('Namenslisten bei großer Schrift (#85)', () => {
       await openSettings(page);
       await expect(listEntry(page, 'Entfernt', BENEDIKT)).toBeVisible();
       await check('Einstellungen im laufenden Spiel');
+    });
+  }
+});
+
+/** Steht „Nötig sind … Aufgaben.“ neben der kleinen Brettvorschau oder darunter? */
+async function sentencePlace(page: Page) {
+  const board = (await page.getByTestId('brett').boundingBox())!;
+  const sentence = (await page.getByText(/^Nötig sind/).boundingBox())!;
+  if (sentence.y >= board.y + board.height) return 'darunter';
+  return sentence.x >= board.x + board.width ? 'daneben' : 'überlappt';
+}
+
+/**
+ * Wörter des Satzes, die aus der Karte ragen oder getrennt sind, obwohl sie in eine eigene Zeile unter der Vorschau passten.
+ * Bei der größten Schrift ist „Aufgaben.“ auf dem iPhone SE breiter als die Karte; dort darf es „Aufga-ben.“ heißen.
+ */
+function unreadableWords(page: Page) {
+  return page.getByText(/^Nötig sind/).evaluate((sentence) => {
+    const row = sentence.parentElement!.getBoundingClientRect();
+    // React legt „Nötig sind “, die Zahl und „ Aufgaben.“ als eigene Textstücke an.
+    return [...sentence.childNodes].flatMap((node) =>
+      [...node.textContent!.matchAll(/\S+/g)]
+        .filter((word) => {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const boxes = [...range.getClientRects()];
+          const lines = new Set(boxes.map((box) => Math.round(box.top)));
+          const width = boxes.reduce((sum, box) => sum + box.width, 0);
+          return (lines.size > 1 && width <= row.width) || boxes.some((box) => box.left < row.left - 1 || box.right > row.right + 1);
+        })
+        .map((word) => word[0]),
+    );
+  });
+}
+
+/** Angemeldet als Tom, „Neues Spiel“ offen. */
+async function openNewGame(page: Page) {
+  await signIn(page, 'Tom');
+  await page.getByRole('button', { name: 'Neues Spiel' }).click();
+  await expect(page.getByText('Nötig sind 25 Aufgaben.')).toBeVisible();
+}
+
+test.describe('„Neues Spiel“ bei großer Schrift (#84)', () => {
+  for (const width of [320, 375, 390]) {
+    test(`S132 normale Schrift, ${width} Punkte breit: Vorschau und Satz stehen nebeneinander`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openNewGame(page);
+      for (const size of ['16px', '17px']) {
+        await setTextSize(page, size);
+        expect(await sentencePlace(page), size).toBe('daneben');
+        expect(await unreadableWords(page), size).toEqual([]);
+      }
+    });
+
+    test(`S133, G131 und G132 große Schrift, ${width} Punkte breit: Satz ganz lesbar, nichts ragt hinaus`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openNewGame(page);
+      for (const [boardSize, sentence] of [['5', 'Nötig sind 25 Aufgaben.'], ['7', 'Nötig sind 49 Aufgaben.']] as const) {
+        await page.getByLabel('Größe').selectOption(boardSize);
+        await expect(page.getByText(sentence)).toBeVisible();
+        await expectNothingEscapes(page, sentence, TEXT_SIZES);
+        for (const size of TEXT_SIZES) {
+          await setTextSize(page, size);
+          expect(await unreadableWords(page), `${sentence}, ${size}`).toEqual([]);
+        }
+        for (const size of ['40px', '53px']) {
+          await setTextSize(page, size);
+          expect(await sentencePlace(page), `${sentence}, ${size}`).toBe('darunter');
+        }
+        await setTextSize(page, '');
+      }
     });
   }
 });
