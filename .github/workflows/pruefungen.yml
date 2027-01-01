@@ -14,6 +14,10 @@ jobs:
   grundpruefungen:
     runs-on: ubuntu-latest
     steps:
+      # Vor allem anderen: Sonst kann eine ausgehende Verbindung zufällig einen davon belegen, und die Datenbank startet
+      # nicht (Issue #189). Die Ausgabe zeigt im Protokoll, dass es gilt.
+      - name: Anschlüsse der Testdatenbank reservieren
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -40,6 +44,8 @@ jobs:
         teil: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     steps:
+      - name: Anschlüsse der Testdatenbank reservieren
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:

@@ -177,7 +177,12 @@ test('G155 Tom tippt schon weiter, während das Brett nachlädt: Enddatum und an
   await expectStartNoticed(page);
   const endsOn = berlinDate(7);
   await endDate(page).fill(endsOn);
-  await title(page).fill('Skiurlaub 2029');
+  // Taste für Taste wie ein Mensch: Mit `fill` kam der Text sehr selten nicht an, wenn genau dann die Antwort zum Enddatum
+  // eintraf, vermutlich weil es in zwei Schritten auswählt und einfügt (Issue #191). Auf die Antwort zu warten geht nicht:
+  // Die Seite zeigt nirgends, dass sie da ist.
+  await title(page).click();
+  await title(page).press('ControlOrMeta+a');
+  await title(page).pressSequentially('Skiurlaub 2029');
   const loaded = page.waitForResponse((response) => response.url().includes('/rest/v1/tasks'));
   release();
   await loaded;

@@ -1,6 +1,6 @@
 // Bausteine der Abläufe auf GitHub (Issue #29): aktuelle Fassungen, damit GitHub sie nicht kurz vor oder
 // im Urlaub abschaltet, und Bausteine mit Zugangsschlüsseln fest über die Commit-Kennung (docs/entscheidungen.md).
-// Dazu die Aufteilung der Prüfungen auf gleichzeitige Teile (Issue #182).
+// Dazu die Aufteilung der Prüfungen auf gleichzeitige Teile (Issue #182) und die Anschlüsse der Testdatenbank (Issue #189).
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -64,15 +64,18 @@ describe('Bausteine der Abläufe', () => {
   });
 });
 
-/** Die Teile von „Prüfungen“ ohne Kommentarzeilen: Name des Teils und sein Text. */
-function checkJobs(): Map<string, string> {
-  const text = (workflows.find(({ name }) => name === 'pruefungen.yml')?.text ?? '')
+/** Die Teile eines Ablaufs ohne Kommentarzeilen: Name des Teils und sein Text. */
+function jobsOf(workflow: string): Map<string, string> {
+  const text = workflow
     .split('\n')
     .filter((line) => !/^\s*#/.test(line))
     .join('\n');
   const jobs = text.slice(text.indexOf('\njobs:\n') + '\njobs:\n'.length);
   return new Map(jobs.split(/^(?= {2}\w[\w-]*:$)/m).map((job) => [/^ {2}([\w-]+):/.exec(job)?.[1] ?? '', job]));
 }
+
+/** Die Teile von „Prüfungen“. */
+const checkJobs = () => jobsOf(workflows.find(({ name }) => name === 'pruefungen.yml')?.text ?? '');
 
 /** Führt den Schritt aus, der das Gesamtergebnis bildet, mit diesen Ergebnissen der Teile. */
 function overallResult(...results: string[]) {
@@ -129,5 +132,43 @@ describe('Prüfungen laufen gleichzeitig in Teilen', () => {
     // Bedingungen würden eine Prüfung still überspringen; erlaubt sind nur der Bericht und das Gesamtergebnis.
     const conditions = [...jobs].flatMap(([name, job]) => [...job.matchAll(/\bif: (.*)$/gm)].map((match) => `${name}: ${match[1]}`));
     expect(conditions).toEqual(['rauchtests: failure()', 'pruefen: always()']);
+  });
+});
+
+/** Aus diesem Bereich vergibt Linux, auch auf GitHub, freie Anschlüsse für ausgehende Verbindungen. */
+const HANDED_OUT = { from: 32768, to: 60999 };
+
+/** Die Anschlüsse der Testdatenbank, die eine ausgehende Verbindung belegen könnte. */
+function portsAtRisk(): number[] {
+  const config = readFileSync(new URL('../../supabase/config.jsonc', import.meta.url), 'utf8');
+  return [...config.matchAll(/^\s*"\w*port": (\d+)/gm)]
+    .map((match) => Number(match[1]))
+    .filter((port) => port >= HANDED_OUT.from && port <= HANDED_OUT.to);
+}
+
+/** Welche dieser Anschlüsse der allererste Schritt eines Teils nicht reserviert. */
+function unreserved(job: string, ports: number[]): number[] {
+  const firstStep = job.slice(job.indexOf('    steps:\n')).split(/^ {6}- /m)[1] ?? '';
+  const ranges = /run: sudo sysctl -w net\.ipv4\.ip_local_reserved_ports=([\d,-]+)$/m.exec(firstStep)?.[1]?.split(',') ?? [];
+  return ports.filter(
+    (port) =>
+      !ranges.some((range) => {
+        const [from, to = from] = range.split('-').map(Number);
+        return port >= from! && port <= to!;
+      }),
+  );
+}
+
+describe('Anschlüsse der Testdatenbank', () => {
+  it('jeder Teil, der die Testdatenbank startet, reserviert als Erstes ihre Anschlüsse', () => {
+    const ports = portsAtRisk();
+    expect(ports).toContain(54324);
+    const starting = workflows.flatMap(({ name, text }) =>
+      [...jobsOf(text)].filter(([, job]) => /db:start|supabase (db )?start/.test(job)).map(([part, job]) => ({ part: `${name}: ${part}`, job })),
+    );
+    expect(starting.map(({ part }) => part)).toEqual(
+      expect.arrayContaining(['pruefungen.yml: grundpruefungen', 'pruefungen.yml: rauchtests']),
+    );
+    for (const { part, job } of starting) expect(unreserved(job, ports), `${part}: nicht reserviert`).toEqual([]);
   });
 });

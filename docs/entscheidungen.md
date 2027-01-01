@@ -1098,3 +1098,12 @@ Für EIN-02, BRT-05 und SPL-02; die Anforderungen selbst ändern sich nicht. Kl�
 6. **Der Name in „Tom bereitet das Brett noch vor.“ kommt aus der Mitspielerliste** statt aus einer eigenen Abfrage.
 7. **Scheitert ein Foto, Video oder eine Korrektur, während die Seite zum beendeten Spiel wechselt, steht die Meldung danach oben im Spiel,** wie bei #177. Sonst sähe sie niemand.
 8. **Befunde der unabhängigen Prüfung,** acht: Befund 1 (hoch): Verließ Safari das Titelfeld beim Antippen von „Zurück“ nicht, blieb nach „Spiel starten“ die Vorbereitung stehen. Befund 2 (mittel): siehe Nr. 7. Befund 3 (mittel): Eine hängende Antwort schaltete das Nachladen nach eigenen Änderungen ab. Befund 4 (mittel): Nach einer Ablehnung beim Verlassen der Einstellungen wurde nicht nachgesehen. Befund 5 (mittel): Tauschen auf einem verkleinerten Brett nannte manchmal noch die Fehlernummer. Befund 6 (gering): Beschreibung und Nr. 4 waren unvollständig. 1 bis 6 behoben. Befund 7 (gering): Beim Zurückkehren lädt die App alles zweimal; das bleibt, weil vorhandene Tests die Zahl der Abfragen festhalten. Befund 8 (gering): Es gibt nur Browsertests, keine Tests der einzelnen Bausteine; das bleibt, denn die Fehler entstehen im Zusammenspiel mit Browser und Datenbank. Die zweite Prüfung, nur zu Befund 1, fand zwei Reste (beide mittel), behoben: Ein nicht speicherbarer Titel konnte samt Meldung verschwinden, und ein leeres „Ablehnen“ hielt das beendete Spiel auf.
+
+## 2027-01-01 Belegter Anschluss und Rauchtest G155 (#189, #191)
+
+Reine Technik der Prüfungen; an der App ändert sich nichts. Klärung in den Issues, Messwerte im Pull Request.
+
+### Von der KI entschieden
+
+1. **Die Prüfungen auf GitHub reservieren die Anschlüsse der Testdatenbank, bevor irgendetwas anderes läuft.** Verworfen: andere Anschlüsse, denn die beträfen auch Anleitung, Programme und Tests auf dem Mac; ein zweiter Startversuch, denn er verdeckt die Ursache nur.
+2. **Der Rauchtest G155 tippt den zweiten Titel Taste für Taste.** Ergänzt „Wacklige Tests (#140, #178)“, Nr. 1: Ein Ereignis zum Abwarten gibt es hier nicht, denn die Seite zeigt nirgends, dass das Enddatum gespeichert ist. Verworfen: das Eintippen wiederholen, bis es klappt, denn dann bliebe unbemerkt, wenn die App wirklich Text verlöre.
