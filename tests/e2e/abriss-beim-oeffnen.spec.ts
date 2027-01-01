@@ -8,7 +8,8 @@ const PREPARING = 'Tom bereitet das Brett noch vor.';
 
 /**
  * Carla tippt auf das Spiel; das Netz reißt ab, während die Anfrage nach `part` unterwegs ist und alles andere schon da
- * ist. Danach geschieht `meanwhile`, und das Netz kommt zurück.
+ * ist. Danach geschieht `meanwhile`, und das Netz kommt zurück. Die abgebrochene Anfrage holt Supabase von selbst noch einmal;
+ * ihre Antwort kommt hier immer erst, nachdem die App gemerkt hat, dass das Netz zurück ist. Nur dann trat der Fehler auf.
  */
 async function loseNetWhileOpening(page: Page, context: BrowserContext, part: RegExp, meanwhile: (gameId: string) => Promise<void>) {
   const game = await openGame(page, { me: 'Carla', players: ['Carla'], open: false });
@@ -18,9 +19,14 @@ async function loseNetWhileOpening(page: Page, context: BrowserContext, part: Re
   const underWay = new Promise<void>((resolve) => (asked = resolve));
   let cut = () => {};
   const broken = new Promise<void>((resolve) => (cut = resolve));
+  let noticed = () => {};
+  const netIsBack = new Promise<void>((resolve) => (noticed = resolve));
   let first = true;
   await page.route(part, async (route) => {
-    if (!first) return route.fallback();
+    if (!first) {
+      await netIsBack;
+      return route.fallback();
+    }
     first = false;
     asked();
     await broken;
@@ -32,7 +38,11 @@ async function loseNetWhileOpening(page: Page, context: BrowserContext, part: Re
   await context.setOffline(true);
   cut();
   await meanwhile(game.gameId);
+  const probe = page.waitForResponse(/\/rest\/v1\/profiles\?select=id&limit=1/);
   await context.setOffline(false);
+  await probe;
+  await page.waitForTimeout(500);
+  noticed();
   return game;
 }
 
