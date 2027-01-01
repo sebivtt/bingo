@@ -263,6 +263,15 @@ export async function unlessGone(refused: string, query: Query<unknown>): Promis
 export const findGame = (id: string) => supabase.from('games').select('id').eq('id', id).maybeSingle();
 
 /**
+ * Ob es ein Spiel für die angemeldete Person sicher nicht mehr gibt (Issue 171). Bei einem Fehler oder ohne Netz `false`.
+ * Wartet, anders als `whyClosed`, beliebig lange auf die Antwort; nur für Nachsehen im Hintergrund.
+ */
+export async function isGone(id: string): Promise<boolean> {
+  const { data, error } = await run(() => findGame(id));
+  return !error && !data;
+}
+
+/**
  * Löscht ein Spiel; die Datenbank erlaubt das nur dem Ersteller und nur vor dem Start. War es schon gelöscht, etwa auf
  * einem anderen Gerät, ist das kein Fehler (Issue 60, S121).
  */

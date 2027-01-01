@@ -1046,3 +1046,13 @@ Für NFA-03; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 1. **Ob „riss ab“ oder „Keine Verbindung“ dasteht, hängt nur davon ab, ob die Verbindung schon stand.** Das Kürzel des Fehlers taugt dafür nicht: Je nachdem, wie viel gerade unterwegs ist, meldet das System denselben Abriss verschieden.
 2. **Legt die Gegenseite schon beim Aufbau auf,** heißt es „Keine Verbindung zur Datenbank (beim Aufbau abgebrochen)“. Bisher stand dort „riss ab“.
 3. **Nennt die Datenbank selbst einen Grund,** bevor sie die Verbindung beendet, steht weiter dieser Grund da („Die Datenbank meldet …“), denn er hilft mehr.
+
+## 2027-01-01 Spiel auf einem anderen Gerät gelöscht, nichts ungespeichert: „Zurück“ führt auch dann hinaus (#171)
+
+Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #171. Ergänzt „Spiel auf einem anderen Gerät gelöscht: „Zurück“ führt aus den Einstellungen hinaus (#152)“.
+
+### Von der KI entschieden
+
+1. **„Zurück“ wartet nicht auf die Datenbank.** Die App geht sofort zum Spiel und sieht im Hintergrund nach, ob es das Spiel noch gibt. Bei langsamem Netz ist das gelöschte Spiel deshalb noch kurz zu sehen.
+2. **Nur wenn die Datenbank sicher sagt, dass es das Spiel nicht mehr gibt, geht es zu „Meine Spiele“,** ohne zusätzliche Meldung. Bei einem Fehler oder ohne Antwort bleibt man im Spiel.
+3. **Wer entfernt wurde, landet auf demselben Weg bei „Meine Spiele“.** Für ihn antwortet die Datenbank genauso wie bei einem gelöschten Spiel; beim Zurückkehren in die App ist es schon so (#40, G35).
