@@ -30,6 +30,8 @@ type Props = Board & {
   onSaved: (task: Task, next: boolean) => void;
   /** Geleert; `outdated`: Das Feld war schon vorher leer, das Brett hier ist also veraltet. */
   onCleared: (id: string, outdated: boolean) => void;
+  /** Speichern oder Leeren ist gescheitert; das Fenster bleibt mit der Meldung offen. */
+  onFailed?: (message: string) => void;
   onSwap: () => void;
   onClose: () => void;
 };
@@ -109,6 +111,11 @@ function useTaskForm(props: Props) {
   const [message, setMessage] = useState<Message>(null);
   const [busy, setBusy] = useState(false);
 
+  function fail(text: string) {
+    setMessage({ field: 'form', text });
+    props.onFailed?.(text);
+  }
+
   async function save(next: boolean) {
     const checked = checkTask(text, keyword.keyword, size);
     if (!checked.ok) {
@@ -124,14 +131,14 @@ function useTaskForm(props: Props) {
         : await saveTask(props.gameId, cell, id, task === undefined, { ...input, proofTypes });
     setBusy(false);
     if (result.task) props.onSaved(result.task, next);
-    else setMessage({ field: 'form', text: result.error ?? '' });
+    else fail(result.error ?? '');
   }
 
   async function clear() {
     setBusy(true);
     const { error, alreadyGone } = await deleteTask(props.gameId, id);
     setBusy(false);
-    if (error) setMessage({ field: 'form', text: error });
+    if (error) fail(error);
     else props.onCleared(id, alreadyGone);
   }
 

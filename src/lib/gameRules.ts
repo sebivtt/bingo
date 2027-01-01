@@ -71,6 +71,7 @@ export const GAME_MESSAGES = {
   titleTooLong: 'Der Titel darf höchstens 60 Zeichen haben.',
   endDateNotFuture: 'Das Enddatum muss in der Zukunft liegen.',
   tooManyGames: 'Mehr als 50 Spiele gehen nicht. Lösch erst eins, das noch nicht gestartet ist.',
+  alreadyStarted: 'Das Spiel ist schon gestartet.',
   tooManyTasks: 'Mehr als 200 Aufgaben gehen in einem Spiel nicht.',
 } as const;
 
