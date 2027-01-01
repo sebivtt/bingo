@@ -3,8 +3,19 @@
 // WebKit gegen die lokale Supabase. Tom, alle Adressen und Aufgaben sind erfunden.
 import { expect, test, type Page } from '@playwright/test';
 import { SETTING_LABELS } from '../../src/lib/gameRules';
+import { INVITE_MESSAGES } from '../../src/lib/inviteRules';
 import { PATIENCE_MS } from '../../src/lib/savedRules';
-import { addPlayer, addTasks, adminClient, createAccount, createGameFor, fullBoard, latestMail, uniqueEmail } from '../support/local-supabase';
+import {
+  addPlayer,
+  addTasks,
+  adminClient,
+  createAccount,
+  createGameFor,
+  fullBoard,
+  latestMail,
+  signedInClient,
+  uniqueEmail,
+} from '../support/local-supabase';
 import { openSettings, settingsButton } from '../support/settings';
 
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
@@ -239,13 +250,15 @@ test.describe('nichts ist ungespeichert (Issue #171)', () => {
     await expectHomeWithoutGame(page);
   });
 
-  test('Tom spielt nur mit und wurde inzwischen entfernt: Ein „Zurück“ führt zu „Meine Spiele“', async ({ page }) => {
-    const { gameId, tomId } = await openToms(page, await createAccount(uniqueEmail('ben'), 'Ben'));
-    const { data, error } = await adminClient().from('players').delete().eq('game_id', gameId).eq('user_id', tomId).select('user_id');
+  test('Ben hat Tom inzwischen entfernt: Ein „Zurück“ führt zu „Meine Spiele“, und dort steht es', async ({ page }) => {
+    const email = uniqueEmail('ben');
+    const { gameId, tomId } = await openToms(page, await createAccount(email, 'Ben'));
+    const { error } = await (await signedInClient(email)).rpc('remove_player', { game: gameId, player: tomId });
     expect(error).toBeNull();
-    expect(data).toHaveLength(1);
     await back(page).click();
-    await expectHomeWithoutGame(page);
+    await expect(page.getByRole('heading', { name: 'Hallo Tom', exact: true })).toBeVisible();
+    await expect(alert(page)).toContainText(INVITE_MESSAGES.removed);
+    await expect(page.getByRole('button', { name: /^Skiurlaub 2027/ })).toHaveCount(0);
   });
 
   test('V98 das Spiel gibt es noch: Tom bleibt im Spiel, ohne Meldung', async ({ page }) => {

@@ -1055,4 +1055,5 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 
 1. **„Zurück“ wartet nicht auf die Datenbank.** Die App geht sofort zum Spiel und sieht im Hintergrund nach, ob es das Spiel noch gibt. Bei langsamem Netz ist das gelöschte Spiel deshalb noch kurz zu sehen.
 2. **Nur wenn die Datenbank sicher sagt, dass es das Spiel nicht mehr gibt, geht es zu „Meine Spiele“,** ohne zusätzliche Meldung. Bei einem Fehler oder ohne Antwort bleibt man im Spiel.
-3. **Wer entfernt wurde, landet auf demselben Weg bei „Meine Spiele“.** Für ihn antwortet die Datenbank genauso wie bei einem gelöschten Spiel; beim Zurückkehren in die App ist es schon so (#40, G35).
+3. **Wer entfernt wurde, landet auf demselben Weg bei „Meine Spiele“.** Für ihn antwortet die Datenbank genauso wie bei einem gelöschten Spiel; beim Zurückkehren in die App ist es schon so (#40, G35). Dort steht dann wie sonst „Du wurdest aus diesem Spiel entfernt.“
+4. **Befund der unabhängigen Prüfung,** nur einer, „gering“: G1: Der Test zu Nr. 3 löschte den Mitspieler direkt aus der Datenbank, statt ihn wie in der App zu entfernen, und übersah so die Meldung. Behoben; die App selbst war richtig.
