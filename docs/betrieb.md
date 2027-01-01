@@ -226,12 +226,12 @@ Ab Schritt 10 entstehen echte Sicherungen mit allen Mail-Adressen. Auf dem Mac g
 
 1. **Cloudflare-Konto:** https://dash.cloudflare.com öffnen. Hat Sebastian sich für ein eigenes Konto entschieden: „Accounts“ → „Create Account“, Name `Bingo Sicherung`, und dieses Konto öffnen. Sonst das vorhandene öffnen.
 2. **Speicher freischalten:** links „R2 Object Storage“ (bzw. „R2-Objektspeicher“) → „Overview“. Cloudflare fragt nach der Zahlungsart. Danach zeigt die Seite einen Knopf „Create bucket“.
-3. **Speicher anlegen:** „Create bucket“ → Name `bingo-sicherungen`. Bei „Location“ **„Specify jurisdiction“** wählen und darin **„European Union (EU)“**; nicht „Automatic“ und nicht nur einen „Location hint“. Das lässt sich später nicht mehr ändern. „Standard“ lassen → „Create bucket“.
-4. **Nachsehen:** Speicher `bingo-sicherungen` → „Settings“.
+3. **Speicher anlegen:** „Create bucket“ → Name `bingo-sicherung`. Bei „Location“ **„Specify jurisdiction“** wählen und darin **„European Union (EU)“**; nicht „Automatic“ und nicht nur einen „Location hint“. Das lässt sich später nicht mehr ändern. „Standard“ lassen → „Create bucket“.
+4. **Nachsehen:** Speicher `bingo-sicherung` → „Settings“.
    - Als Ort bzw. „Jurisdiction“ steht dort „European Union (EU)“. Steht dort etwas anderes: Speicher löschen und Schritt 3 wiederholen. In einen Speicher ohne diese Festlegung kann das Programm nichts ablegen.
    - „Public access“ (bzw. „Public Development URL“ und „Custom Domains“) ist aus: „Disabled“ oder „not allowed“, keine Adresse eingetragen. So lassen.
 5. **Automatisch löschen:** auf derselben Seite „Object Lifecycle Rules“ → „Add rule“. Name `nach-29-tagen-loeschen`, kein „Prefix“ (gilt für alles), „Delete uploaded objects after“ **29** „Days“ → „Save changes“. Danach steht die Regel in der Liste, eingeschaltet („Enabled“). 29 statt 30, weil Cloudflare Abgelaufenes meist erst innerhalb eines Tages danach entfernt. Die Regel, die schon dort steht (abgebrochene Uploads nach 7 Tagen), bleibt.
-6. **Schlüssel für diesen Speicher:** zurück zu „R2 Object Storage“ → „Overview“ → bei „API Tokens“ „Manage“ → „Create Account API token“. Name `bingo-sicherung`, Permission **„Object Read & Write“**, **„Apply to specific buckets only“** → `bingo-sicherungen`, „TTL“ „Forever“ → „Create“. Zu sehen sind einmalig „Access Key ID“ und „Secret Access Key“. Die Seite für Schritt 8 offen lassen; nirgends sonst ablegen.
+6. **Schlüssel für diesen Speicher:** zurück zu „R2 Object Storage“ → „Overview“ → bei „API Tokens“ „Manage“ → „Create Account API token“. Name `bingo-sicherung`, Permission **„Object Read & Write“**, **„Apply to specific buckets only“** → `bingo-sicherung`, „TTL“ „Forever“ → „Create“. Zu sehen sind einmalig „Access Key ID“ und „Secret Access Key“. Die Seite für Schritt 8 offen lassen; nirgends sonst ablegen.
 7. **Programm bei Supabase einsetzen:** https://supabase.com/dashboard → Projekt `bingo` → „Edge Functions“ → „Deploy a new function“ → „Via Editor“.
    1. Als Name genau `create-backup` eintragen.
    2. Den Beispieltext ganz löschen und den Inhalt dieser Datei einfügen: https://github.com/sebivtt/bingo/blob/main/supabase/functions/create-backup/index.ts (oben rechts „Copy raw file“).
@@ -242,7 +242,7 @@ Ab Schritt 10 entstehen echte Sicherungen mit allen Mail-Adressen. Auf dem Mac g
    | Name | Wert |
    |---|---|
    | `R2_ACCOUNT_ID` | „Account ID“ des Kontos aus Schritt 1: 32 Zeichen aus Ziffern und a bis f, bei Cloudflare unter „R2 Object Storage“ → „Overview“ |
-   | `R2_BUCKET` | `bingo-sicherungen` |
+   | `R2_BUCKET` | `bingo-sicherung` |
    | `R2_ACCESS_KEY_ID` | „Access Key ID“ aus Schritt 6 |
    | `R2_SECRET_ACCESS_KEY` | „Secret Access Key“ aus Schritt 6 |
 
@@ -494,7 +494,7 @@ Gebraucht wird der Mac, einmalig vorbereitet nach `README.md`, „App lokal auf 
    ```bash
    tmutil addexclusion lokal/sicherungen
    ```
-5. Die gewünschte Sicherung laden: https://dash.cloudflare.com → Konto aus Schritt F1 → „R2 Object Storage“ → `bingo-sicherungen`. Der Name nennt Tag und Uhrzeit in Weltzeit: `bingo-2027-03-06T01-47-…Z` ist die Nacht auf den 06.03.2027, 2:47 Uhr deutscher Zeit. Die mit der Uhrzeit von eben ist der jetzige Stand aus Schritt 1, nicht die gesuchte. Datei anklicken → „Download“. Im Finder aus „Downloads“ in den Ordner `lokal/sicherungen` des Projekts **verschieben**, sodass in „Downloads“ keine Kopie bleibt.
+5. Die gewünschte Sicherung laden: https://dash.cloudflare.com → Konto aus Schritt F1 → „R2 Object Storage“ → `bingo-sicherung`. Der Name nennt Tag und Uhrzeit in Weltzeit: `bingo-2027-03-06T01-47-…Z` ist die Nacht auf den 06.03.2027, 2:47 Uhr deutscher Zeit. Die mit der Uhrzeit von eben ist der jetzige Stand aus Schritt 1, nicht die gesuchte. Datei anklicken → „Download“. Im Finder aus „Downloads“ in den Ordner `lokal/sicherungen` des Projekts **verschieben**, sodass in „Downloads“ keine Kopie bleibt.
 6. Endet die Datei dort auf `.json` statt `.json.gz`, hat Safari sie beim Laden ausgepackt. Dann mit dem richtigen Namen wieder einpacken; zu sehen ist nichts:
    ```bash
    gzip lokal/sicherungen/bingo-….json
@@ -594,7 +594,7 @@ Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit 
 
 **Sicherung** (Sebastian, #116)
 
-- [ ] Bei Cloudflare im Speicher `bingo-sicherungen` liegt für jede der letzten Nächte eine Datei, und keine ist älter als 30 Tage. Läuft die Sicherung noch keine 30 Tage: „nicht geprüft“, und Anfang des Urlaubs noch einmal nachsehen.
+- [ ] Bei Cloudflare im Speicher `bingo-sicherung` liegt für jede der letzten Nächte eine Datei, und keine ist älter als 30 Tage. Läuft die Sicherung noch keine 30 Tage: „nicht geprüft“, und Anfang des Urlaubs noch einmal nachsehen.
 
 **Danach** (Sebastian)
 
@@ -631,7 +631,10 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
 - **Nächtliche Sicherung ausgefallen** (GitHub weist dir das Issue „Nächtliche Sicherung ausgefallen“ zu): Frühere Sicherungen sind noch da. Den Link im Issue öffnen und die rote Zeile lesen:
   - „Es gab noch keinen Lauf“: Schritt F ist nicht oder nicht ganz erledigt; dort mit Nr. 11 ausprobieren.
   - „danach ist eine ausgefallen“: Die Datenbank hat das Programm nicht erreicht, oder es wurde abgebrochen. Schritt F11 wiederholen.
-  - „gescheitert“: Supabase → Projekt `bingo` → „Edge Functions“ → `create-backup` → „Logs“. „Die Angabe … fehlt“ oder „ist kein…“: Schritt F8 prüfen. „Ablage … (403)“: Schlüssel falsch oder abgelaufen, Schritt F6 und F8 wiederholen. „Ablage … (404)“: Name des Speichers oder Konto falsch, oder er ist nicht auf die EU festgelegt (Schritt F4). „Ablage … (keine Antwort)“ oder eine Zahl ab 500: Störung bei Cloudflare, https://www.cloudflarestatus.com. Steht dort etwas anderes: den Text der KI geben.
+  - „gescheitert“: Supabase → Projekt `bingo` → „Edge Functions“ → `create-backup` → „Logs“. „Die Angabe … fehlt“ oder „ist kein…“: Schritt F8 prüfen. „Ablage … (403)“: eine von zwei Ursachen, siehe nächster Punkt. „Ablage … (404)“: Name des Speichers oder Konto falsch, oder er ist nicht auf die EU festgelegt (Schritt F4). „Ablage … (keine Antwort)“ oder eine Zahl ab 500: Störung bei Cloudflare, https://www.cloudflarestatus.com. Steht dort etwas anderes: den Text der KI geben.
+  - „Ablage … (403)“, zuerst den Namen prüfen, dann den Schlüssel:
+    1. **Der Name in `R2_BUCKET` stimmt nicht mit dem Namen des Speichers überein.** Wie der Speicher heißt, steht bei Cloudflare in der Liste unter „R2 Object Storage“ → „Overview“. Was eingetragen ist, zeigt Supabase nicht an. Deshalb den Namen von dort kopieren und unter „Edge Functions“ → „Secrets“ bei `R2_BUCKET` neu speichern. Dann Schritt F11; steht dort `true`, ist es behoben.
+    2. **Der Schlüssel ist falsch oder abgelaufen.** Bei Cloudflare „R2 Object Storage“ → „Overview“ → bei „API Tokens“ „Manage“: Der Schlüssel muss in der Liste stehen, darf nicht abgelaufen sein und muss für genau diesen Speicher gelten, mit „Object Read & Write“. Ob er bei Supabase richtig eingetragen ist, lässt sich nicht nachsehen. Stimmt in der Liste etwas nicht oder hat Nr. 1 nicht geholfen: Schritt F6 und F8 wiederholen und danach den alten Schlüssel in der Liste löschen.
   - „Die Datenbank antwortet nicht“: meist schläft das Projekt (oben).
 
   Danach mit Schritt F11 gleich eine neue Sicherung anlegen, nicht erst in der nächsten Nacht. Hilft das nicht, der KI den Link geben, nie eine Sicherung. Ist ein späterer Lauf grün, das Issue schließen.
