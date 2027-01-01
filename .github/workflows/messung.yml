@@ -1,0 +1,43 @@
+# Nur zur Messung für #191; wird vor dem Pull Request wieder entfernt.
+name: Messung
+
+on:
+  push:
+    branches: [claude/setze-189-191-um]
+
+permissions:
+  contents: read
+
+jobs:
+  messen:
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Anschlüsse der Testdatenbank reservieren
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run db:start
+      - name: Gilt die Reservierung noch?
+        run: sysctl net.ipv4.ip_local_reserved_ports net.ipv4.ip_local_port_range
+      - run: npx playwright install --with-deps webkit
+      - name: Messen
+        run: |
+          export CI=
+          zaehlen() { echo "ERGEBNIS $1: $(grep -E '^ +[0-9]+ (passed|failed|flaky)' "$1.txt" | tr -s ' ' | tr '\n' ' ')"; }
+          lauf() { npx playwright test --project=iphone-webkit --trace off --workers=6 --repeat-each="$2" "$3" -g "$4" > "$1.txt" 2>&1 || true; zaehlen "$1"; }
+          lauf alt 180 messung-alt "G155 Tom tippt"
+          lauf neu 180 anderswo-gestartet "G155 Tom tippt"
+          lauf probe-tippen 90 messung-probe "Probe tippen"
+          lauf probe-fill 45 messung-probe "Probe fill"
+          echo "MITTENDRIN $(grep -c 'tippen mittendrin=true' probe-tippen.txt) von $(grep -c 'MESSUNG tippen' probe-tippen.txt)"
+          grep -hE "MESSUNG" probe-*.txt | sort | uniq -c
+          grep -hE "Error:|Expected|Received" alt.txt neu.txt probe-*.txt | sort | uniq -c || true
