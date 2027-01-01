@@ -105,8 +105,9 @@ export class Net {
   private pass(request: http.IncomingMessage, response: http.ServerResponse): void {
     if (this.down) return void request.socket.destroy();
     const url = new URL(request.url!);
+    // Alles andere geht einfach durch, auch die Vorabfragen des Browsers.
+    if (!VIDEO.test(url.pathname) || request.method === 'OPTIONS') return this.forward(request, response, url, null);
     const offset = request.headers['upload-offset'];
-    const video = VIDEO.test(url.pathname) && request.method !== 'OPTIONS';
     const entry: Sent = {
       method: request.method!,
       path: url.pathname,
@@ -115,17 +116,27 @@ export class Net {
       token: request.headers.authorization ?? '',
       status: null,
     };
-    if (video) this.sent.push(entry);
-    const broken = this.broken > 0 && request.method === 'PATCH';
-    if (broken) this.broken -= 1;
-    if (broken || (this.declines && video && url.pathname.includes('/upload/resumable'))) {
-      entry.status = broken ? 500 : 404;
-      response.writeHead(entry.status, { 'access-control-allow-origin': '*' });
-      return void request.resume().on('end', () => response.end());
-    }
-    const forward = () => this.forward(request, response, url, video ? entry : null);
-    if (video && entry.offset !== null && entry.offset >= this.holdFrom) this.held.push(forward);
+    this.sent.push(entry);
+    const refusal = this.refusalTo(entry);
+    if (refusal) return this.refuse(request, response, entry, refusal);
+    const forward = () => this.forward(request, response, url, entry);
+    if (entry.offset !== null && entry.offset >= this.holdFrom) this.held.push(forward);
     else forward();
+  }
+
+  /** Womit der Speicher diese Anfrage nach den Vorgaben des Tests ablehnt; `null`: gar nicht. */
+  private refusalTo({ method, path }: Sent): number | null {
+    if (method === 'PATCH' && this.broken > 0) {
+      this.broken -= 1;
+      return 500;
+    }
+    return this.declines && path.includes('/upload/resumable') ? 404 : null;
+  }
+
+  private refuse(request: http.IncomingMessage, response: http.ServerResponse, entry: Sent, status: number): void {
+    entry.status = status;
+    response.writeHead(status, { 'access-control-allow-origin': '*' });
+    request.resume().on('end', () => response.end());
   }
 
   private forward(request: http.IncomingMessage, response: http.ServerResponse, url: URL, entry: Sent | null): void {

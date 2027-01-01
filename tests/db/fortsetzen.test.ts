@@ -108,8 +108,7 @@ describe('V110 jemand anderes kennt die Adresse von Carlas angefangenem Hochlade
     expect(await progress(carla, upload)).toMatchObject({ status: 200, offset: '400' });
   });
 
-  // Der Speicher von Supabase prüft bei dieser Abfrage keine Rechte; ändern lässt sich das von hier aus nicht (Frage aus
-  // der Umsetzung in #74). Der Test hält fest, dass sie nicht mehr verrät als Größe, Stand, Dateityp und die Adresse selbst.
+  // Der Speicher von Supabase prüft bei dieser Abfrage keine Rechte; von Sebastian hingenommen (docs/entscheidungen.md, #74).
   it('beim Abfragen des Stands erfährt man nur Größe, Stand, Dateityp und was schon in der Adresse steht', async () => {
     const { path, upload } = await halfVideo();
     const { status, headers, body } = await progress(ben, upload);
