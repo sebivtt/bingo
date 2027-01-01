@@ -95,7 +95,8 @@ describe('G140 Bei einem Konto steht aus früherer Zeit schon eine Nummer', () =
     await expect(runSql(change, [id, inventedPhone()])).rejects.toThrow(REJECTED_MESSAGE);
     expect((await accountOf(id))[field]).toBe(oldPhone);
 
-    await runSql(change, [id, '']);
+    // `phone` ist eindeutig, auch als leerer Text; `null` darf dagegen bei beliebig vielen Konten stehen.
+    await runSql(change, [id, column === 'phone' ? null : '']);
     expect((await accountOf(id))[field] ?? '').toBe('');
     await expect(runSql(change, [id, oldPhone])).rejects.toThrow(REJECTED_MESSAGE);
   });
