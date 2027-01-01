@@ -1,4 +1,5 @@
 # Automatische Prüfungen bei jedem Pull Request und auf main (CONTRIBUTING.md, Issue #1).
+# Die Teile laufen gleichzeitig, jeder auf einem eigenen Rechner mit eigener lokaler Datenbank (Issue #182).
 name: Prüfungen
 
 on:
@@ -10,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  pruefen:
+  grundpruefungen:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,12 +30,49 @@ jobs:
         run: npm run db:start
       - name: Vitest (inkl. Zugriffsregeln)
         run: npm test
+
+  rauchtests:
+    strategy:
+      # Scheitert ein Teil, laufen die anderen zu Ende; so sind alle roten Tests auf einmal zu sehen.
+      fail-fast: false
+      matrix:
+        # Mehr oder weniger Teile: nur diese Liste ändern. Playwright verteilt die Testdateien selbst, jede auf genau einen Teil.
+        teil: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Lokale Supabase starten
+        run: npm run db:start
       - name: WebKit und Chromium für Playwright
         run: npx playwright install --with-deps webkit chromium
       - name: Rauchtests mit WebKit in iPhone-Größe, Kernabläufe auch mit Chromium
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.teil }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          # Je Teil und Versuch ein eigener Name, sonst kämen sich die Berichte in die Quere.
+          name: playwright-report-${{ matrix.teil }}-${{ github.run_attempt }}
           path: playwright-report/
+
+  # Das Gesamtergebnis. Der Name ist auf GitHub als Pflichtprüfung vor dem Übernehmen eingetragen und muss so bleiben.
+  pruefen:
+    needs: [grundpruefungen, rauchtests]
+    # Auch nach einem roten oder abgebrochenen Teil: Ein übersprungener Job zählt auf GitHub wie ein grüner.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sind alle Teile grün?
+        env:
+          CHECKS: ${{ needs.grundpruefungen.result }}
+          SMOKE_TESTS: ${{ needs.rauchtests.result }}
+        run: |
+          echo "Grundprüfungen: $CHECKS, Rauchtests: $SMOKE_TESTS"
+          if [ "$CHECKS" != "success" ] || [ "$SMOKE_TESTS" != "success" ]; then
+            echo "::error::Nicht alle Teile sind grün. Welcher Test rot war, steht im roten Teil."
+            exit 1
+          fi
