@@ -251,7 +251,7 @@ export function useSettingsPage(
   const over = useRef(false);
   // Ebenso; ein gelöschtes Spiel kommt nicht wieder, auch wenn inzwischen der alte Titel dasteht oder das Netz fehlt (G152).
   const gone = useRef(false);
-  // Ein zweites Verlassen, während das erste noch speichert, öffnete die nächste Seite sonst zweimal (Prüfung zu #152, M1).
+  // Ein zweites Verlassen, während das erste noch speichert, öffnete die nächste Seite sonst zweimal (Prüfung zu Issue 152, M1).
   const closing = useRef(false);
   // Auch beim Aufbau der Seite, damit nach „Spiel beenden“ das Ergebnis zu sehen ist (G95).
   useLayoutEffect(() => {
