@@ -17,9 +17,9 @@ import { tasksNeeded, type Game } from '../lib/gameRules';
 import { isNoLongerPreparing } from '../lib/games';
 import type { PlayState } from '../lib/lastState';
 import type { BoardCell } from '../lib/playRules';
-import { loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
+import { CELL_TAKEN, loadCreatorName, loadTasks, placeTask, swapCells } from '../lib/tasks';
 import { CellText } from './CellText';
-import { CellDialog, type DialogMode } from './CellDialog';
+import { CellDialog, type DialogMode, type LateAnswer } from './CellDialog';
 import type { Witness } from './ConfirmationCard';
 import { Eyebrow } from './Layout';
 import { OwnBoard, type RankingSync } from './PlaySection';
@@ -145,6 +145,9 @@ export function useOpenCell({ tasks, setTasks, refresh, size, freeCell }: Board,
   const [open, setOpen] = useState<Cell | null>(null);
   const [busyCells, setBusyCells] = useState<Cell[]>([]);
   const failures = useLateFailures(size, freeCell);
+  const [lateAnswers, setLateAnswers] = useState<LateAnswer[]>([]);
+  const answeredLate = (answer: LateAnswer) =>
+    setLateAnswers((current) => [...current.filter((entry) => !sameCell(entry.cell, answer.cell)), answer]);
 
   function following(cell: Cell): Cell | null {
     let next = nextCell(cell, size, freeCell);
@@ -157,22 +160,27 @@ export function useOpenCell({ tasks, setTasks, refresh, size, freeCell }: Board,
     // Geht das Fenster wieder auf, wartet „Speichern“ auf die erste Antwort; sonst könnte sie die neuere überholen (G128).
     busy: busyCells.some((entry) => sameCell(entry, cell)),
     swapBlocked: busyCells.length > 0,
+    lateAnswer: lateAnswers.find((entry) => sameCell(entry.cell, cell)) ?? null,
     onBusy: (busy: boolean) =>
       setBusyCells((current) => [...current.filter((entry) => !sameCell(entry, cell)), ...(busy ? [cell] : [])]),
     onSaved: (task: Task, next: boolean, late: boolean) => {
       setTasks((current) => [...current.filter((entry) => entry.id !== task.id), task], late);
       failures.succeeded(cell);
-      if (!late) setOpen(next ? following(cell) : null);
+      if (late) answeredLate({ cell, task });
+      else setOpen(next ? following(cell) : null);
     },
     onCleared: (id: string, outdated: boolean, late: boolean) => {
       setTasks((current) => current.filter((entry) => entry.id !== id), late);
       failures.succeeded(cell);
-      if (!late) setOpen(null);
+      if (late) answeredLate({ cell, task: undefined });
+      else setOpen(null);
       // Auf dem anderen Gerät kann inzwischen eine neue Aufgabe auf dem Feld stehen (Issue 60).
       if (outdated) refresh?.();
     },
     onFailed: (message: string, late: boolean) => {
       if (late) failures.add(cell, message);
+      // Schließt man das Fenster, zeigt das Brett dann die andere Aufgabe (Issue 150); das Fenster selbst bleibt, wie es ist.
+      if (message === CELL_TAKEN) refresh?.();
     },
   });
 

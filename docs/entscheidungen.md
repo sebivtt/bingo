@@ -971,3 +971,15 @@ Klärung und Szenarien im Issue #96.
 2. **Schon gespeicherte Nummern bleiben unberührt.** Betroffene können sich weiter anmelden, und die Nummer lässt sich entfernen.
 3. **Risiko wie bei #56 und #92:** Die Tabelle gehört Supabase; `docs/betrieb.md`, „Wenn etwas schiefgeht“, nennt den Befehl zum Abschalten.
 4. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Es wird weniger gespeichert, nicht mehr.
+
+## 2027-01-01 Eine Aufgabe ändern, die auf einem anderen Gerät geleert wurde (#150)
+
+Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #150. Ergänzt „Eine späte Antwort lässt das offene Fenster in Ruhe (#76)“, Nr. 3.
+
+### Von der KI entschieden
+
+1. **Ist das Feld noch frei, wird das Eingetippte dort gespeichert,** ohne Meldung. Ob es frei ist, entscheidet die Datenbank im selben Schritt, nicht der Stand auf dem Handy.
+2. **Steht dort eine andere Aufgabe, bleibt sie,** und im Fenster steht „Auf diesem Feld steht inzwischen eine andere Aufgabe.“ Das Brett dahinter lädt dabei neu.
+3. **Ein offenes Fenster bleibt bei der Aufgabe, mit der es geöffnet wurde,** auch wenn das Brett dahinter neu lädt, z. B. nach einem Wechsel der App. Bisher überschrieb „Speichern“ dann ungefragt die Aufgabe vom anderen Gerät. Was dieses Gerät selbst noch gespeichert hat, übernimmt das Fenster weiter (#76).
+4. **Hat man das Feld am anderen Gerät getauscht statt geleert, bleibt es vorerst beim bisherigen Verhalten:** Geändert wird die Aufgabe auf ihrem neuen Feld. Dass das Brett dabei bis zum Neuladen falsch aussieht, ist ein eigener Fehler (#168).
+5. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Kam eine zweite späte Antwort für ein anderes Feld, vergaß das offene Fenster das eben Gespeicherte. M2 (mittel): Ging beim Füllen nur die Antwort verloren, nannte das Fenster die eigene Aufgabe als doppelt. Beide behoben. M3 (mittel, schon vorher vorhanden): Nr. 4. G1 (gering): zwei Tests fehlten.

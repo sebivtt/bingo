@@ -298,7 +298,7 @@ type CorrectProps = {
   placed: Task[];
   cell: Cell;
   onClose: () => void;
-} & Pick<ComponentProps<typeof CellDialog>, 'busy' | 'onBusy' | 'onSaved' | 'onCleared' | 'onFailed'>;
+} & Pick<ComponentProps<typeof CellDialog>, 'busy' | 'lateAnswer' | 'onBusy' | 'onSaved' | 'onCleared' | 'onFailed'>;
 
 /** Fenster aus #33 zum Korrigieren einer Aufgabe nach dem Start (S8); leeren und tauschen geht dann nicht mehr. */
 function CorrectDialog({ game, placed, cell, ...rest }: CorrectProps) {
