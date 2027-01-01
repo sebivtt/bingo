@@ -68,11 +68,10 @@ jobs:
     steps:
       - name: Sind alle Teile grün?
         env:
-          CHECKS: ${{ needs.grundpruefungen.result }}
-          SMOKE_TESTS: ${{ needs.rauchtests.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "Grundprüfungen: $CHECKS, Rauchtests: $SMOKE_TESTS"
-          if [ "$CHECKS" != "success" ] || [ "$SMOKE_TESTS" != "success" ]; then
+          echo "Ergebnisse der Teile: $RESULTS"
+          if ! [[ "$RESULTS" =~ ^success(\ success)*$ ]]; then
             echo "::error::Nicht alle Teile sind grün. Welcher Test rot war, steht im roten Teil."
             exit 1
           fi
