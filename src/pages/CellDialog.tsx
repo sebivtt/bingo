@@ -78,7 +78,7 @@ export function CellDialog(props: Props) {
       ) : (
         <h2 id="cell-dialog-title">Feld {number}</h2>
       )}
-      {reading ? <ReadOnly task={props.task} onClose={props.onClose} /> : <TaskForm {...props} task={edited} />}
+      {reading ? <ReadOnly task={props.task} onClose={props.onClose} /> : <TaskForm {...props} task={edited.task} taskId={edited.id} />}
     </dialog>
   );
 }
@@ -122,11 +122,13 @@ function useInputs(task: Task | undefined, defaultProofTypes: ProofType[]) {
  * Die Aufgabe, die dieses Fenster bearbeitet: die vom Öffnen oder aus einer eigenen späten Antwort (Issue 76, G128). Lädt
  * das Brett dahinter neu und steht dort jetzt eine andere, bleibt es trotzdem dabei; sonst überschriebe „Speichern“ sie
  * ungefragt (Issue 150, V91). Ändert ein anderes Gerät dieselbe Aufgabe, zeigt das Fenster weiter deren neuen Stand.
+ * `id` gilt auch für ein leeres Feld: Kam dessen neue Aufgabe an und nur die Antwort ging verloren, findet das Fenster sie so.
  */
-function useEditedTask({ task, tasks, lateAnswer }: Props): Task | undefined {
-  const [opened] = useState({ task, lateAnswer });
+function useEditedTask({ task, tasks, lateAnswer }: Props): { id: string; task: Task | undefined } {
+  const [opened] = useState(() => ({ task, lateAnswer, newId: task?.id ?? crypto.randomUUID() }));
   const edited = lateAnswer && lateAnswer !== opened.lateAnswer ? lateAnswer.task : opened.task;
-  return tasks.find((entry) => entry.id === edited?.id) ?? edited;
+  const id = edited?.id ?? opened.newId;
+  return { id, task: tasks.find((entry) => entry.id === id) ?? edited };
 }
 
 /** Ob dieses Fenster inzwischen geschlossen ist, auch wenn dasselbe Feld wieder offen ist. */
@@ -141,12 +143,12 @@ function useClosed() {
   return closed;
 }
 
+/** `task` und `taskId` aus `useEditedTask`. */
+type FormProps = Props & { taskId: string };
+
 /** Zustand und Speichern des Fensters; ohne Netz bleibt alles Eingetippte samt Häkchen stehen (G6, M10). */
-function useTaskForm(props: Props) {
-  const { cell, task, mode, size, onBusy } = props;
-  const [newId] = useState(() => task?.id ?? crypto.randomUUID());
-  // Eine späte Antwort kann das leere Feld inzwischen gefüllt haben; dann gilt deren Aufgabe (Issue 76, G128).
-  const id = task?.id ?? newId;
+function useTaskForm(props: FormProps) {
+  const { cell, task, taskId: id, mode, size, onBusy } = props;
   const inputs = useInputs(task, props.defaultProofTypes);
   const { text, keyword, proofTypes } = inputs;
   const [message, setMessage] = useState<Message>(null);
@@ -187,7 +189,7 @@ function useTaskForm(props: Props) {
 }
 
 /** Eingaben eines Felds: Aufgabe, bei 6×6 und 7×7 das Stichwort, die Häkchen für den Nachweis und die Knöpfe. */
-function TaskForm(props: Props) {
+function TaskForm(props: FormProps) {
   const form = useTaskForm(props);
   // Nach dem Start darf auch das Stichwort nicht leer werden (unabhängige Prüfung, Befund 1).
   const keywordMissing = props.mode === 'correct' && needsKeyword(props.size) && form.keyword.trim() === '';
