@@ -192,6 +192,94 @@ test.describe('V97 das Brett zeigt nie ein leeres Feld, auf dem eine Aufgabe ste
   });
 });
 
+/** Hält die Antwort auf die nächste Änderung an einer Aufgabe fest; gespeichert ist sie bei `sent` schon. */
+async function holdAnswer(page: Page) {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  let arrived = () => {};
+  const sent = new Promise<void>((resolve) => (arrived = resolve));
+  await page.route(/\/rest\/v1\/tasks/, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    const response = await route.fetch();
+    arrived();
+    await held;
+    await route.fulfill({ response });
+  });
+  return { sent, release: answer };
+}
+
+/** Tom wechselt kurz die App und kommt zurück; wartet, bis das Brett hinter dem Fenster neu geladen ist. */
+async function returnToApp(page: Page, tasks: Record<number, string>) {
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  for (const [number, task] of Object.entries(tasks))
+    await expect(page.locator('[data-cell]').nth(Number(number) - 1)).toContainText(task);
+}
+
+test.describe('bei langsamem Netz überschneiden sich Antworten (Prüfung, M1 und M2)', () => {
+  test('M1 erst nach dem Speichern getauscht, das Brett lädt noch vor der Antwort neu: Es bleibt richtig', async ({ page }) => {
+    const game = await openTomsGame(page);
+    const answer = await holdAnswer(page);
+    await edit(page, 3);
+    await button(page, 'Speichern').click();
+    await answer.sent;
+    await swapOnIpad(game, 3, 5);
+    await returnToApp(page, { 3: 'Aufgabe 5', 5: TYPED });
+    answer.release();
+    await expectBoard(page, { 3: 'Aufgabe 5', 5: TYPED });
+  });
+
+  test('M1 vor dem Speichern getauscht, das Brett lädt noch vor der Antwort neu: Kein Feld wird zwischendurch leer', async ({
+    page,
+  }) => {
+    const game = await openTomsGame(page);
+    const answer = await holdAnswer(page);
+    await edit(page, 3);
+    await swapOnIpad(game, 3, 5);
+    await button(page, 'Speichern').click();
+    await answer.sent;
+    await returnToApp(page, { 3: 'Aufgabe 5', 5: TYPED });
+    // Ab jetzt kommt beim Nachladen nichts mehr an; das Brett muss auch ohne stimmen.
+    await page.route(/\/rest\/v1\/tasks\?select=id%2C/, (route) =>
+      route.request().method() === 'GET' ? new Promise<void>(() => {}) : route.fallback(),
+    );
+    answer.release();
+    await expectBoard(page, { 3: 'Aufgabe 5', 5: TYPED });
+  });
+
+  test('M2 während des Nachladens ein anderes Feld gespeichert: Die ältere Antwort überschreibt es nicht', async ({ page }) => {
+    const game = await openTomsGame(page);
+    await edit(page, 3);
+    await swapOnIpad(game, 3, 5);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    let arrived = () => {};
+    const read = new Promise<void>((resolve) => (arrived = resolve));
+    let holding = false;
+    await page.route(/\/rest\/v1\/tasks/, async (route) => {
+      if (route.request().method() === 'PATCH') {
+        // Nur was nach dem ersten Speichern gelesen wird, ist älter als das zweite.
+        holding = route.request().postData()?.includes(TYPED) ?? false;
+        return route.fallback();
+      }
+      if (!holding) return route.fallback();
+      const response = await route.fetch();
+      arrived();
+      await held;
+      await route.fulfill({ response });
+    });
+    await button(page, 'Speichern').click();
+    await read;
+    await page.waitForTimeout(300);
+    await button(page, 'Abbrechen').click();
+    await edit(page, 8, 'Schneeengel gemacht');
+    await button(page, 'Speichern').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    answer();
+    await page.waitForTimeout(1000);
+    await expectBoard(page, { 3: 'Aufgabe 5', 5: TYPED, 8: 'Schneeengel gemacht' });
+  });
+});
+
 test.describe('Grenzfälle', () => {
   test('G162 am iPad auf ein leeres Feld verschoben: dort steht der neue Text, Feld 3 ist wirklich leer', async ({ page }) => {
     const game = await openTomsGame(page, FULL.filter((task) => task.text !== 'Aufgabe 5'));
