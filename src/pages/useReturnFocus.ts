@@ -12,7 +12,7 @@ function focusIfLost(element: HTMLElement | null | undefined) {
 
 /**
  * Nach dem Schließen des Fensters eines Felds steht der Fokus wieder auf diesem Feld; gibt es es nicht mehr oder lässt es sich
- * nicht mehr antippen, auf dem Brett (Issue 87, D4, G206). Ohne das stünde er im Nichts, weil das Fenster ganz verschwindet,
+ * nicht mehr antippen, auf dem Brett, ohne Brett auf der Überschrift der Seite (Issue 87, D4, G206). Ohne das stünde er im Nichts, weil das Fenster ganz verschwindet,
  * und VoiceOver begänne wieder oben auf der Seite. Liefert den Verweis für das Brett, dessen Kinder die Felder sind.
  */
 export function useReturnFocus(open: Cell | null, size: number) {
@@ -23,7 +23,8 @@ export function useReturnFocus(open: Cell | null, size: number) {
     last.current = open;
     if (open || !cell) return;
     const place = cell.row < size && cell.column < size ? board.current?.children[cellNumber(cell, size) - 1] : undefined;
-    focusIfLost(place instanceof HTMLButtonElement && !place.disabled ? place : board.current);
+    const rest = board.current ?? document.querySelector<HTMLElement>('main h1');
+    focusIfLost(place instanceof HTMLButtonElement && !place.disabled ? place : rest);
   }, [open, size]);
   return board;
 }

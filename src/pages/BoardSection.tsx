@@ -304,6 +304,8 @@ function PreparationBoard(props: Props) {
   const { open, setOpen, tap, dialogFor, failures, waiting, board, mode, failed, moved, foundOutdated, swap } = usePreparation(props);
   const visible = game.creatorId === userId || game.startedAt !== null || game.tasksVisibleBeforeStart;
 
+  // Blendet der Ersteller die Aufgaben aus, während jemand eine liest, geht die Karte zu und später nicht von selbst wieder auf.
+  if (!visible && open) setOpen(null);
   if (!visible) return <Waiting name={parts.players.find((player) => player.userId === game.creatorId)?.name ?? 'Der Ersteller'} />;
 
   return (

@@ -1150,7 +1150,7 @@ Klärung und Szenarien im Issue #186. Ergänzt 2026-12-30 „Schrift in den Feld
 
 ### Von der KI entschieden
 
-1. **Kurz ist eine Aufgabe, wenn sie in sichtbar größerer Schrift ganz und ohne Trennung ins Feld passt.** Das misst die App je Feld nach (`src/pages/CellText.tsx`); eine feste Zahl von Zeichen träfe es nicht, weil Wortlängen, Zeichen und Haken mitzählen. Passt es erst mit weniger als 15 % mehr, bleibt die Schrift, wie sie war.
+1. **Kurz ist eine Aufgabe, wenn sie in sichtbar größerer Schrift ganz und ohne Trennung ins Feld passt.** Das misst die App je Feld nach (`src/pages/CellText.tsx`); eine feste Zahl von Zeichen träfe es nicht, weil Wortlängen, Zeichen und Haken mitzählen. Die Buchstaben stehen dann etwas enger, wie bei kurzen Stichwörtern. Passen nicht mindestens 10 % mehr, bleibt die Schrift, wie sie war; ebenso bei Aufgaben, die schon bisher mit „…“ endeten.
 2. **Fremde Bretter bleiben, wie sie sind,** ebenso 6×6 und 7×7. Die größere Schrift gibt es auf dem eigenen Brett und vor dem Start.
 3. **„Frei“ wächst mit,** sonst stünde es als Einziges klein zwischen den großen.
 4. **Die Spielregel schiebt das Brett nach unten, bis man ein Feld hat.** Solange passt ein 5×5-Brett mit Anfragen, Gewinner und Hinweis nicht mehr ganz ins Bild; danach wieder. Ergänzt 2026-12-31 „Anfragen und Home-Bildschirm-Hinweis als Zeilen (#135)“.

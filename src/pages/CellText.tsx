@@ -44,7 +44,7 @@ function hasRoom(text: HTMLElement, cell: HTMLElement): boolean {
 /** Um so viel wächst die Schrift je Stufe, als Anteil der üblichen Größe im Feld. */
 const STEP = 0.05;
 /** Weniger Stufen sieht man kaum; dann bleibt die Aufgabe, wie sie ist, und das Brett ruhiger. */
-const MIN_STEPS = 3;
+const MIN_STEPS = 2;
 
 /**
  * Macht eine Aufgabe so groß, wie das Feld es erlaubt, höchstens wie den übrigen Text (Issue 186). Was größer nicht ganz und
@@ -54,7 +54,8 @@ const MIN_STEPS = 3;
 function growText(text: HTMLElement) {
   delete text.dataset.grown;
   const cell = text.closest<HTMLElement>('[data-cell]');
-  if (!cell) return;
+  // Was schon in üblicher Schrift mit „…“ endet, ist eine lange Aufgabe und bleibt, wie sie ist.
+  if (!cell || isCut(text, true)) return;
   const limit = parseFloat(getComputedStyle(document.documentElement).fontSize) / parseFloat(getComputedStyle(text).fontSize);
   const grow = (step: number) => text.style.setProperty('--cell-growth', String(1 + step * STEP));
   // `fits` passt sicher, `tooBig` nicht.
