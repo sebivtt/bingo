@@ -983,3 +983,15 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 3. **Ein offenes Fenster bleibt bei der Aufgabe, mit der es geöffnet wurde,** auch wenn das Brett dahinter neu lädt, z. B. nach einem Wechsel der App. Bisher überschrieb „Speichern“ dann ungefragt die Aufgabe vom anderen Gerät. Was dieses Gerät selbst noch gespeichert hat, übernimmt das Fenster weiter (#76).
 4. **Hat man das Feld am anderen Gerät getauscht statt geleert, bleibt es vorerst beim bisherigen Verhalten:** Geändert wird die Aufgabe auf ihrem neuen Feld. Dass das Brett dabei bis zum Neuladen falsch aussieht, ist ein eigener Fehler (#168).
 5. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Kam eine zweite späte Antwort für ein anderes Feld, vergaß das offene Fenster das eben Gespeicherte. M2 (mittel): Ging beim Füllen nur die Antwort verloren, nannte das Fenster die eigene Aufgabe als doppelt. Beide behoben. M3 (mittel, schon vorher vorhanden): Nr. 4. G1 (gering): zwei Tests fehlten.
+
+## 2027-01-01 Titel oder Enddatum ändern, nachdem das Spiel auf einem anderen Gerät gestartet wurde (#156)
+
+Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #156.
+
+### Von der KI entschieden
+
+1. **Das Brett lädt im Hintergrund nach, ohne zusätzliche Meldung.** Die Änderung ist ja gelungen; gefehlt haben nur die Aufgaben auf dem Brett.
+2. **Die Einstellungen bleiben dabei offen, und Eingetipptes bleibt stehen.** Bisher gingen sie zu, und das leere Brett erschien.
+3. **Bis die Aufgaben da sind, steht statt des Bretts eine leere Karte, ohne Netz „Keine Verbindung …“ mit „Nochmal versuchen“.** Ist das Netz zurück, erscheint das Brett von selbst.
+4. **Erfährt die App vom Start, weil man sie verlassen hat und zurückkehrt oder ein Funkloch endet, bleibt es beim bisherigen Verhalten:** Die Seite baut sich neu auf, und die Einstellungen gehen zu.
+5. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Kam nach dem Ändern des Titels noch eine späte Ablehnung vom Brett an, z. B. zum Tauschen, gingen die Einstellungen doch zu. Behoben. G1 (gering, schon vorher vorhanden): Vor dem Start fragt die App nach jeder gespeicherten Einstellung auch die Aufgaben neu ab, selbst wenn nur der Titel neu ist. Das bleibt: Man sieht nichts davon, und auf demselben Weg kommen Aufgaben vom anderen Gerät an.

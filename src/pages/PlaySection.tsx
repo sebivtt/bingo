@@ -25,11 +25,14 @@ import { CloudSign } from './Waiting';
 
 /**
  * Hält Aufgaben und Brett einer Person und lädt beides neu, wenn man in die App zurückkehrt; dazwischen gibt es keine
- * Live-Aktualisierung (Akzeptanzkriterium „Stand beim Öffnen bzw. beim Zurückkehren in die App“). Ohne `initial`
- * lädt es sofort (fremdes Brett, S7), ohne Netz den gespeicherten Stand (#40). `onReload` lädt mit, was sonst noch vom
- * Stand abhängt (Rangliste, #7). Kommt das Netz nach einem Funkloch zurück, lädt es ebenfalls neu.
+ * Live-Aktualisierung (Akzeptanzkriterium „Stand beim Öffnen bzw. beim Zurückkehren in die App“). Ohne `own.initial`
+ * lädt es sofort (Issue 156); ein fremdes Brett (`own` ist `null`, S7) ebenso, ohne Netz den gespeicherten Stand (#40).
+ * `own.onReload` lädt mit, was sonst noch vom Stand abhängt (Rangliste, #7). Kommt das Netz nach einem Funkloch zurück,
+ * lädt es ebenfalls neu.
  */
-function usePlay(gameId: string, ownerId: string, initial: PlayState | null, onReload?: () => void) {
+function usePlay(gameId: string, ownerId: string, own: { initial: PlayState | null; onReload: () => void } | null) {
+  const initial = own?.initial ?? null;
+  const isOwn = own !== null;
   const [state, setState] = useState<PlayState | null>(initial);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -39,14 +42,14 @@ function usePlay(gameId: string, ownerId: string, initial: PlayState | null, onR
     const load = () => loadPlayState(gameId, ownerId);
     const reload = () => {
       if (document.visibilityState !== 'visible') return;
-      onReload?.();
+      own?.onReload();
       // Das eigene Brett liegt mit dem ganzen Spiel auf dem Handy; hier geht es nur noch um neuere Stände.
       const show = ({ data, error: failed }: Awaited<ReturnType<typeof load>>) => {
         if (!active) return;
         setError(failed);
         if (data) setState(data);
       };
-      if (initial === null) void loadOrSaved(SAVED.board(gameId, ownerId), load, show);
+      if (!isOwn) void loadOrSaved(SAVED.board(gameId, ownerId), load, show);
       else void load().then(show);
     };
     if (initial === null || attempt > 0) reload();
@@ -57,19 +60,18 @@ function usePlay(gameId: string, ownerId: string, initial: PlayState | null, onR
       unsubscribe();
       document.removeEventListener('visibilitychange', reload);
     };
-    // `initial` zählt nur beim ersten Mal; danach hält dieser Baustein den Stand selbst. `onReload` ändert sich bei
+    // `initial` zählt nur beim ersten Mal; danach hält dieser Baustein den Stand selbst. `own` ändert sich bei
     // jedem Zeichnen, tut aber immer dasselbe.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sonst lüde jedes Zeichnen der Spielseite neu
   }, [gameId, ownerId, attempt]);
 
-  const own = initial !== null;
   // Was hinausgegangen ist, zeigt das eigene Brett sofort, ohne auf das Neuladen zu warten (#41).
   useEffect(() => {
-    if (!own) return undefined;
+    if (!isOwn) return undefined;
     return onSent((sentGame, taskId, fields) => {
       if (sentGame === gameId) setState((current) => current && { ...current, cells: withFields(current.cells, taskId, fields) });
     });
-  }, [gameId, own]);
+  }, [gameId, isOwn]);
 
   return { state, setState, error, retry: () => setAttempt((count) => count + 1) };
 }
@@ -455,7 +457,8 @@ export type RankingSync = { refresh: () => void; error: string | null };
 type OwnProps = {
   game: Game;
   userId: string;
-  initial: PlayState;
+  /** `null`: noch nicht geladen; dann lädt das Brett selbst (Issue 156). */
+  initial: PlayState | null;
   ranking: RankingSync;
   witnesses: Witness[];
   /** Meldet die Felder, sooft sie sich ändern (#42). */
@@ -467,7 +470,7 @@ type OwnProps = {
  * Rangliste oder die Anfragen nicht neu laden, damit ohne Netz nur eine Meldung dasteht; „Nochmal versuchen“ lädt alles.
  */
 export function OwnBoard({ game, userId, initial, ranking, witnesses, onCells }: OwnProps) {
-  const { state, setState, error, retry } = usePlay(game.id, userId, initial, ranking.refresh);
+  const { state, setState, error, retry } = usePlay(game.id, userId, { initial, onReload: ranking.refresh });
   const cells = state?.cells;
   useEffect(() => {
     if (cells) onCells(cells);
@@ -487,6 +490,7 @@ export function OwnBoard({ game, userId, initial, ranking, witnesses, onCells }:
           onStale={retry}
         />
       )}
+      {!state && <div className="card" aria-busy={!message || undefined} />}
       {message && <ReloadFailed message={message} onRetry={retry} />}
     </section>
   );
