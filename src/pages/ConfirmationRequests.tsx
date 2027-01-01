@@ -160,7 +160,7 @@ type RejectProps = { message: string | null; busy: boolean; onReject: (reason: s
 function RejectForm({ message, busy, onReject, onCancel }: RejectProps) {
   const [reason, setReason] = useState('');
   const fieldId = useId();
-  useHeldPage('typing');
+  useHeldPage('typing', reason.trim() !== '');
   return (
     <form
       onSubmit={(event) => {

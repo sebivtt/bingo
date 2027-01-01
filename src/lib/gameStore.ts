@@ -204,10 +204,11 @@ export function gameStore(gameId: string, userId: string) {
     const readNow = async () => {
       const answer = await read();
       from = answer.from;
+      // Erst jetzt, auch wenn inzwischen der gespeicherte Stand einsprang: Sonst wechselte die Seite mitten im Tippen.
+      reloading = false;
       return answer;
     };
     void loadOrSaved(key, readNow, ({ data, error, old }) => {
-      reloading = false;
       if (!old) return show({ data, error, from });
       const number = savedNumber(key);
       if (data && isOpen && (!view.game || number > lastChange())) take({ whole: data, from: number });

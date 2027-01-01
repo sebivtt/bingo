@@ -1,24 +1,58 @@
 // Befunde der unabhängigen Prüfung zum gemeinsamen Stand (Issue #185), in iPhone-Größe mit WebKit gegen die lokale Supabase.
 // Tom (Ersteller), Ben, alle Aufgaben und Fotos sind erfunden.
+import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import { fullBoard, startGame } from '../support/local-supabase';
 import { cameraPhoto } from '../support/photo';
 import { openSettings } from '../support/settings';
-import { alert, button, cell, holdChange, must, openGame, runningGame, test } from '../support/stand';
+import { alert, button, cell, holdChange, must, openGame, returnToApp, runningGame, taskId, test } from '../support/stand';
 import { openTab } from '../support/tabs';
+
+/** Safari meldet das Verlassen eines Felds nicht immer; ab jetzt kommt es nie an. */
+const withoutBlur = (page: Page) =>
+  page.evaluate(() => {
+    for (const name of ['blur', 'focusout']) window.addEventListener(name, (event) => event.stopImmediatePropagation(), true);
+  });
 
 test('Befund 1: Titel getippt und „Zurück“, ohne das Feld zu verlassen: „Spiel starten“ zeigt danach das laufende Spiel', async ({ page }) => {
   await openGame(page);
   await openSettings(page);
-  // Safari meldet das Verlassen des Felds nicht immer; hier kommt es nie an.
-  await page.evaluate(() => {
-    for (const name of ['blur', 'focusout']) window.addEventListener(name, (event) => event.stopImmediatePropagation(), true);
-  });
+  await withoutBlur(page);
   await page.getByLabel('Titel').fill('Skiurlaub 2028');
   await button(page, 'Zurück').dispatchEvent('click');
   await button(page, 'Spiel starten').click();
   await button(page, 'Starten').click();
   await expect(page.getByText('0 von 9 erledigt')).toBeVisible();
+});
+
+test('zweite Prüfung, A: Das Spiel läuft inzwischen, und der leere Titel lässt sich nicht speichern: Die Meldung bleibt', async ({ page }) => {
+  const { gameId } = await openGame(page);
+  await openSettings(page);
+  await withoutBlur(page);
+  await page.getByLabel('Titel').fill('');
+  await startGame(gameId);
+  await returnToApp(page);
+  await page.waitForTimeout(1000);
+  await button(page, 'Zurück').dispatchEvent('click');
+  await expect(page.locator('#title-message')).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(page.locator('#title-message')).toBeVisible();
+  await page.getByLabel('Titel').fill('Skiurlaub 2028');
+  await button(page, 'Zurück').dispatchEvent('click');
+  await expect(runningGame(page)).toBeVisible();
+});
+
+test('zweite Prüfung, B: Ein leeres „Ablehnen“ hält das beendete Spiel nicht auf', async ({ page }) => {
+  const tasks = fullBoard(3, { keyword: false });
+  tasks[0] = { ...tasks[0]!, proof_types: ['confirmation'] };
+  const { gameId, people } = await openGame(page, { me: 'Ben', players: ['Ben', 'Carla'], started: true, tasks });
+  await must(people.Carla.ipad.rpc('request_confirmation', { task: await taskId(gameId, 'Aufgabe 1'), entry: randomUUID() }));
+  await openTab(page, 'Brett');
+  await button(page, '1 Anfrage wartet auf dich').click();
+  await button(page, 'Ablehnen').click();
+  await must(people.Tom.ipad.rpc('end_game', { game: gameId }));
+  await openTab(page, 'Brett');
+  await expect(page.locator('.result')).toBeVisible();
 });
 
 test.describe('Befund 2: Das Spiel ist inzwischen vorbei, und ein Foto wird abgelehnt, als die Karte schon zu ist', () => {

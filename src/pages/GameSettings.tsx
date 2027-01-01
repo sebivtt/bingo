@@ -230,7 +230,8 @@ export function useAutoSave(game: Game, store: GameStore) {
   async function saveTyped(): Promise<Outcome> {
     const outcome = await whileLeaving(saveAndCheck);
     // Safari verlässt das Titelfeld beim Antippen von „Zurück“ nicht immer; sonst wartete die Seite nach dem Start ewig.
-    setTyping(false);
+    // Scheitert es, bleiben Eingetipptes und Meldung stehen.
+    if (outcome !== 'failed') setTyping(false);
     return outcome;
   }
 
