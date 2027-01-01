@@ -1036,3 +1036,13 @@ Für EIN-02; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 2. **Ist die Antwort auf eine Änderung noch unterwegs, erscheint das laufende Spiel trotzdem.** Sobald die Änderung gelungen ist, lädt die Seite ihre Teile nach, und die Anzeige stimmt; offene Einstellungen bleiben offen. Nicht gewählt: auf die Antwort warten, denn eine hängende Antwort hielte das laufende Spiel auf (#80, unabhängige Prüfung M1).
 3. **Der auf dem Handy gespeicherte Stand ersetzt ein schon offenes Spiel nur, wenn er nach der letzten eigenen Änderung geladen wurde.** Sonst bleibt bei schlechtem Netz nach dem Start das Spiel in Vorbereitung stehen, mit dem Hinweis „Ohne Netz“, bis das laufende Spiel geladen ist.
 4. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Blieb außerdem eine zweite Änderung ganz ohne Antwort, lud die Seite nach der gelungenen nicht nach. M2 (mittel): Ein schon gespeichertes laufendes Spiel wurde bei schlechtem Netz zurückgehalten. Beide behoben. G1 (gering): Ein Test für „Spiel beenden“ fehlte; er ist ergänzt.
+
+## 2027-01-01 Abriss beim Zurückspielen einer Sicherung (#164)
+
+Für NFA-03; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #164.
+
+### Von der KI entschieden
+
+1. **Ob „riss ab“ oder „Keine Verbindung“ dasteht, hängt nur davon ab, ob die Verbindung schon stand.** Das Kürzel des Fehlers taugt dafür nicht: Je nachdem, wie viel gerade unterwegs ist, meldet das System denselben Abriss verschieden.
+2. **Legt die Gegenseite schon beim Aufbau auf,** heißt es „Keine Verbindung zur Datenbank (beim Aufbau abgebrochen)“. Bisher stand dort „riss ab“.
+3. **Nennt die Datenbank selbst einen Grund,** bevor sie die Verbindung beendet, steht weiter dieser Grund da („Die Datenbank meldet …“), denn er hilft mehr.
