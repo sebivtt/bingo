@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
   TASK_MESSAGES,
   cellNumber,
@@ -8,6 +8,7 @@ import {
   missingLabel,
   nextCell,
   offBoardTasks,
+  taskCells,
   taskAt,
   type Cell,
   type Task,
@@ -89,31 +90,61 @@ function useTasks(game: Game, initial: Task[], settingsSaved: number) {
     setFailure(failed === null ? null : { text: failed, settingsSaved });
     setAttempt((count) => count + 1);
   };
-  /** Nach gelungenem Füllen oder Leeren. */
-  const change = (next: (tasks: Task[]) => Task[]) => {
-    setFailure(null);
+  /** Nach gelungenem Füllen oder Leeren; war das Fenster schon zu, kann die Meldung neuer sein und bleibt (Issue 76). */
+  const change = (next: (tasks: Task[]) => Task[], late: boolean) => {
+    if (!late) setFailure(null);
     setTasks(next);
   };
   const failed = failure?.settingsSaved === settingsSaved ? failure.text : null;
-  return { tasks, setTasks: change, error: failed ?? loadError, reload };
+  /** Lädt neu und lässt stehen, woran eine Änderung gescheitert ist. */
+  const refresh = () => setAttempt((count) => count + 1);
+  return { tasks, setTasks: change, error: failed ?? loadError, reload, refresh };
 }
 
 type Board = {
   tasks: Task[];
-  setTasks: (change: (tasks: Task[]) => Task[]) => void;
-  /** Lädt die Aufgaben neu; nur vor dem Start nötig, danach leert niemand mehr ein Feld. */
-  reload?: () => void;
+  setTasks: (change: (tasks: Task[]) => Task[], late: boolean) => void;
+  /** Lädt die Aufgaben neu und lässt Meldungen stehen; nur vor dem Start nötig, danach leert niemand mehr ein Feld. */
+  refresh?: () => void;
   size: number;
   freeCell: boolean;
 };
 
+type LateFailure = { cell: Cell; text: string; seen: boolean };
+
+const sameCell = (a: Cell, b: Cell) => a.row === b.row && a.column === b.column;
+
+/**
+ * Speichern oder Leeren, das erst nach „Abbrechen“ gescheitert ist (Issue 76, G127): Die Meldung steht mit der Nummer des
+ * Felds am Brett. Sie bleibt, bis dieses Feld gespeichert ist oder eine andere Änderung am Brett gelingt, bei der man sie
+ * schon sehen konnte: Hinter einem offenen Fenster oder den Einstellungen steht sie verdeckt.
+ */
+function useLateFailures(size: number, freeCell: boolean) {
+  const [failures, setFailures] = useState<LateFailure[]>([]);
+  return {
+    messages: failures
+      .filter(({ cell }) => taskCells(size, freeCell).some((entry) => sameCell(entry, cell)))
+      .map((failure) => `Feld ${cellNumber(failure.cell, size)}: ${failure.text}`),
+    add: (cell: Cell, text: string) =>
+      setFailures((current) => [...current.filter((entry) => !sameCell(entry.cell, cell)), { cell, text, seen: false }]),
+    /** Jemand tippt auf das Brett; was dort steht, war also zu sehen. */
+    seen: () => setFailures((current) => current.map((entry) => ({ ...entry, seen: true }))),
+    /** Eine Änderung ist gelungen, bei `cell` an diesem Feld. */
+    succeeded: (cell?: Cell) =>
+      setFailures((current) => current.filter((entry) => !entry.seen && !(cell && sameCell(entry.cell, cell)))),
+  };
+}
+
 /**
  * Welches Feld gerade im Fenster offen ist; „Speichern und weiter“ öffnet das nächste (B1). Nach dem Start lassen sich
  * nur gefüllte Felder korrigieren, deshalb springt es dann zum nächsten gefüllten. Nach dem Start (#6) bekommt es die
- * Aufgaben so, wie sie auf dem eigenen Brett liegen.
+ * Aufgaben so, wie sie auf dem eigenen Brett liegen. `late` heißt: Das Fenster, aus dem gespeichert wurde, ist schon
+ * zu; dann bleibt, was jetzt offen ist (Issue 76).
  */
-export function useOpenCell({ tasks, setTasks, reload, size, freeCell }: Board, onlyFilled: boolean) {
+export function useOpenCell({ tasks, setTasks, refresh, size, freeCell }: Board, onlyFilled: boolean) {
   const [open, setOpen] = useState<Cell | null>(null);
+  const [busyCells, setBusyCells] = useState<Cell[]>([]);
+  const failures = useLateFailures(size, freeCell);
 
   function following(cell: Cell): Cell | null {
     let next = nextCell(cell, size, freeCell);
@@ -121,20 +152,39 @@ export function useOpenCell({ tasks, setTasks, reload, size, freeCell }: Board, 
     return next;
   }
 
-  return {
-    open,
-    setOpen,
-    saved: (task: Task, next: boolean) => {
-      setTasks((current) => [...current.filter((entry) => entry.id !== task.id), task]);
-      setOpen(next && open ? following(open) : null);
+  /** Für das Fenster dieses Felds; was es meldet, gilt für dieses Feld, auch wenn inzwischen ein anderes offen ist. */
+  const dialogFor = (cell: Cell) => ({
+    // Geht das Fenster wieder auf, wartet „Speichern“ auf die erste Antwort; sonst könnte sie die neuere überholen (G128).
+    busy: busyCells.some((entry) => sameCell(entry, cell)),
+    swapBlocked: busyCells.length > 0,
+    onBusy: (busy: boolean) =>
+      setBusyCells((current) => [...current.filter((entry) => !sameCell(entry, cell)), ...(busy ? [cell] : [])]),
+    onSaved: (task: Task, next: boolean, late: boolean) => {
+      setTasks((current) => [...current.filter((entry) => entry.id !== task.id), task], late);
+      failures.succeeded(cell);
+      if (!late) setOpen(next ? following(cell) : null);
     },
-    cleared: (id: string, outdated: boolean) => {
-      setTasks((current) => current.filter((entry) => entry.id !== id));
-      setOpen(null);
+    onCleared: (id: string, outdated: boolean, late: boolean) => {
+      setTasks((current) => current.filter((entry) => entry.id !== id), late);
+      failures.succeeded(cell);
+      if (!late) setOpen(null);
       // Auf dem anderen Gerät kann inzwischen eine neue Aufgabe auf dem Feld stehen (Issue 60).
-      if (outdated) reload?.();
+      if (outdated) refresh?.();
     },
+    onFailed: (message: string, late: boolean) => {
+      if (late) failures.add(cell, message);
+    },
+  });
+
+  /** Tippen auf ein Feld des Bretts. */
+  const tap = (cell: Cell) => {
+    failures.seen();
+    setOpen(cell);
   };
+
+  // Was Felder verschiebt oder das Spiel startet, wartet so lange: Sonst überholte eine ältere Eingabe eine neuere, oder
+  // ein Scheitern bliebe nach dem Start ungesagt (Issue 76, Prüfung M1 und M2).
+  return { open, setOpen, tap, dialogFor, failures, waiting: busyCells.length > 0 };
 }
 
 /** Tauschen (B4): erst „Tauschen“ im Fenster, dann das andere Feld antippen; dasselbe Feld noch einmal bricht ab. */
@@ -146,7 +196,7 @@ function useSwap(gameId: string, onDone: (error: string | null) => void) {
     cancel: () => setFrom(null),
     with: async (cell: Cell) => {
       setFrom(null);
-      if (!from || (from.row === cell.row && from.column === cell.column)) return;
+      if (!from || sameCell(from, cell)) return;
       onDone(await swapCells(gameId, from, cell));
     },
   };
@@ -197,12 +247,15 @@ function useOutdated(dialogOpen: boolean, onOutdated: Props['onOutdated']) {
 
 /** Das Brett vor dem Start (Issue #33): füllen, tauschen, zurückholen, starten (#6); Mitspieler nur lesend. */
 function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, onOutdated, settingsSaved, witnesses }: Props) {
-  const { tasks, setTasks, error, reload } = useTasks(game, initial.tasks, settingsSaved);
+  const { tasks, setTasks, error, reload, refresh } = useTasks(game, initial.tasks, settingsSaved);
   const mode = modeOf(game, userId);
-  const { open, setOpen, saved, cleared } = useOpenCell({ tasks, setTasks, reload, size, freeCell }, mode !== 'fill');
+  const { open, setOpen, tap, dialogFor, failures, waiting } = useOpenCell({ tasks, setTasks, refresh, size, freeCell }, mode !== 'fill');
   const foundOutdated = useOutdated(open !== null, onOutdated);
   // Nach Tauschen und Zurückholen; ist die Seite veraltet, zeigt die Spielseite die Meldung (Issue 80).
-  const moved = (failed: string | null) => foundOutdated(failed) || reload(failed);
+  const moved = (failed: string | null) => {
+    if (failed === null) failures.succeeded();
+    if (!foundOutdated(failed)) reload(failed);
+  };
   const swap = useSwap(game.id, moved);
   const visible = game.creatorId === userId || game.startedAt !== null || game.tasksVisibleBeforeStart;
 
@@ -219,7 +272,7 @@ function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, on
         freeCell={freeCell}
         mode={mode}
         swapFrom={swap.from}
-        onTap={(cell) => (swap.from ? void swap.with(cell) : setOpen(cell))}
+        onTap={(cell) => (swap.from ? void swap.with(cell) : tap(cell))}
       />
       {mode === 'fill' && (
         <FillStatus
@@ -227,27 +280,25 @@ function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, on
           tasks={tasks}
           size={size}
           freeCell={freeCell}
-          swapping={swap.from !== null}
-          onCancelSwap={swap.cancel}
+          swap={swap}
+          waiting={waiting}
+          onPlace={failures.seen}
           onPlaced={moved}
           onStarted={onStarted}
         />
       )}
-      {error && <BoardError text={error} />}
+      <BoardErrors texts={[...(error ? [error] : []), ...failures.messages]} />
       {open && (
-        <CellDialog
+        <PreparationDialog
           key={`${open.row}-${open.column}`}
-          gameId={game.id}
+          game={game}
           size={size}
           freeCell={freeCell}
           tasks={tasks}
-          defaultProofTypes={game.defaultProofTypes}
           cell={open}
-          task={taskAt(tasks, open)}
           mode={mode}
-          onSaved={saved}
-          onCleared={cleared}
-          onFailed={foundOutdated}
+          {...dialogFor(open)}
+          foundOutdated={foundOutdated}
           onSwap={() => {
             swap.start(open);
             setOpen(null);
@@ -259,12 +310,32 @@ function PreparationBoard({ game, initial, userId, size, freeCell, onStarted, on
   );
 }
 
-function BoardError({ text }: { text: string }) {
+type PreparationDialogProps = Omit<ComponentProps<typeof CellDialog>, 'gameId' | 'defaultProofTypes' | 'task'> & {
+  game: Game;
+  foundOutdated: (message: string) => boolean;
+};
+
+/** Das Fenster eines Felds vor dem Start; ist das Spiel inzwischen gestartet, sagt es die Spielseite und nicht das Brett (Issue 80). */
+function PreparationDialog({ game, foundOutdated, onFailed, ...rest }: PreparationDialogProps) {
   return (
-    <p className="message" role="alert">
+    <CellDialog
+      {...rest}
+      gameId={game.id}
+      defaultProofTypes={game.defaultProofTypes}
+      task={taskAt(rest.tasks, rest.cell)}
+      onFailed={(message, late) => {
+        if (!foundOutdated(message)) onFailed(message, late);
+      }}
+    />
+  );
+}
+
+function BoardErrors({ texts }: { texts: string[] }) {
+  return texts.map((text) => (
+    <p key={text} className="message" role="alert">
       {text}
     </p>
-  );
+  ));
 }
 
 type GridProps = {
@@ -303,7 +374,7 @@ function BoardGrid({ tasks, size, freeCell, mode, swapFrom, onTap }: GridProps) 
             task={task}
             // Leere Felder füllt nur der Ersteller vor dem Start; Tauschen geht auch mit einem leeren Feld.
             disabled={mode !== 'fill' && task === undefined}
-            picked={swapFrom?.row === cell.row && swapFrom.column === cell.column}
+            picked={swapFrom !== null && sameCell(swapFrom, cell)}
             onTap={() => onTap(cell)}
           />
         );
@@ -345,8 +416,11 @@ type FillProps = {
   tasks: Task[];
   size: number;
   freeCell: boolean;
-  swapping: boolean;
-  onCancelSwap: () => void;
+  swap: ReturnType<typeof useSwap>;
+  /** Ein Feld wird noch gespeichert oder geleert (Issue 76). */
+  waiting: boolean;
+  /** Beim Antippen von „Zurückholen“. */
+  onPlace: () => void;
   /** Nach „Zurückholen“, mit der Meldung, falls es gescheitert ist. */
   onPlaced: (error: string | null) => void;
   onStarted: () => void;
@@ -356,29 +430,30 @@ type FillProps = {
  * Für den Ersteller vor dem Start: wie viel noch fehlt oder, wenn nichts mehr fehlt, „Spiel starten“ (#6); der Hinweis
  * beim Tauschen und „Nicht mehr auf dem Brett“.
  */
-function FillStatus({ game, tasks, size, freeCell, swapping, onCancelSwap, onPlaced, onStarted }: FillProps) {
+function FillStatus({ game, tasks, size, freeCell, swap, waiting, ...on }: FillProps) {
   const missing = missingLabel(missingCount(tasks, size, freeCell));
   const parked = offBoardTasks(tasks, size, freeCell);
   const empty = firstEmptyCell(tasks, size, freeCell);
 
   async function bringBack(task: Task) {
     if (!empty) return;
-    onPlaced(await placeTask(game.id, task.id, empty));
+    on.onPlace();
+    on.onPlaced(await placeTask(game.id, task.id, empty));
   }
 
   return (
     <>
-      {swapping ? (
+      {swap.from ? (
         <div className="swap-hint" role="status">
           <p>{TASK_MESSAGES.pickSwapTarget}</p>
-          <button type="button" className="cancel" onClick={onCancelSwap}>
+          <button type="button" className="cancel" onClick={swap.cancel}>
             Abbrechen
           </button>
         </div>
       ) : (
         <div className="board-status">
           <p>Nötig sind {tasksNeeded(size, freeCell)} Aufgaben.</p>
-          {missing ? <p>{missing}</p> : <StartGame game={game} parkedCount={parked.length} onStarted={onStarted} />}
+          {missing ? <p>{missing}</p> : <StartGame game={game} parkedCount={parked.length} waiting={waiting} onStarted={on.onStarted} />}
         </div>
       )}
       {parked.length > 0 && (
@@ -390,7 +465,7 @@ function FillStatus({ game, tasks, size, freeCell, swapping, onCancelSwap, onPla
             {parked.map((task) => (
               <li key={task.id}>
                 <span>{task.text}</span>
-                <button type="button" className="neutral" disabled={!empty} onClick={() => void bringBack(task)}>
+                <button type="button" className="neutral" disabled={!empty || waiting} onClick={() => void bringBack(task)}>
                   Zurückholen
                 </button>
               </li>

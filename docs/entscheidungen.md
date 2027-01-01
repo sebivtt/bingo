@@ -901,3 +901,15 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 3. **Jede andere Meldung bleibt, bis die nächste Änderung gelingt,** auch eine Einstellung. Bisher löschte das Neuladen sie sofort.
 4. **Nur den Text eines Felds zu korrigieren gelingt auch nach dem Start** (BRT-05), auch auf einer Seite, die den Start noch nicht kennt. Dann gibt es keine Meldung, und die Seite wechselt beim nächsten Zurückkehren in die App.
 5. **Befunde der unabhängigen Prüfung,** keiner „hoch“, alle behoben: M1 (mittel): Wechselte man bei offenem Fenster kurz die App, waren Fenster, Text und Meldung weg; kam die Ablehnung erst nach dem Wechsel zum laufenden Spiel an, fehlte die Meldung. M2 (mittel): War die Aufgabe auf dem anderen Gerät schon vor dem Start weg, stand beim Füllen und Tauschen weiter „Das hat nicht geklappt“. M3 (mittel): Ging ein wartender Haken aus einem anderen Spiel hinaus, verschwand die Meldung. G1 und G2 (gering): zwei fehlende Tests und ein schwer lesbarer Kommentar.
+
+## 2027-01-01 Eine späte Antwort lässt das offene Fenster in Ruhe (#76)
+
+Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #76. Ergänzt „‚Das Spiel ist schon gestartet.‘ bleibt stehen (#80)“, Nr. 3, um Meldungen zu einem schon geschlossenen Feld.
+
+### Von der KI entschieden
+
+1. **„Abbrechen“ bleibt während des Speicherns antippbar.** Was schon unterwegs war, wird gespeichert; die Antwort ändert nur noch das Brett, nie das Fenster, das inzwischen offen ist. Das gilt auch beim Korrigieren nach dem Start.
+2. **Scheitert es erst danach, steht die Meldung mit der Nummer des Felds am Brett,** z. B. „Feld 2: Keine Verbindung. …“. Sie bleibt, bis dieses Feld gespeichert ist oder, nachdem man sie sehen konnte, eine andere Änderung am Brett gelingt, nach dem Start auch ein Haken. Eine Einstellung nimmt sie nicht weg, denn über den Einstellungen sieht man sie nicht.
+3. **Öffnet man dasselbe Feld wieder, bevor die Antwort da ist, wartet „Speichern“ auf sie;** tippen kann man schon. Sonst könnte die ältere Eingabe die neuere überholen. Was man dort nicht angefasst hat, zeigt danach den gespeicherten Stand.
+4. **Tauschen, „Zurückholen“ und „Spiel starten“ warten, solange noch ein Feld gespeichert wird.** Sonst könnte eine ältere Eingabe eine neuere überholen, oder das Spiel liefe mit dem alten Text, ohne dass man es erfährt. Andere Felder füllen geht weiter.
+5. **Befunde der unabhängigen Prüfung,** keiner „hoch“, alle behoben: M1 und M2 (mittel): Nr. 4 galt noch nicht. G1 (gering): „Zurückholen“ nahm eine sichtbare Meldung nicht weg. G2 (gering): nach dem Start ein Haken auch nicht. G3 (gering): Eine späte Antwort beim Leeren konnte eine neuere Meldung zum Tauschen löschen.

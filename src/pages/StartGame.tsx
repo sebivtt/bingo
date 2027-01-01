@@ -8,6 +8,8 @@ type Props = {
   game: Game;
   /** Wie viele Aufgaben unter „Nicht mehr auf dem Brett“ liegen (G11). */
   parkedCount: number;
+  /** Ein Feld wird noch gespeichert oder geleert; gestartet wird erst, wenn klar ist, ob das gelang (Issue 76). */
+  waiting: boolean;
   onStarted: () => void;
 };
 
@@ -16,7 +18,7 @@ type Props = {
  * „Abbrechen“. Ist das Enddatum schon vorbei, kommt gleich die Meldung (G8); die Datenbank prüft das und die leeren
  * Felder trotzdem selbst. Ohne Netz bleibt die Rückfrage mit der Meldung offen (G7).
  */
-export function StartGame({ game, parkedCount, onStarted }: Props) {
+export function StartGame({ game, parkedCount, waiting, onStarted }: Props) {
   const [asking, setAsking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,7 +53,7 @@ export function StartGame({ game, parkedCount, onStarted }: Props) {
   const notice = parkedNotice(parkedCount);
   return (
     <>
-      <button type="button" onClick={ask}>
+      <button type="button" disabled={waiting} onClick={ask}>
         Spiel starten
       </button>
       {message && !asking && (
