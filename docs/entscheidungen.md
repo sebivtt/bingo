@@ -923,3 +923,13 @@ Für NFA-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 1. **In der Rangliste steht der Name bei großer Schrift unter dem Platz,** über die ganze Breite. Daneben blieb auf dem iPhone SE so wenig Raum, dass Namen zu Säulen aus zwei, drei Buchstaben wurden.
 2. **An „Mitspieler“ und „Entfernt“ ändert sich nichts.** Dort steht der Knopf seit #133 (Nr. 6) bei großer Schrift unter dem Namen; neu sind nur die Tests, die das absichern.
 3. **Ein einzelnes sehr langes Wort darf neben dem Knopf getrennt werden,** auch wenn es in eine eigene Zeile passte. Sonst sähe die Liste bei normaler Schrift anders aus als bisher.
+
+## 2027-01-01 „Neues Spiel“ bei großer Schrift (#84)
+
+Für NFA-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #84.
+
+### Von der KI entschieden
+
+1. **Der Satz „Nötig sind … Aufgaben.“ rückt unter die kleine Brettvorschau, sobald daneben weniger Platz ist, als die Vorschau bei dieser Schrift eigentlich breit wäre.** So wird „Aufgaben.“ daneben nie zerrissen. Auf dem iPhone SE ist das schon etwas oberhalb der normalen Textgröße der Fall, auf breiteren iPhones später.
+2. **Die Vorschau wächst mit der Schrift, aber höchstens bis zur Breite ihrer Karte.** Nur bei den größten Textgrößen ist sie dadurch kleiner als bisher.
+3. **Bei der größten Textgröße darf auf dem iPhone SE „Aufga-ben.“ mit Trennstrich stehen.** Das Wort ist dort breiter als die Karte; eine kleinere Schrift würde denen nicht helfen, die sie groß brauchen.
