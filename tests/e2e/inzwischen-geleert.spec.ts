@@ -17,7 +17,6 @@ import {
 const TAKEN = 'Auf diesem Feld steht inzwischen eine andere Aufgabe.';
 const STARTED = 'Das Spiel ist schon gestartet.';
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
-const FAILED = 'Das hat nicht geklappt. Versuch es gleich noch einmal.';
 const FULL = fullBoard(3, { keyword: false });
 const TYPED = 'Kopfstand mit Skiern';
 const FROM_IPAD = 'Neu vom iPad';
@@ -349,7 +348,8 @@ test.describe('Grenzfälle', () => {
     await clearOnIpad(gameId, 'Aufgabe 4');
     await resizeOnIpad(gameId, 3);
     await button(page, 'Speichern').click();
-    await expect(dialogAlert(page)).toContainText(FAILED);
+    // Seit Issue #185 (G177) nennt die Meldung den Grund.
+    await expect(dialogAlert(page)).toHaveText('Dieses Feld gibt es nicht mehr. Das Brett ist jetzt kleiner.');
     await expect(text(page)).toHaveValue(TYPED);
     expect((await stored(gameId)).filter((task) => task.text === TYPED)).toEqual([]);
   });
