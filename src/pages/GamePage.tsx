@@ -4,7 +4,6 @@ import { loadGame, onChange } from '../lib/games';
 import { editableParts, gameStatus, type Game, type GameSettings, type GameStatus } from '../lib/gameRules';
 import { INVITE_MESSAGES } from '../lib/inviteRules';
 import { loadWholeGame, saveGame, type GameParts } from '../lib/lastState';
-import { loadPlayers } from '../lib/players';
 import { SAVED, loadOrSaved } from '../lib/saved';
 import { BoardSection } from './BoardSection';
 import { ConfirmationRequests, useOpenRequests } from './ConfirmationRequests';
@@ -17,7 +16,7 @@ import { InstallCard } from './InstallHints';
 import { InviteCard } from './InviteCard';
 import { WorkScreen } from './Layout';
 import { OtherBoardScreen, ReloadFailed, type BoardOwner } from './PlaySection';
-import { PlayersCard } from './PlayersSection';
+import { PlayersCard, usePlayers } from './PlayersSection';
 import { SaveOwn } from './Saving';
 import { RankingCard, ResultCard, useStandings } from './Ranking';
 import { useStartAtTop } from './useStartAtTop';
@@ -64,8 +63,7 @@ function useSections(game: Game, loaded: GameParts, otherChanges: number) {
   const open = useOpenRequests(game.id, loaded.requests);
   const feed = useFeed(game.id, loaded.feed);
   const deadline = useDeadline(game.id, loaded.lastDay ?? null);
-  // Für „Wer war dabei?“, die Liste „Mitspieler“ und das Verwalten in den Einstellungen.
-  const [players, setPlayers] = useState(loaded.players);
+  const { players, change: changePlayers, refresh: refreshPlayers } = usePlayers(game.id, loaded.players);
   const refreshResults = () => {
     void refresh();
     void feed.refresh();
@@ -74,10 +72,7 @@ function useSections(game: Game, loaded: GameParts, otherChanges: number) {
     refreshResults();
     void open.refresh();
     void deadline.refresh();
-    // Scheitert das, bleibt der letzte Stand; wer nicht mehr dabei ist, den lehnt die Datenbank ab (V31).
-    void loadPlayers(game.id).then((result) => {
-      if (!result.error) setPlayers(result.players);
-    });
+    void refreshPlayers();
   };
   useEffect(() => {
     if (otherChanges > 0) refreshAll();
@@ -91,7 +86,7 @@ function useSections(game: Game, loaded: GameParts, otherChanges: number) {
   }, [started]);
   const { lastDay } = deadline;
   const failed = error ?? open.error ?? feed.error ?? deadline.error;
-  return { standings, open, feed, lastDay, players, setPlayers, refreshResults, refreshAll, error: failed };
+  return { standings, open, feed, lastDay, players, changePlayers, refreshResults, refreshAll, error: failed };
 }
 
 /**
@@ -229,7 +224,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
           saving={settings.saving}
           onSave={settings.save}
           players={sections.players}
-          onPlayers={sections.setPlayers}
+          onPlayers={sections.changePlayers}
           onRemoved={sections.refreshAll}
           onInviteRenewed={onInviteRenewed}
           onEnded={onStatusChanged}
