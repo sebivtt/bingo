@@ -73,7 +73,7 @@ Jeder Knopf hat eine Fläche oder einen Rahmen; die Farbe sagt, was er tut (#112
 ## Formen
 
 - Karten mit runden Ecken; Knöpfe und Felder mit kleineren Rundungen.
-- Nummerierte Kreise in Sonnengelb für Schritte (z. B. Anmeldung 1–3); ebenso das Freifeld in der kleinen Brettvorschau.
+- Nummerierte Kreise in Sonnengelb für Schritte (z. B. Anmeldung 1–3); ebenso das Freifeld in der kleinen Brettvorschau. Die Vorschau ist nie breiter als ihre Karte; reicht der Platz bei großer Schrift nicht, steht „Nötig sind … Aufgaben.“ darunter (#84).
 - Kleine, gesperrte Großbuchstaben über Abschnitten (Baustein `Eyebrow`).
 - Bergkette nur als unterer Abschluss blauvioletter Seiten, nie hinter Text.
 

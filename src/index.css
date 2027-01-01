@@ -999,9 +999,11 @@ button.back {
   font-weight: 400;
 }
 
-/* Vorschau des Bretts: nur Kästchen, das Freifeld in Sonnengelb mit nachtblauer Schrift. */
+/* Vorschau des Bretts: nur Kästchen, das Freifeld in Sonnengelb mit nachtblauer Schrift. Bei großer Schrift steht der
+   Satz darunter; daneben bliebe ihm weniger als ein Wort Platz, und er ragte über den Rand (Issue 84). */
 .board-preview {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-l);
 }
@@ -1011,6 +1013,7 @@ button.back {
   flex: none;
   gap: 2px;
   width: 6rem;
+  max-width: 100%;
   aspect-ratio: 1;
 }
 
@@ -1031,6 +1034,7 @@ button.back {
 }
 
 .card .board-preview p {
+  flex: 1 1 6rem;
   margin: 0;
   font-size: 1rem;
 }
