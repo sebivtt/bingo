@@ -282,8 +282,8 @@ test.describe('Grenzfälle', () => {
  * G2: Bei großer Schrift aus den iPhone-Einstellungen (bis 200 %) ragt nichts aus Karten und Knöpfen, und die Seite
  * scrollt nicht waagerecht. Die App rechnet alle Schriftgrößen von der Grundschrift aus.
  */
-async function expectNothingEscapes(page: Page, where: string) {
-  for (const size of ['100%', '200%']) {
+async function expectNothingEscapes(page: Page, where: string, sizes = ['100%', '200%']) {
+  for (const size of sizes) {
     await page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
     await expectNoSideScroll(page);
     const escaped = await page.evaluate(() =>
@@ -382,7 +382,7 @@ test.describe('Brett füllen (#33)', () => {
 
 /**
  * Spiel mit voller Reihe, Gewinnern und Rangliste mit langem Namen (#7), laufend und als „Endstand“, aus Sicht einer
- * Mitspielerin; der Knopf „Entfernen“ des Erstellers ragt bei großer Schrift noch über (#85). `check` prüft beide.
+ * Mitspielerin. `check` prüft beide.
  */
 async function visitRanking(page: Page, userId: string, check: (where: string) => Promise<void>) {
   const creatorId = await createAccount(uniqueEmail('lang'), 'WWWWWWWWWWWWWWWWWWWW');
@@ -639,6 +639,156 @@ test.describe('Fotos und Videos löschen (#43)', () => {
       const id = await signIn(page, 'Anna');
       await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
       await visitExpiry(page, id, (where) => expectNothingEscapes(page, where));
+    });
+  }
+});
+
+const BENEDIKT = 'Benedikt Mustermann';
+/** 20 Zeichen ohne Leerzeichen, so lang wie ein Anzeigename sein darf. */
+const ONE_WORD = 'Maximilianmustermann';
+/** Die Stufen aus dem Issue: normale Textgröße des iPhones, eine darüber, dann bis zur größten. */
+const TEXT_SIZES = ['17px', '19px', '28px', '33px', '53px'];
+
+const setTextSize = (page: Page, size: string) => page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
+
+/** Der Eintrag einer Person in einer der Namenslisten. */
+const listEntry = (page: Page, list: 'Mitspieler' | 'Entfernt' | 'Rangliste', name: string) =>
+  page.getByRole('list', { name: list, exact: true }).getByRole('listitem').filter({ hasText: name });
+
+/** Ein Spiel von Tom mit Anna, „Maximilianmustermann“ und dem entfernten Benedikt (#85). */
+async function gameWithRemovedPlayer(tomId: string, annaId: string) {
+  const gameId = await createGameFor(tomId, { title: 'Namenslisten', size: 3, shuffle_per_player: false });
+  await addTasks(gameId, fullBoard(3));
+  await addPlayer(gameId, annaId);
+  await addPlayer(gameId, await createAccount(uniqueEmail('max'), ONE_WORD));
+  const { error } = await adminClient()
+    .from('removed_players')
+    .insert({ game_id: gameId, user_id: await createAccount(uniqueEmail('benedikt'), BENEDIKT) });
+  if (error) throw error;
+  return gameId;
+}
+
+async function openNameLists(page: Page) {
+  await page.reload();
+  await page.getByRole('listitem').filter({ hasText: 'Namenslisten' }).getByRole('button').click();
+  await expect(page.getByRole('heading', { name: 'Namenslisten', exact: true })).toBeVisible();
+}
+
+/**
+ * Was an den Namen nicht lesbar ist: ragt aus der Zeile, steht als Säule aus einzelnen Buchstaben da (unter fünf Zeichen je
+ * Zeile) oder ist getrennt, obwohl das Wort in eine eigene Zeile passte. Nur das eine sehr lange Wort darf auch dann
+ * getrennt sein (Festlegung im Issue #85).
+ */
+function nameProblems(page: Page) {
+  return page.evaluate(
+    (longWord) =>
+      [...document.querySelectorAll<HTMLElement>('.player-list .player-name, .ranking .player-name')]
+        .filter((name) => name.checkVisibility())
+        .flatMap((name) => {
+          const row = (name.closest('.ranking-player') ?? name.closest('li')!).getBoundingClientRect();
+          return [...name.textContent!.matchAll(/\S+/g)].flatMap((word) => {
+            // Je Zeile die Zeichen und ihre Breite; ein neuer Zeilenanfang zeigt sich an der Höhe.
+            const lines: { text: string; top: number; width: number }[] = [];
+            let outside = false;
+            for (let index = 0; index < word[0].length; index += 1) {
+              const range = document.createRange();
+              range.setStart(name.firstChild!, word.index + index);
+              range.setEnd(name.firstChild!, word.index + index + 1);
+              const box = range.getBoundingClientRect();
+              if (box.left < row.left - 1 || box.right > row.right + 1) outside = true;
+              const line = lines.at(-1);
+              if (line && Math.abs(line.top - box.top) < 2) {
+                line.text += word[0][index];
+                line.width += box.width;
+              } else lines.push({ text: word[0][index]!, top: box.top, width: box.width });
+            }
+            const width = lines.reduce((sum, line) => sum + line.width, 0);
+            const column = lines.slice(0, -1).some((line) => line.text.length < 5);
+            const needless = lines.length > 1 && width <= row.width && word[0] !== longWord;
+            const shown = lines.map((line) => line.text).join('|');
+            return [outside && `${shown}: ragt hinaus`, column && `${shown}: Säule`, needless && `${shown}: unnötig getrennt`].filter(Boolean);
+          });
+        }),
+    ONE_WORD,
+  );
+}
+
+/** Steht der Knopf neben dem Namen (gleiche Höhe) oder darunter? */
+async function buttonPlace(entry: ReturnType<typeof listEntry>) {
+  const name = (await entry.locator('.player-name').boundingBox())!;
+  const button = (await entry.getByRole('button').boundingBox())!;
+  if (button.y >= name.y + name.height) return 'darunter';
+  return button.x >= name.x + name.width ? 'daneben' : 'überlappt';
+}
+
+test.describe('Namenslisten bei großer Schrift (#85)', () => {
+  test('S130 normale Schrift: Name und Knopf stehen nebeneinander', async ({ page }) => {
+    const tomId = await signIn(page, 'Tom');
+    await expect(page.getByRole('heading', { name: 'Hallo Tom', exact: true })).toBeVisible();
+    await gameWithRemovedPlayer(tomId, await createAccount(uniqueEmail('anna'), 'Anna'));
+    await openNameLists(page);
+    await openSettings(page);
+    await setTextSize(page, '17px');
+    expect(await buttonPlace(listEntry(page, 'Mitspieler', 'Anna'))).toBe('daneben');
+    expect(await buttonPlace(listEntry(page, 'Entfernt', BENEDIKT))).toBe('daneben');
+  });
+
+  test('S131 große Schrift: „Entfernen“ steht unter „Benedikt Mustermann“, beides ganz lesbar', async ({ page }) => {
+    const tomId = await signIn(page, 'Tom');
+    await expect(page.getByRole('heading', { name: 'Hallo Tom', exact: true })).toBeVisible();
+    const gameId = await createGameFor(tomId, { title: 'Namenslisten' });
+    await addPlayer(gameId, await createAccount(uniqueEmail('benedikt'), BENEDIKT));
+    await openNameLists(page);
+    await openSettings(page);
+    for (const size of ['28px', '33px', '53px']) {
+      await setTextSize(page, size);
+      expect(await buttonPlace(listEntry(page, 'Mitspieler', BENEDIKT)), size).toBe('darunter');
+      expect(await nameProblems(page), size).toEqual([]);
+    }
+    await expectNothingEscapes(page, 'Mitspieler', ['28px', '33px', '53px']);
+  });
+
+  test('V82 große Schrift: Anna sieht die Namen, aber keinen der Knöpfe', async ({ page }) => {
+    const annaId = await signIn(page, 'Anna');
+    await expect(page.getByRole('heading', { name: 'Hallo Anna', exact: true })).toBeVisible();
+    await gameWithRemovedPlayer(await createAccount(uniqueEmail('tom'), 'Tom'), annaId);
+    await openNameLists(page);
+    await setTextSize(page, '53px');
+    await expect(listEntry(page, 'Mitspieler', ONE_WORD)).toBeVisible();
+    await expect(page.getByText(BENEDIKT)).toHaveCount(0);
+    for (const name of [/entfernen/i, /wieder zulassen/i]) await expect(page.getByRole('button', { name })).toHaveCount(0);
+    await openSettings(page);
+    for (const name of [/entfernen/i, /wieder zulassen/i]) await expect(page.getByRole('button', { name })).toHaveCount(0);
+  });
+
+  for (const width of [320, 375, 390]) {
+    test(`G129 und G130 ${width} Punkte breit: nichts ragt hinaus, alle Namen bleiben lesbar`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const tomId = await signIn(page, 'Tom');
+      await expect(page.getByRole('heading', { name: 'Hallo Tom', exact: true })).toBeVisible();
+      const gameId = await gameWithRemovedPlayer(tomId, await createAccount(uniqueEmail('benedikt'), BENEDIKT));
+      const check = async (where: string) => {
+        await expectNothingEscapes(page, where, TEXT_SIZES);
+        for (const size of TEXT_SIZES) {
+          await setTextSize(page, size);
+          expect(await nameProblems(page), `${where}, ${size}`).toEqual([]);
+        }
+        await setTextSize(page, '');
+      };
+      await openNameLists(page);
+      await expect(listEntry(page, 'Mitspieler', ONE_WORD)).toBeVisible();
+      await check('Mitspieler vor dem Start');
+      await openSettings(page);
+      await expect(listEntry(page, 'Entfernt', BENEDIKT)).toBeVisible();
+      await check('Einstellungen vor dem Start');
+      await startGame(gameId);
+      await openNameLists(page);
+      await openTab(page, 'Rangliste');
+      await expect(listEntry(page, 'Rangliste', ONE_WORD)).toBeVisible();
+      await check('Rangliste');
+      await openSettings(page);
+      await expect(listEntry(page, 'Entfernt', BENEDIKT)).toBeVisible();
+      await check('Einstellungen im laufenden Spiel');
     });
   }
 });
