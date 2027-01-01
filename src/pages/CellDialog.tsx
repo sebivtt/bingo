@@ -22,9 +22,14 @@ export type DialogMode = 'fill' | 'correct' | 'read';
 
 type Board = { gameId: string; size: number; freeCell: boolean; tasks: Task[]; defaultProofTypes: ProofType[] };
 
+/** Was eine eigene späte Antwort auf einem Feld hinterließ: die gespeicherte Aufgabe oder, nach dem Leeren, keine. */
+export type LateAnswer = { cell: Cell; task: Task | undefined };
+
 type Props = Board & {
   cell: Cell;
   task: Task | undefined;
+  /** Die letzte späte Antwort zu diesem Feld (Issue 76). */
+  lateAnswer: LateAnswer | null;
   mode: DialogMode;
   /** Dieses Feld wird gerade gespeichert oder geleert, vielleicht noch aus einem schon geschlossenen Fenster (Issue 76). */
   busy: boolean;
@@ -49,6 +54,7 @@ type Props = Board & {
 export function CellDialog(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const reading = props.mode === 'read';
+  const edited = useEditedTask(props);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog || dialog.open) return;
@@ -72,7 +78,7 @@ export function CellDialog(props: Props) {
       ) : (
         <h2 id="cell-dialog-title">Feld {number}</h2>
       )}
-      {reading ? <ReadOnly task={props.task} onClose={props.onClose} /> : <TaskForm {...props} />}
+      {reading ? <ReadOnly task={props.task} onClose={props.onClose} /> : <TaskForm {...props} task={edited} />}
     </dialog>
   );
 }
@@ -110,6 +116,17 @@ function useInputs(task: Task | undefined, defaultProofTypes: ProofType[]) {
     proofTypes: chosenTypes ?? task?.proofTypes ?? defaultProofTypes,
     setProofTypes,
   };
+}
+
+/**
+ * Die Aufgabe, die dieses Fenster bearbeitet: die vom Öffnen oder aus einer eigenen späten Antwort (Issue 76, G128). Lädt
+ * das Brett dahinter neu und steht dort jetzt eine andere, bleibt es trotzdem dabei; sonst überschriebe „Speichern“ sie
+ * ungefragt (Issue 150, V91). Ändert ein anderes Gerät dieselbe Aufgabe, zeigt das Fenster weiter deren neuen Stand.
+ */
+function useEditedTask({ task, tasks, lateAnswer }: Props): Task | undefined {
+  const [opened] = useState({ task, lateAnswer });
+  const edited = lateAnswer && lateAnswer !== opened.lateAnswer ? lateAnswer.task : opened.task;
+  return tasks.find((entry) => entry.id === edited?.id) ?? edited;
 }
 
 /** Ob dieses Fenster inzwischen geschlossen ist, auch wenn dasselbe Feld wieder offen ist. */

@@ -22,6 +22,7 @@ export type Task = {
 export const TASK_MESSAGES = {
   textTooLong: 'Die Aufgabe darf höchstens 120 Zeichen haben.',
   keywordTooLong: 'Das Stichwort darf höchstens 12 Zeichen haben.',
+  cellTaken: 'Auf diesem Feld steht inzwischen eine andere Aufgabe.',
   pickSwapTarget: 'Tippe das Feld an, mit dem getauscht werden soll.',
 } as const;
 
