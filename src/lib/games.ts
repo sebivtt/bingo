@@ -138,6 +138,15 @@ export async function orNotPreparing(id: string, error: ActionResult): Promise<A
 }
 
 const listeners = new Set<() => void>();
+/** Wie oft schon etwas geändert wurde, seit die App offen ist, und was gerade noch auf Antwort wartet (Issue 166). */
+let changes = 0;
+const changing = new Set<Promise<unknown>>();
+
+/** Meldet eine gelungene Änderung. */
+function announceChange() {
+  changes += 1;
+  for (const listener of listeners) listener();
+}
 
 /** Ruft `listener` nach jeder gelungenen Änderung auf; liefert das Abmelden, passend für `useEffect`. */
 export function onChange(listener: () => void): () => void {
@@ -152,9 +161,28 @@ export function onChange(listener: () => void): () => void {
  * (#40); sonst fehlte ohne Netz der eigene letzte Haken.
  */
 export async function runChange<T>(query: Query<T>): Promise<{ data: T | null; error: ActionResult }> {
-  const result = await run(query);
-  if (!result.error) for (const listener of listeners) listener();
+  const answer = run(query);
+  changing.add(answer);
+  const result = await answer;
+  changing.delete(answer);
+  if (!result.error) announceChange();
   return result;
+}
+
+/** Lädt noch einmal, wenn währenddessen eine eigene Änderung gelang: Das Geladene kennt sie vielleicht nicht (Issue 166). */
+export async function loadAfterChanges<T>(
+  load: () => Promise<{ data: T | null; error: ActionResult }>,
+): Promise<{ data: T | null; error: ActionResult }> {
+  const before = changes;
+  const result = await load();
+  return result.error || before === changes ? result : loadAfterChanges(load);
+}
+
+/** Wartet auf alle Änderungen, die gerade unterwegs sind; `true`, wenn inzwischen etwas geändert wurde (Issue 166). */
+export async function pendingChanged(): Promise<boolean> {
+  const before = changes;
+  await Promise.all(changing);
+  return before !== changes;
 }
 
 /** Alle Spiele, in denen die angemeldete Person mitspielt (Szenario A1, A8); sortiert wird in der App. */
@@ -178,7 +206,7 @@ export async function lookUpGame(id: string): Promise<Game | null> {
   const result = await answerWithin(run(query), PATIENCE_MS);
   if (!result || result.error) return null;
   // Die Änderung kann angekommen sein; wer vorher gelesen hat, liest noch einmal (Prüfung M1). Zuerst, damit das Neuladen gleich danach schon zählt.
-  for (const listener of listeners) listener();
+  announceChange();
   connectionProven();
   return result.data ? fromRow(result.data as GameRow) : null;
 }
