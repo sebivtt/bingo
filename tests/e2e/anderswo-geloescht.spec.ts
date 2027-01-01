@@ -99,9 +99,51 @@ test.describe('das Spiel ist gelöscht: „Zurück“ führt beim ersten Tippen 
   }
 });
 
-test.describe('ohne Antwort der Datenbank wird nichts verworfen', () => {
+test.describe('ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('G151 erst „Zurück“, dann bei langsamem Netz die Mitteilung: Das andere Spiel öffnet sich nur einmal (Prüfung, M1)', async ({ page }) => {
+    const { gameId, tomId } = await openToms(page);
+    const other = await createGameFor(tomId, { title: 'Osterurlaub 2027' });
+    await page.getByLabel('Titel').fill('Skiurlaub 2028');
+    await deleteOnIpad(gameId);
+    let asked = 0;
+    await page.route(new RegExp(`/rest/v1/games.*${gameId}`), async (route) => {
+      if (route.request().method() === 'GET') asked += 1;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.fallback();
+    });
+    await back(page).click();
+    await expect(page.locator('.settings')).toHaveAttribute('inert');
+    await tapNotification(page, other);
+    const title = heading(page, 'Osterurlaub 2027');
+    await expect(title).toBeVisible({ timeout: 10_000 });
+    // Baut sich die Seite noch einmal auf, ist die Markierung weg.
+    await title.evaluate((element) => element.setAttribute('data-first', ''));
+    // So lange brauchte ein zweiter Durchgang: speichern und nachsehen, je eine Sekunde.
+    await page.waitForTimeout(4000);
+    await expect(title).toHaveAttribute('data-first');
+    expect(asked).toBe(1);
+  });
+});
+
+test.describe('ohne Netz oder mit gescheitertem Speichern', () => {
   // Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
   test.use({ serviceWorkers: 'block' });
+
+  test('G152 nach der Meldung bei „Als Vorlage kopieren“ fehlt das Netz: „Zurück“ führt trotzdem hinaus (Prüfung, G1)', async ({ page, context }) => {
+    const { gameId } = await openToms(page);
+    await page.getByLabel('Titel').fill('Skiurlaub 2028');
+    await deleteOnIpad(gameId);
+    await page.getByRole('button', { name: 'Als Vorlage kopieren' }).click();
+    await expect(page.locator('#title-message')).toContainText(FAILED);
+    await expect(page.locator('.settings')).not.toHaveAttribute('inert');
+    await context.setOffline(true);
+    await back(page).click();
+    // Die Liste kann hier noch der gespeicherte Stand sein; deshalb nur, dass Tom draußen ist.
+    await expect(page.getByRole('heading', { name: 'Hallo Tom', exact: true })).toBeVisible();
+    await context.setOffline(false);
+  });
 
   test('V93 das Spiel gibt es noch, das Speichern scheitert: Meldung und Eingetipptes bleiben', async ({ page }) => {
     const { gameId } = await openToms(page);
