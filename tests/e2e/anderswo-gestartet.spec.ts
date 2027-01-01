@@ -177,8 +177,9 @@ test('G155 Tom tippt schon weiter, während das Brett nachlädt: Enddatum und an
   await expectStartNoticed(page);
   const endsOn = berlinDate(7);
   await endDate(page).fill(endsOn);
-  // Taste für Taste wie ein Mensch: `fill` wählt aus und fügt in zwei Schritten ein. Traf die Antwort zum Enddatum genau
-  // dazwischen ein, kam der Text nicht an (Issue #191). Dass sie da ist, zeigt die Seite nirgends; darauf warten geht nicht.
+  // Taste für Taste wie ein Mensch: Mit `fill` kam der Text sehr selten nicht an, wenn genau dann die Antwort zum Enddatum
+  // eintraf, vermutlich weil es in zwei Schritten auswählt und einfügt (Issue #191). Auf die Antwort zu warten geht nicht:
+  // Die Seite zeigt nirgends, dass sie da ist.
   await title(page).click();
   await title(page).press('ControlOrMeta+a');
   await title(page).pressSequentially('Skiurlaub 2029');
