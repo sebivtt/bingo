@@ -1,8 +1,10 @@
+import { useRef, useState } from 'react';
 import type { Game } from '../lib/gameRules';
 import {
   PLAYER_MESSAGES,
   confirmRemoveText,
   leaveGame,
+  loadPlayers,
   readmitPlayer,
   removePlayer,
   type ListedPlayer,
@@ -12,6 +14,36 @@ import { Eyebrow } from './Layout';
 
 /** Ändert die Liste der Mitspieler, die Spielseite und Einstellungen gemeinsam zeigen. */
 export type ChangePlayers = (change: (players: ListedPlayer[]) => ListedPlayer[]) => void;
+
+/**
+ * Mitspieler und Entfernte für „Wer war dabei?“, die Liste „Mitspieler“ und das Verwalten; `refresh` lädt sie neu.
+ * Eine Liste, die vor der letzten eigenen Änderung angefordert wurde, zeigte einen alten Stand (Issue 147): Sie wird
+ * verworfen und neu geholt, damit auch ankommt, wer inzwischen beigetreten ist (G145).
+ */
+export function usePlayers(gameId: string, initial: ListedPlayer[]) {
+  const [players, setPlayers] = useState(initial);
+  // Nur die Antwort auf die letzte Anfrage zählt, wie bei der Rangliste.
+  const latest = useRef(0);
+  const changes = useRef(0);
+
+  async function refresh(): Promise<void> {
+    latest.current += 1;
+    const current = latest.current;
+    const before = changes.current;
+    const result = await loadPlayers(gameId);
+    // Scheitert das, bleibt der letzte Stand; wer nicht mehr dabei ist, den lehnt die Datenbank ab (V31).
+    if (current !== latest.current || result.error) return;
+    if (before !== changes.current) return refresh();
+    setPlayers(result.players);
+  }
+
+  const change: ChangePlayers = (apply) => {
+    changes.current += 1;
+    setPlayers(apply);
+  };
+
+  return { players, change, refresh };
+}
 
 type ListProps = {
   label: 'Mitspieler' | 'Entfernt';
