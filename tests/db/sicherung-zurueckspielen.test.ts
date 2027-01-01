@@ -331,7 +331,8 @@ describe('eine Datenbank, in der schon etwas steht', () => {
   });
 
   it('reißt die Verbindung ganz am Ende ab, behauptet das Programm nicht, es sei nichts geändert (Prüfung, Befund 1)', async () => {
-    await target.query('delete from public.games');
+    // Wie das Programm selbst: `delete` braucht je Spiel eine Sperre, dafür reicht der Platz bei sehr vielen nicht (Issue #178).
+    await target.query('truncate public.games cascade');
     const run = await restoreCutAt('commit', [file, '--ersetzen']);
     expect(run.exitCode).toBe(1);
     expect(run.output).toContain('Unklar');
