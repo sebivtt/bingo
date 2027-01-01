@@ -173,12 +173,13 @@ test.describe('Tom leitet das laufende Spiel', () => {
     await openSettings(page);
     await expect(page.getByText('Größe: 5×5', { exact: true })).toBeVisible();
     await expect(page.locator('select, fieldset')).toHaveCount(0);
-    await page.getByLabel('Enddatum (freiwillig)').fill(berlinDate(7));
+    const endsOn = berlinDate(7);
+    await page.getByLabel('Enddatum (freiwillig)').fill(endsOn);
     await page.getByLabel('Titel').fill('Skiurlaub 2028');
     await closeSettings(page);
     await expect(title(page, 'Skiurlaub 2028')).toBeVisible();
     const { data } = await adminClient().from('games').select('title, ends_on').eq('id', gameId).single();
-    expect(data).toEqual({ title: 'Skiurlaub 2028', ends_on: berlinDate(7) });
+    expect(data).toEqual({ title: 'Skiurlaub 2028', ends_on: endsOn });
   });
 
   test('ändert Tom den Titel auf einem anderen Gerät, steht er beim Zurückkehren in die App auch im Feld', async ({ page }) => {

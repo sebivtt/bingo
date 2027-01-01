@@ -1,6 +1,6 @@
 // Erfundene Kamera für die Rauchtests (Issue #10): Statt eines Kamerabilds eine blinkende Farbfläche mit Ton, hochkant
 // in 720 × 1280. Aufnehmen und Abspielen macht der Browser wirklich.
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 type FakeCamera = { denied: boolean; asked: string[]; tracks: MediaStreamTrack[]; interrupt: () => void };
 
@@ -49,5 +49,10 @@ export const askedFor = (page: Page) => page.evaluate(() => (window as unknown a
 /** Ob die Kamera noch läuft; am Handy leuchtet dann ihr Licht. */
 export const cameraRuns = (page: Page) =>
   page.evaluate(() => (window as unknown as { camera: FakeCamera }).camera.tracks.some((track) => track.readyState === 'live'));
+/**
+ * Erwartet, dass die Kamera aus ist. Die App schaltet sie einen Augenblick nach dem Tipp aus, deshalb höchstens eine
+ * Sekunde Geduld (Issue #140, F9).
+ */
+export const expectCameraOff = (page: Page) => expect.poll(() => cameraRuns(page), { timeout: 1000 }).toBe(false);
 /** Ein Anruf unterbricht die Aufnahme. */
 export const interruptCamera = (page: Page) => page.evaluate(() => (window as unknown as { camera: FakeCamera }).camera.interrupt());

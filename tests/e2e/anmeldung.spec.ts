@@ -218,7 +218,10 @@ test.describe('Grenzfälle', () => {
   });
 
   test('S13 „Neuen Code schicken“ geht erst nach 60 Sekunden', async ({ page }) => {
-    await page.clock.install();
+    // Die Uhr der Seite steht und läuft nur mit `fastForward` weiter: Wie lange Laden und Mail dauern, zählt nicht mit (Issue #140, F8).
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(now + 1000);
     const email = uniqueEmail('anna');
     await requestCode(page, email);
     await latestMail(email);

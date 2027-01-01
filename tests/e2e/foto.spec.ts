@@ -308,7 +308,8 @@ test.describe('wenn etwas nicht klappt', () => {
     await endGame(gameId);
     await choose(page, 'Foto hinzufügen', file);
     await expect(card(page).getByRole('alert')).toHaveText('Das Spiel ist vorbei.');
-    expect(await filesOf(gameId)).toEqual([]);
+    // Die App löscht die Datei erst, nachdem sie die Meldung zeigt (Issue #140, F15).
+    await expect.poll(() => filesOf(gameId)).toEqual([]);
   });
 
   test('G21 ein echtes Video, das Safari auch als Bild lesen könnte: „Diese Datei ist kein Foto.“ (Prüfung, Befund 2)', async ({ page }) => {

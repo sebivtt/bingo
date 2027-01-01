@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test as base, expect, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { askedFor, cameraRuns, fakeCamera, interruptCamera } from '../support/camera';
+import { askedFor, cameraRuns, expectCameraOff, fakeCamera, interruptCamera } from '../support/camera';
 import {
   addPlayer,
   addTasks,
@@ -160,7 +160,7 @@ test.describe('Ben nimmt in der App auf', () => {
     const box = await recorder(page).boundingBox();
     expect(box).toMatchObject({ x: 0, y: 0, width: page.viewportSize()!.width });
     await record(page, 2500);
-    expect(await cameraRuns(page)).toBe(false);
+    await expectCameraOff(page);
     expect(await filesOf(gameId)).toEqual([]);
     await recorder(page).getByRole('button', { name: 'Verwenden' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -242,7 +242,7 @@ test.describe('Ben nimmt in der App auf', () => {
     expect(await cameraRuns(page)).toBe(true);
     await recorder(page).getByRole('button', { name: 'Abbrechen' }).click();
     await expect(recorder(page)).toHaveCount(0);
-    expect(await cameraRuns(page)).toBe(false);
+    await expectCameraOff(page);
     await expect(card(page).getByRole('button', { name: 'Video aufnehmen' })).toBeVisible();
     expect(await filesOf(gameId)).toEqual([]);
   });
@@ -469,7 +469,7 @@ test.describe('wenn etwas nicht klappt', () => {
     await page.keyboard.press('Escape');
     await expect(recorder(page)).toHaveCount(0);
     await expect(card(page)).toBeVisible();
-    expect(await cameraRuns(page)).toBe(false);
+    await expectCameraOff(page);
   });
 
   test('G30 der Upload bricht ab: Meldung, Feld offen, auch das Vorschaubild bleibt nicht liegen', async ({ page }) => {

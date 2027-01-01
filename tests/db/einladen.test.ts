@@ -137,14 +137,15 @@ describe('Code', () => {
 
 describe('beitreten (erlaubt)', () => {
   it('E2 Anna sieht die Einladung und tritt mit „Beitreten“ bei; das Spiel steht in „Meine Spiele“', async () => {
-    const gameId = await createGameFor(tomId, { ends_on: berlinDate(30) });
+    const endsOn = berlinDate(30);
+    const gameId = await createGameFor(tomId, { ends_on: endsOn });
     const code = await codeOf(gameId);
     expect(await preview(anna, code)).toEqual({
       status: 'ok',
       game_id: gameId,
       title: 'Skiurlaub 2027',
       size: 5,
-      ends_on: berlinDate(30),
+      ends_on: endsOn,
       creator_name: 'Tom',
       name_taken: false,
     });

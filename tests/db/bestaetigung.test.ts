@@ -18,6 +18,7 @@ import {
   signedInClient,
   startGame,
   uniqueEmail,
+  untilBlocked,
 } from '../support/local-supabase';
 
 type Name = 'Tom' | 'Anna' | 'Ben' | 'Carla' | 'Dana';
@@ -640,7 +641,7 @@ describe('Grenzfälle', () => {
       await holding.query('select 1 from public.board_cells where game_id = $1 and user_id = $2 for update', [gameId, people.Anna.id]);
       // `then` schickt die Anfragen sofort ab; ohne liefen sie erst beim `await` unten los.
       const running = calls.map((call) => Promise.resolve(call().then((result) => result)));
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await untilBlocked(holding, calls.length);
       await holding.query('commit');
       return await Promise.all(running);
     } finally {

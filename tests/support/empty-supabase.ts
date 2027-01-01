@@ -8,6 +8,12 @@ import { promisify } from 'node:util';
 
 export type EmptySupabase = { API_URL: string; DB_URL: string; PUBLISHABLE_KEY: string; SECRET_KEY: string; stop: () => Promise<void> };
 
+/**
+ * Ihre Ports: 243xx statt 543xx. Ab 32768 vergibt Linux, ab 49152 macOS freie Ports an ausgehende Verbindungen; dort war
+ * einer der festen Ports manchmal gerade belegt (Issue #140, F16).
+ */
+const PORTS = '243';
+
 /** Nur was Anmelden und Lesen brauchen; der Speicher muss mit, weil die Migrationen seine Tabellen erwarten. */
 const LEFT_OUT = 'studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,mailpit';
 
@@ -18,8 +24,8 @@ export async function startEmptySupabase(): Promise<EmptySupabase> {
   const config = join(folder, 'supabase', 'config.jsonc');
   const own = readFileSync(config, 'utf8')
     .replace('"project_id": "bingo"', '"project_id": "bingo-probelauf"')
-    .replace(/\b543(\d\d)\b/g, '553$1');
-  if (!own.includes('bingo-probelauf') || !own.includes('55322')) throw new Error('Die zweite Datenbank bekäme dieselben Ports.');
+    .replace(/\b543(\d\d)\b/g, `${PORTS}$1`);
+  if (!own.includes('bingo-probelauf') || !own.includes(`${PORTS}22`)) throw new Error('Die zweite Datenbank bekäme dieselben Ports.');
   writeFileSync(config, own);
   const supabase = async (...args: string[]) =>
     (await promisify(execFile)('npx', ['supabase', ...args, '--workdir', folder], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })).stdout;

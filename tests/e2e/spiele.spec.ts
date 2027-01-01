@@ -117,13 +117,14 @@ test.describe('erlaubt', () => {
     await page.getByLabel('Freifeld in der Mitte').check();
     await proof(page, 'Foto').check();
     await proof(page, 'Bestätigung').check();
-    await page.getByLabel('Enddatum (freiwillig)').fill(berlinDate(97));
+    const endsOn = berlinDate(97);
+    await page.getByLabel('Enddatum (freiwillig)').fill(endsOn);
     await page.getByRole('button', { name: 'Spiel anlegen' }).click();
     await openSettings(page);
     await expect(page.getByRole('button', { name: 'Spiel löschen' })).toBeVisible();
 
     expect(await gamesOf(tomId)).toMatchObject([
-      { title: 'Skiurlaub 2027', size: 5, free_cell: true, default_proof_types: ['photo', 'confirmation'], ends_on: berlinDate(97) },
+      { title: 'Skiurlaub 2027', size: 5, free_cell: true, default_proof_types: ['photo', 'confirmation'], ends_on: endsOn },
     ]);
   });
 
@@ -145,8 +146,9 @@ test.describe('erlaubt', () => {
     await createGameFor(tomId);
     await page.reload();
     await openGameSettings(page, 'Skiurlaub 2027');
-    await page.getByLabel('Enddatum (freiwillig)').fill(berlinDate(97));
-    await expect.poll(async () => (await gamesOf(tomId))[0]?.ends_on).toBe(berlinDate(97));
+    const endsOn = berlinDate(97);
+    await page.getByLabel('Enddatum (freiwillig)').fill(endsOn);
+    await expect.poll(async () => (await gamesOf(tomId))[0]?.ends_on).toBe(endsOn);
     await page.getByRole('button', { name: 'Enddatum entfernen' }).click();
     await expect(page.getByLabel('Enddatum (freiwillig)')).toHaveValue('');
     await expect.poll(async () => (await gamesOf(tomId))[0]?.ends_on).toBeNull();
@@ -204,13 +206,14 @@ test.describe('erlaubt', () => {
     await expect(entry(page, 'Skiurlaub 2027')).toContainText('Läuft · 5×5 · Du leitest');
     await openGameSettings(page, 'Skiurlaub 2027');
     await fillAndLeave(page, 'Titel', 'Skiurlaub läuft');
-    await page.getByLabel('Enddatum (freiwillig)').fill(berlinDate(7));
-    await expect.poll(async () => (await gamesOf(tomId))[0]?.ends_on).toBe(berlinDate(7));
+    const endsOn = berlinDate(7);
+    await page.getByLabel('Enddatum (freiwillig)').fill(endsOn);
+    await expect.poll(async () => (await gamesOf(tomId))[0]?.ends_on).toBe(endsOn);
 
     const annasPhone = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await addPlayer(gameId, await signIn(annasPhone, 'Anna'));
     await annasPhone.reload();
-    const [, month, day] = berlinDate(7).split('-');
+    const [, month, day] = endsOn.split('-');
     await expect(entry(annasPhone, 'Skiurlaub läuft')).toContainText(`Läuft bis ${day}.${month}. · 5×5`);
     await annasPhone.close();
   });

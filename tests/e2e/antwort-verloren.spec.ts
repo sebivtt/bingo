@@ -127,11 +127,12 @@ test.describe('nur die Antwort geht verloren', () => {
       saves = count;
       return loseAnswer(route);
     });
-    await page.getByLabel('Enddatum (freiwillig)').fill(berlinDate(7));
+    const endsOn = berlinDate(7);
+    await page.getByLabel('Enddatum (freiwillig)').fill(endsOn);
     await page.getByLabel('Titel').fill('Skiurlaub 2028 ');
     await closeSettings(page);
     await expect(heading(page, 'Skiurlaub 2028')).toBeVisible();
-    expect(await stored(gameId)).toMatchObject({ title: 'Skiurlaub 2028', ends_on: berlinDate(7) });
+    expect(await stored(gameId)).toMatchObject({ title: 'Skiurlaub 2028', ends_on: endsOn });
     // Nichts wird doppelt gesendet.
     expect(saves).toBe(2);
   });
@@ -282,11 +283,12 @@ test.describe('Grenzfälle', () => {
       await new Promise((resolve) => setTimeout(resolve, 700));
       return route.continue();
     });
-    await adminClient().from('games').update({ title: 'Skiurlaub 2028', ends_on: berlinDate(7) }).eq('id', gameId);
+    const endsOn = berlinDate(7);
+    await adminClient().from('games').update({ title: 'Skiurlaub 2028', ends_on: endsOn }).eq('id', gameId);
     await freeCell(page).click();
     await closeSettings(page);
     await expect(heading(page, 'Skiurlaub 2028')).toBeVisible();
-    expect(await stored(gameId)).toMatchObject({ title: 'Skiurlaub 2028', ends_on: berlinDate(7), free_cell: true });
+    expect(await stored(gameId)).toMatchObject({ title: 'Skiurlaub 2028', ends_on: endsOn, free_cell: true });
   });
 
   test('ein gerade entferntes Enddatum kommt durch ein Nachladen nicht zurück (Prüfung G1)', async ({ page }) => {
@@ -300,8 +302,9 @@ test.describe('Grenzfälle', () => {
       return route.fulfill({ response });
     });
     const endDate = page.getByLabel('Enddatum (freiwillig)');
-    await endDate.fill(berlinDate(7));
-    await expect.poll(async () => (await stored(gameId)).ends_on).toBe(berlinDate(7));
+    const endsOn = berlinDate(7);
+    await endDate.fill(endsOn);
+    await expect.poll(async () => (await stored(gameId)).ends_on).toBe(endsOn);
     await page.getByRole('button', { name: 'Enddatum entfernen' }).click();
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await afterReaction(page);
