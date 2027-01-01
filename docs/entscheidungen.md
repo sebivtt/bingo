@@ -1156,3 +1156,28 @@ Klärung und Szenarien im Issue #186. Ergänzt 2026-12-30 „Schrift in den Feld
 4. **Die Spielregel schiebt das Brett nach unten, bis man ein Feld hat.** Solange passt ein 5×5-Brett mit Anfragen, Gewinner und Hinweis nicht mehr ganz ins Bild; danach wieder. Ergänzt 2026-12-31 „Anfragen und Home-Bildschirm-Hinweis als Zeilen (#135)“.
 5. **Ohne Sieger kommt die Mail nach dem Spielende trotzdem,** falls es noch Fotos oder Videos zu sichern gibt.
 6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger.
+
+## 2027-01-02 Mindestfassung von iOS und anderen Browsern (#72)
+
+Klärung und Szenarien im Issue #72. Für NFA-01.
+
+**Von Sebastian entschieden** (01.01.2027, Protokoll in #72): Pisten-Bingo läuft ab iOS 16.4; ältere Geräte werden nicht unterstützt und lesen das.
+
+### Von der KI entschieden
+
+1. **Die Mindestfassung ist beim Bauen fest eingetragen:** die heutige Voreinstellung von Vite (dem Werkzeug, das die App baut). Liste: `docs/betrieb.md`, „Welche Geräte und Browser“.
+2. **Erkannt wird ein alter Browser daran, was er nicht kann,** nicht an seinem Namen. So trifft der Satz nie ein neues Gerät, auch nicht in Messengern. Nur welcher der beiden Sätze erscheint, hängt am Namen.
+3. **Auf einem zu alten Browser startet die App auch dann nicht, wenn sie vielleicht ginge.** Sonst fiele erst mitten im Spiel etwas aus.
+
+## 2027-01-02 Meldungen und Laden (#83)
+
+Klärung und Szenarien im Issue #83. Ergänzt 2026-12-30 „Ohne Netz: App öffnen mit letztem Stand (#40)“ und ändert 2026-12-04 „Anmeldung (#3)“ nur darin, wie lange eine angefangene Anmeldung auf dem Gerät liegt.
+
+### Von der KI entschieden
+
+1. **Überall derselbe Ablauf** (`docs/gestaltung.md`, „Laden“), auch auf der blauvioletten Seite gleich nach dem Öffnen: Dort hängt die App bei schwachem Netz zuerst.
+2. **„Lädt …“ bleibt nach dem Antippen mindestens eine halbe Sekunde stehen.** Ohne Netz scheitert der Versuch sofort, und der Tipp wirkte sonst wie verschluckt.
+3. **Kommt die Antwort auf den ersten Versuch an, während der zweite läuft, erscheint sie.** Eine ältere ersetzt nie eine neuere, und ihr Scheitern meldet die App dann nicht mehr.
+4. **Wer auf „Tom bereitet das Brett noch vor.“ schaut, bekommt beim Zurückkehren die Meldung mit Knopf,** wenn das Nachsehen scheitert. Wer schon ein Brett in Vorbereitung sieht, weiterhin nicht.
+5. **Angefangene Anmeldung:** Der Code gilt eine Stunde, die Mail-Adresse bleibt bis 24 Stunden eingetragen. Gelöscht wird sie beim nächsten Öffnen danach; von selbst kann eine geschlossene App nichts löschen. Liegt der Code wegen einer verstellten Uhr in der Zukunft, zählt er ab dem Öffnen.
+6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Die Mail-Adresse liegt kürzer als bisher auf dem Gerät, sonst ändert sich nichts.
