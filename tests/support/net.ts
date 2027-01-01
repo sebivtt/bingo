@@ -23,6 +23,7 @@ export class Net {
   private bytesPerSecond = Infinity;
   private declines = false;
   private broken = 0;
+  private finish: 'ok' | 'fails' | 'failed' = 'ok';
 
   async start(): Promise<string> {
     this.server.on('connection', (socket) => {
@@ -88,6 +89,11 @@ export class Net {
     this.broken = count;
   }
 
+  /** Beim nächsten Stück hat der Speicher alle Bytes, kann die Datei aber nicht eintragen; danach meldet er „alles da“. */
+  failFinish(): void {
+    this.finish = 'fails';
+  }
+
   /** Hält jede Anfrage mit Videodaten ab dieser Stelle auf, bis `release`. */
   holdFromOffset(offset: number): void {
     this.holdFrom = offset;
@@ -117,6 +123,11 @@ export class Net {
       status: null,
     };
     this.sent.push(entry);
+    if (this.finish === 'failed' && entry.method === 'HEAD') {
+      this.finish = 'ok';
+      response.writeHead(200, { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Upload-Offset', 'upload-offset': '999999999' });
+      return void response.end();
+    }
     const refusal = this.refusalTo(entry);
     if (refusal) return this.refuse(request, response, entry, refusal);
     const forward = () => this.forward(request, response, url, entry);
@@ -128,6 +139,10 @@ export class Net {
   private refusalTo({ method, path }: Sent): number | null {
     if (method === 'PATCH' && this.broken > 0) {
       this.broken -= 1;
+      return 500;
+    }
+    if (method === 'PATCH' && this.finish === 'fails') {
+      this.finish = 'failed';
       return 500;
     }
     return this.declines && path.includes('/upload/resumable') ? 404 : null;

@@ -254,6 +254,17 @@ test.describe('ein Ausweg bleibt immer', () => {
     expect(pieces(net)).toHaveLength(2);
   });
 
+  test('der Speicher hat alles, aber der Abschluss scheiterte: Das Video kommt trotzdem an (Prüfung, Befund 2)', async ({ page, net }) => {
+    const game = await carlaInGame(page);
+    const video = await videoWaits(page, game, 2 * MB);
+    net.failFinish();
+    await returnToApp(page);
+    await expectArrived(page, game, video);
+    // Im selben Anlauf: ohne dass die App zwischendurch aufgibt und erst nach 30 Sekunden wieder nachsieht.
+    expect(net.sent.filter(({ method }) => method === 'HEAD')).toHaveLength(1);
+    expect(net.sent.at(-1)!.path).toContain('/object/evidence-videos/');
+  });
+
   test('G191 alles ist angekommen, nur die letzte Antwort ging verloren: genau einmal erledigt, nichts doppelt gesendet', async ({ page, net }) => {
     const game = await carlaInGame(page);
     const video = await videoWaits(page, game, 2 * MB);
@@ -341,6 +352,24 @@ test.describe('es soll oder darf nicht mehr hinaus', () => {
       expect(await checkedAt(game)).toBeNull();
     });
   }
+
+  test('G193 Abmelden, während das Video gerade hochlädt: Danach geht nichts mehr davon hinaus (Prüfung, Befund 1)', async ({ page, net }) => {
+    const game = await carlaInGame(page);
+    await page.goto('/');
+    await openProfile(page);
+    await videoWaits(page, game);
+    net.slowDown(3 * MB);
+    await returnToApp(page);
+    await expect.poll(() => net.videoBytes, { timeout: 20_000 }).toBeGreaterThan(8 * MB);
+    await button(page, 'Abmelden').click();
+    await card(page).getByRole('button', { name: 'Abmelden' }).click();
+    await expect.poll(() => aborted(net)).toHaveLength(1);
+    await page.waitForTimeout(2000);
+    expect(net.sent.filter(({ path }) => path.includes('/object/evidence-videos/'))).toEqual([]);
+    expect(net.videoBytes).toBeLessThan(SIZE);
+    expect(await waitingOnPhone(page)).toEqual({ kinds: [], files: 0 });
+    expect(await checkedAt(game)).toBeNull();
+  });
 
   test('G193 das wartende Video ersetzt: Es kommt nur das neue an, vom alten bleibt nichts @chromium', async ({ page, net }) => {
     await needsLibraryVideo(page);
