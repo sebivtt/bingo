@@ -164,6 +164,8 @@ test.describe('Anmeldung wird im Funkloch erneuert', () => {
     await page.unrouteAll();
     await retry(page).click();
     await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 5_000 });
+    // Die Meldung geht seit #83 schon beim Antippen weg, der Knopf erst, wenn es geklappt hat.
+    await expect(retry(page)).toHaveCount(0, { timeout: 5_000 });
     await expect(page.getByText('0 von 25 erledigt')).toBeVisible();
     expect(await sessionSeconds(page)).toBeGreaterThan(60);
 
@@ -243,6 +245,8 @@ test.describe('Funde der unabhängigen Prüfung', () => {
     await page.unrouteAll();
     await retry(page).click();
     await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 3_000 });
+    // Die Meldung geht seit #83 schon beim Antippen weg, der Knopf erst, wenn es geklappt hat.
+    await expect(retry(page)).toHaveCount(0, { timeout: 3_000 });
   });
 
   test('Befund 1: dasselbe nach dem Flugmodus', async ({ page, context }) => {

@@ -1,7 +1,7 @@
 // Eine angefangene Anmeldung verfällt (Issue #83, H3, Szenarien S200, S201, G216, G217), in iPhone-Größe gegen die lokale
 // Supabase. Ben und seine Adresse sind erfunden; wie lange der Code her ist, steht im Speicher des Browsers.
 import { expect, test, type Page } from '@playwright/test';
-import { uniqueEmail } from '../support/local-supabase';
+import { latestMail, uniqueEmail } from '../support/local-supabase';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -51,6 +51,43 @@ test('S201 die App lag so lange nur im Hintergrund: dasselbe beim Zurückkehren'
   await page.clock.fastForward(2 * HOUR);
   await returnToApp();
   await expect(emailField(page)).toHaveValue(email);
+
+  // Nach 24 Stunden ist auch die Adresse weg (Befund 4 der unabhängigen Prüfung).
+  await page.clock.fastForward(24 * HOUR);
+  await returnToApp();
+  await expect(emailField(page)).toHaveValue('');
+  expect(await stored(page)).toBeNull();
+});
+
+test('was man inzwischen selbst eingetippt hat, bleibt auch nach 24 Stunden im Mail-Feld stehen', async ({ page }) => {
+  await page.clock.install();
+  await codeSent(page, 2 * HOUR);
+  await page.reload();
+  await emailField(page).fill('ben.neu@example.org');
+  await page.clock.fastForward(24 * HOUR);
+  await page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+  await expect(emailField(page)).toHaveValue('ben.neu@example.org');
+  expect(await stored(page)).toBeNull();
+});
+
+test('Link aus der Mail bei schwachem Netz: nur „Lädt …“, kein Knopf, der den Link verlöre; die späte Antwort meldet an (Befund 3)', async ({ page }) => {
+  await page.clock.install();
+  const email = await codeSent(page, 0);
+  const { link } = await latestMail(email);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/auth\/v1\/verify/, async (route) => {
+    const response = await route.fetch();
+    await answered;
+    await route.fulfill({ response });
+  });
+  await page.goto(link);
+  await expect(page.getByText('Lädt …')).toBeVisible();
+  await page.clock.fastForward(15_000);
+  await expect(page.getByText('Lädt …')).toBeVisible();
+  await expect(page.getByRole('button')).toHaveCount(0);
+  answer();
+  await expect(page.getByLabel('Wie sollen dich die anderen nennen?')).toBeVisible();
 });
 
 test('G216 nach 25 Stunden: leeres Mail-Feld, die Adresse liegt nicht mehr auf dem Gerät', async ({ page }) => {

@@ -12,27 +12,36 @@ describe('Zwei Ladevorgänge überholen sich (G215)', () => {
     const order = loadOrder();
     const first = order.begin(false);
     const second = order.begin(true);
-    expect(order.counts(second, true)).toBe(true);
-    expect(order.counts(first, true)).toBe(false);
-    expect(order.counts(first, false)).toBe(false);
+    expect(order.counts(second, 'fresh')).toBe(true);
+    expect(order.counts(first, 'fresh')).toBe(false);
+    expect(order.counts(first, 'failed')).toBe(false);
   });
 
   it('kommt die ältere Antwort zuerst, erscheint sie, und die neuere ersetzt sie', () => {
     const order = loadOrder();
     const first = order.begin(false);
     const second = order.begin(true);
-    expect(order.counts(first, true)).toBe(true);
-    expect(order.settles(first)).toBe(false);
-    expect(order.counts(second, true)).toBe(true);
-    expect(order.settles(second)).toBe(true);
+    expect(order.counts(first, 'fresh')).toBe(true);
+    expect(order.counts(second, 'fresh')).toBe(true);
   });
 
   it('scheitert der alte Versuch, während „Nochmal versuchen“ läuft, kommt keine Meldung; scheitert der neue, schon', () => {
     const order = loadOrder();
     const first = order.begin(false);
     const second = order.begin(true);
-    expect(order.counts(first, false)).toBe(false);
-    expect(order.counts(second, false)).toBe(true);
+    expect(order.counts(first, 'failed')).toBe(false);
+    expect(order.counts(second, 'failed')).toBe(true);
+  });
+});
+
+describe('Gespeicherter Stand (Befund 2 der unabhängigen Prüfung)', () => {
+  it('springt er für den zweiten Versuch ein, erscheint die frische Antwort des ersten trotzdem', () => {
+    const order = loadOrder();
+    const first = order.begin(false);
+    const second = order.begin(true);
+    expect(order.counts(second, 'saved')).toBe(true);
+    expect(order.counts(first, 'fresh')).toBe(true);
+    expect(order.counts(second, 'fresh')).toBe(true);
   });
 });
 

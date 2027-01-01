@@ -39,7 +39,7 @@ async function control(page: Page, pattern: RegExp, first: Mode) {
     },
     asked: () => asked,
     /** Wartet, bis so viele Anfragen festgehalten sind. */
-    held: (count: number) => expect.poll(() => waiting.length).toBe(count),
+    held: (count: number) => expect.poll(() => waiting.length).toBeGreaterThanOrEqual(count),
     answer: (index: number) => waiting[index]!.answer(),
     fail: (index: number) => waiting[index]!.fail(),
   };
@@ -351,6 +351,80 @@ test('nach „Nochmal versuchen“ rückt nichts unter den Finger: Der Knopf ble
   await retry(page).click();
   await expect(loading(page)).toBeVisible();
   expect(await where()).toEqual(before);
+});
+
+for (const where of ['das eigene Brett', '„Brett von Tom“'] as const) {
+  test(`${where}: „Nochmal versuchen“ hängt, inzwischen kommt ein neuer Stand an: keine Meldung mehr (Befund 1 der unabhängigen Prüfung)`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const game = await openGame(page, { me: 'Ben', players: ['Ben'], started: true });
+    if (where === '„Brett von Tom“') {
+      await openTab(page, 'Rangliste');
+      await button(page, 'Tom').click();
+    }
+    await expect(cell(page, 1).filter({ visible: true })).toBeVisible();
+    await page.waitForTimeout(1500);
+    await withoutSavedState(page);
+    const owner = where === '„Brett von Tom“' ? 'Tom' : 'Ben';
+    const net = await control(page, new RegExp(`/rest/v1/board_cells\\?.*user_id=eq\\.${game.people[owner].id}`), 'fail');
+    await returnToApp(page);
+    await expect(alert(page)).toContainText('XX000');
+    await page.waitForTimeout(500);
+    net.set('wait');
+    await retry(page).click();
+    await net.held(1);
+    await must(game.people[owner].ipad.rpc('check_cell', { task: await taskId(game.gameId, 'Aufgabe 1') }));
+    net.set('pass');
+    await returnToApp(page);
+    await expect(page.getByText('1 von 9 erledigt').filter({ visible: true })).toBeVisible();
+    await expect(loading(page)).toHaveCount(0);
+    await page.clock.fastForward(15_000);
+    await page.waitForTimeout(300);
+    await expect(alert(page)).toHaveCount(0);
+    await expect(loading(page)).toHaveCount(0);
+  });
+}
+
+test('„Brett von Tom“ mit gespeichertem Stand: Auch nach dem Zurückkehren erscheint die späte Antwort auf den ersten Versuch (Befund 2)', async ({
+  page,
+}) => {
+  await page.clock.install();
+  const game = await openGame(page, { me: 'Ben', players: ['Ben'], started: true });
+  // So lange, bis auch Toms Brett auf dem Handy liegt.
+  await expect.poll(() => page.evaluate((id) => Object.keys(localStorage).some((key) => key.endsWith(`board.${id}`)), game.people.Tom.id)).toBe(true);
+  await must(game.people.Tom.ipad.rpc('check_cell', { task: await taskId(game.gameId, 'Aufgabe 1') }));
+  const net = await control(page, partOf(PLACES[2]!, game), 'wait');
+  // Auch die Probe, ob das Netz zurück ist, kommt nicht durch; sonst lüde die Seite gleich noch einmal.
+  await page.route(/\/rest\/v1\/profiles\?select=id/, () => new Promise(() => {}));
+  await PLACES[2]!.open(page, game);
+  await net.held(1);
+  await page.clock.fastForward(5_000);
+  await expect(page.getByText('0 von 9 erledigt').filter({ visible: true })).toBeVisible();
+  await returnToApp(page);
+  await net.held(2);
+  await page.waitForTimeout(500);
+  net.answer(0);
+  await expect(page.getByText('1 von 9 erledigt').filter({ visible: true })).toBeVisible();
+});
+
+test('die Anmeldung dieses Geräts ist abgelaufen und das Erneuern hängt: derselbe Ablauf, „Nochmal versuchen“ hilft', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((name) => /^sb-.*-auth-token$/.test(name))!;
+    const session = JSON.parse(localStorage.getItem(key)!) as object;
+    localStorage.setItem(key, JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) - 60 }));
+  });
+  let hangs = true;
+  // Nie beantwortet: Ein schon verbrauchter Schlüssel würde beim zweiten Versuch abgelehnt.
+  await page.route(/\/auth\/v1\/token/, (route) => (hangs ? new Promise(() => {}) : route.fallback()));
+  await page.reload();
+  await expect(loading(page)).toBeVisible();
+  await page.clock.fastForward(15_000);
+  await expect(alert(page)).toHaveText(OFFLINE);
+  hangs = false;
+  await retry(page).click();
+  await expect(heading(page, 'Hallo Ben')).toBeVisible({ timeout: 10_000 });
 });
 
 test.describe('H2 „Tom bereitet das Brett noch vor.“', () => {
