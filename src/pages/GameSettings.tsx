@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { canEnd, isProvisional } from '../lib/bingoRules';
 import { canCopy } from '../lib/copyRules';
 import { MESSAGES } from '../lib/auth';
-import { deleteGame, hasEnded, lookUpGame, updateGame } from '../lib/games';
+import { deleteGame, lookUpGame, updateGame, whyClosed } from '../lib/games';
 import {
   GAME_MESSAGES,
   checkTitle,
@@ -56,8 +56,8 @@ function useShowMessage() {
   return () => setWishes((count) => count + 1);
 }
 
-/** Was aus Eingetipptem wurde; `over`: verworfen, weil das Spiel schon vorbei ist (Issue 79). */
-type Outcome = 'saved' | 'failed' | 'over';
+/** Was aus Eingetipptem wurde; verworfen wird es, wenn das Spiel vorbei (`over`, Issue 79) oder gelöscht ist (`gone`, Issue 152). */
+type Outcome = 'saved' | 'failed' | 'over' | 'gone';
 
 /**
  * Speichert eine Änderung. Reißt die Verbindung ab, kann sie trotzdem angekommen sein; dann entscheidet der Stand der
@@ -183,6 +183,8 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
    * wurde (Prüfung B1, V1). Ein Schalter, der schon zurückgesprungen ist, hält nichts auf; scheitert er erst jetzt, soll
    * man die Meldung noch sehen (Issue 133); sie rückt ins Bild. Ist das Spiel vorbei, lässt sich nichts mehr speichern:
    * Dann gilt wieder der gespeicherte Stand, auch statt eines leeren Titels, den die App gar nicht erst abschickt (Issue 79).
+   * Gibt es das Spiel nicht mehr, bleiben Feld und Meldung, wie sie sind; zu sehen sind sie nur nach „Als Vorlage
+   * kopieren“ (Issue 152, G152).
    */
   async function saveTyped(): Promise<Outcome> {
     const before = rejections();
@@ -193,7 +195,8 @@ export function useAutoSave(game: Game, onSaved: (game: Game) => void) {
     const saveAll = () => Promise.all(left.map((change) => save(change)));
     if (rejections() === before && (await saveAll()).every(Boolean)) return 'saved';
     showMessage();
-    if (!(await hasEnded(game.id))) return 'failed';
+    const closed = await whyClosed(game.id);
+    if (closed !== 'over') return closed ?? 'failed';
     setDraft((current) => ({ ...current, ...pick(stored(), { title: '', endsOn: null }) }));
     setMessage((current) => current && { field: current.field, text: INVITE_MESSAGES.ended });
     return 'over';
@@ -233,15 +236,23 @@ function pick(game: Game, change: Partial<GameSettings>): Partial<GameSettings> 
  * Ob die Einstellungen offen sind. Sie beginnen oben; `close` führt an die Stelle im Spiel zurück, an der man war. Lässt
  * sich Eingetipptes nicht speichern, bleiben sie mit der Meldung offen (G92, G93), auch wenn man auf eine Mitteilung
  * getippt hat; dorthin geht es dann mit dem nächsten gelungenen „Zurück“ (G96). Ist das Spiel vorbei, gehen sie zu, und
- * `onFoundOver` sagt es im Spiel (Issue 79, S123).
+ * `onFoundOver` sagt es im Spiel (Issue 79, S123). Gibt es das Spiel nicht mehr, führt `onFoundGone` hinaus (Issue 152).
  */
-export function useSettingsPage(gameId: string, autoSave: ReturnType<typeof useAutoSave>, onFoundOver: () => void) {
+export function useSettingsPage(
+  gameId: string,
+  autoSave: ReturnType<typeof useAutoSave>,
+  { onFoundOver, onFoundGone }: { onFoundOver: () => void; onFoundGone: () => void },
+) {
   const [isOpen, setOpen] = useState(false);
   const scroll = useRef(0);
   const next = useRef<Leave | null>(null);
   const [saving, setSaving] = useState(false);
   // Bleibt nach „Als Vorlage kopieren“ bis zum nächsten „Zurück“ gemerkt, denn die Spielseite weiß es noch nicht (Prüfung G1).
   const over = useRef(false);
+  // Ebenso; ein gelöschtes Spiel kommt nicht wieder, auch wenn inzwischen der alte Titel dasteht oder das Netz fehlt (G152).
+  const gone = useRef(false);
+  // Ein zweites Verlassen, während das erste noch speichert, öffnete die nächste Seite sonst zweimal (Prüfung zu Issue 152, M1).
+  const closing = useRef(false);
   // Auch beim Aufbau der Seite, damit nach „Spiel beenden“ das Ergebnis zu sehen ist (G95).
   useLayoutEffect(() => {
     window.scrollTo(0, isOpen ? 0 : scroll.current);
@@ -256,11 +267,18 @@ export function useSettingsPage(gameId: string, autoSave: ReturnType<typeof useA
     const outcome = await autoSave.saveTyped();
     setSaving(false);
     if (outcome === 'over') over.current = true;
+    if (outcome === 'gone') gone.current = true;
     return outcome;
   }
 
+  /** Verlässt die Einstellungen; wohin, liest es erst nach dem Speichern, damit auch eine Mitteilung von inzwischen zählt. */
   async function close() {
-    if ((await save()) === 'failed') return;
+    if (closing.current) return;
+    closing.current = true;
+    const outcome = await save();
+    closing.current = false;
+    if (gone.current) return (next.current ?? onFoundGone)();
+    if (outcome === 'failed') return;
     if (next.current) return next.current(over.current ? gameId : undefined);
     if (over.current) {
       over.current = false;

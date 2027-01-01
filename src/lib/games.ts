@@ -98,14 +98,17 @@ async function attempt<T>(query: Query<T>): Promise<{ data: T | null; error: Act
 }
 
 /**
- * Ob ein Spiel vorbei ist, gefragt bei der Datenbank, weil die Uhr des Handys falsch gehen kann (Issue 79, G118). `false`
- * auch, wenn sie nicht rechtzeitig antwortet: So lange nimmt die Seite keinen Tipp an, deshalb auch ohne Wiederholungen
- * (Prüfung M1).
+ * Warum sich in einem Spiel nichts mehr speichern lässt: vorbei (`over`) oder gelöscht (`gone`, Issue 152). Gefragt wird
+ * die Datenbank, weil die Uhr des Handys falsch gehen kann (Issue 79, G118). `null`, wenn es noch läuft, aber auch, wenn
+ * sie nicht rechtzeitig antwortet: So lange nimmt die Seite keinen Tipp an, deshalb auch ohne Wiederholungen (Prüfung M1).
  */
-export async function hasEnded(id: string): Promise<boolean> {
+export async function whyClosed(id: string): Promise<'over' | 'gone' | null> {
   const query = () => supabase.from('games').select('game_has_ended').eq('id', id).retry(false).maybeSingle();
   const result = await answerWithin(run(query), PATIENCE_MS);
-  return (result?.data as { game_has_ended: boolean } | null | undefined)?.game_has_ended ?? false;
+  if (!result || result.error) return null;
+  const game = result.data as { game_has_ended: boolean } | null;
+  if (!game) return 'gone';
+  return game.game_has_ended ? 'over' : null;
 }
 
 /** Ob die Meldung heißt, dass das Spiel nicht mehr in Vorbereitung ist; dann ist die offene Seite veraltet (Issue 80). */

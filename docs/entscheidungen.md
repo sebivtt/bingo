@@ -995,3 +995,14 @@ Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 3. **Bis die Aufgaben da sind, steht statt des Bretts eine leere Karte, ohne Netz „Keine Verbindung …“ mit „Nochmal versuchen“.** Ist das Netz zurück, erscheint das Brett von selbst.
 4. **Erfährt die App vom Start, weil man sie verlassen hat und zurückkehrt oder ein Funkloch endet, bleibt es beim bisherigen Verhalten:** Die Seite baut sich neu auf, und die Einstellungen gehen zu.
 5. **Befunde der unabhängigen Prüfung,** keiner „hoch“: M1 (mittel): Kam nach dem Ändern des Titels noch eine späte Ablehnung vom Brett an, z. B. zum Tauschen, gingen die Einstellungen doch zu. Behoben. G1 (gering, schon vorher vorhanden): Vor dem Start fragt die App nach jeder gespeicherten Einstellung auch die Aufgaben neu ab, selbst wenn nur der Titel neu ist. Das bleibt: Man sieht nichts davon, und auf demselben Weg kommen Aufgaben vom anderen Gerät an.
+
+## 2027-01-01 Spiel auf einem anderen Gerät gelöscht: „Zurück“ führt aus den Einstellungen hinaus (#152)
+
+Für BRT-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #152. Ergänzt „Nach dem Spielende hält ungespeicherter Text nicht mehr in den Einstellungen fest (#79)“.
+
+### Von der KI entschieden
+
+1. **Scheitert das Speichern bei „Zurück“, weil es das Spiel nicht mehr gibt, geht es zu „Meine Spiele“.** Das Eingetippte fällt weg, denn zu einem gelöschten Spiel lässt sich nichts mehr speichern. Ob es das Spiel noch gibt, entscheidet die Datenbank; ohne Antwort gilt Nr. 5 von #79.
+2. **Es kommt keine zusätzliche Meldung,** wie beim Löschen eines schon gelöschten Spiels (#60).
+3. **Bei „Als Vorlage kopieren“ bleibt die Seite mit der Meldung stehen,** denn es gibt nichts mehr zu kopieren. „Zurück“ führt danach in jedem Fall hinaus, auch wenn man inzwischen den alten Titel wieder eingetippt hat.
+4. **Befunde der unabhängigen Prüfung,** keiner „hoch“, beide behoben: M1 (mittel): Tippte man bei langsamem Netz auf „Zurück“ und gleich danach auf eine Mitteilung zu einem anderen Spiel, öffnete sich dieses zweimal. G1 (gering): Ein Test für „Zurück“ ohne Netz nach „Als Vorlage kopieren“ fehlte.

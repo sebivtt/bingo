@@ -202,7 +202,10 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'> & { o
   const autoSave = useAutoSave(game, props.onSaved);
   const { tab, selectTab } = useGameTab(ended);
   const sections = useSections(game, loaded, props.otherChanges);
-  const settings = useSettingsPage(game.id, autoSave, () => props.onOutdated(INVITE_MESSAGES.ended, false));
+  const settings = useSettingsPage(game.id, autoSave, {
+    onFoundOver: () => props.onOutdated(INVITE_MESSAGES.ended, false),
+    onFoundGone: props.onDeleted,
+  });
   return (
     <WorkScreen stand={SAVED.game(game.id)}>
       <div hidden={settings.isOpen}>
