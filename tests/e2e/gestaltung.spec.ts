@@ -647,7 +647,7 @@ const BENEDIKT = 'Benedikt Mustermann';
 /** 20 Zeichen ohne Leerzeichen, so lang wie ein Anzeigename sein darf. */
 const ONE_WORD = 'Maximilianmustermann';
 /** Die Stufen aus dem Issue: normale Textgröße des iPhones, eine darüber, dann bis zur größten. */
-const TEXT_SIZES = ['17px', '19px', '28px', '33px', '53px'];
+const TEXT_SIZES = ['17px', '19px', '28px', '33px', '40px', '47px', '53px'];
 
 const setTextSize = (page: Page, size: string) => page.evaluate((value) => (document.documentElement.style.fontSize = value), size);
 
