@@ -163,8 +163,12 @@ const LINK_MARGIN_MS = 10 * 60_000;
  */
 const links = new Map<string, { url: string; until: number }>();
 
+/** Links, deren Bild nicht geladen hat. In derselben Sekunde liefert Supabase denselben noch einmal; er hülfe nicht. */
+const broken = new Set<string>();
+
 /** Vergisst einen Link, dessen Bild nicht geladen hat; ein neuer ist für den Browser ein neuer Versuch. */
 export function forgetLink(url: string): void {
+  broken.add(url);
   for (const [photo, link] of links) if (link.url === url) links.delete(photo);
 }
 
@@ -177,7 +181,7 @@ export async function photoLinks(photos: string[]): Promise<Map<string, string>>
       byBucket(missing).map(([bucket, own]) => run(() => files(bucket).createSignedUrls(own, LINK_SECONDS))),
     );
     for (const { path, signedUrl } of signed.flatMap(({ data }) => data ?? [])) {
-      if (path && signedUrl) links.set(path, { url: signedUrl, until: now + LINK_SECONDS * 1000 - LINK_MARGIN_MS });
+      if (path && signedUrl && !broken.has(signedUrl)) links.set(path, { url: signedUrl, until: now + LINK_SECONDS * 1000 - LINK_MARGIN_MS });
     }
   }
   return new Map(

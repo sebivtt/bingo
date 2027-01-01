@@ -281,9 +281,10 @@ test.describe('Grenzfälle', () => {
     });
     await button(page, 'Speichern').click();
     // Je nachdem, ob die App gleich nachsehen kann, klappt es sofort oder beim zweiten Tippen.
-    await expect(dialogAlert(page).or(cell(page, 3).filter({ hasText: TYPED })).first()).toBeVisible();
+    // Das Brett dahinter kann die Aufgabe schon zeigen, bevor das Fenster zugeht (Issue #185).
+    await expect.poll(async () => (await dialogAlert(page).isVisible()) || !(await dialog(page, 3).isVisible())).toBe(true);
     expect(lost).toBe(true);
-    if (await dialog(page, 3).isVisible()) await button(page, 'Speichern').click();
+    if (await dialogAlert(page).isVisible()) await button(page, 'Speichern').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(cell(page, 3)).toContainText(TYPED);
     const tasks = await stored(gameId);

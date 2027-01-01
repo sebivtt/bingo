@@ -3,8 +3,8 @@
 
 /**
  * `window`: Ein Fenster ist offen; gestartet oder beendet erscheint erst danach. `typing`: Ein Text ist angefangen; die Seite
- * baut sich erst danach neu auf. `settings`: Die Einstellungen sind offen; sie sollen nicht von selbst zugehen. `input`: Der
- * Ersteller gibt etwas ein; gibt es das Spiel nicht mehr, verlässt ihn die Seite erst danach.
+ * baut sich erst danach neu auf. `settings`: Die Einstellungen sind offen; nach einer Ablehnung bleiben sie mit der Meldung
+ * stehen. `input`: Der Ersteller gibt etwas ein; gibt es das Spiel nicht mehr, verlässt ihn die Seite erst danach.
  */
 export type Hold = 'window' | 'typing' | 'settings' | 'input';
 

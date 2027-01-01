@@ -2,7 +2,7 @@ import { MESSAGES, type ActionResult } from './auth';
 import { onReconnect } from './connection';
 import { loadFeed } from './feed';
 import { FEED_PAGE, refreshAmount } from './feedRules';
-import type { Game, GameSettings } from './gameRules';
+import { gameStatus, type Game, type GameSettings } from './gameRules';
 import { lastChange, onChange } from './games';
 import { isHeld, onRelease } from './heldPage';
 import { loadWholeGame, type GameParts, type WholeGame } from './lastState';
@@ -39,6 +39,12 @@ type Loaded = { whole: WholeGame; from: number };
 type Answer = { data: WholeGame | null; error: ActionResult; from: number };
 
 const sameStatus = (one: Game, other: Game) => one.startedAt === other.startedAt && one.endedAt === other.endedAt;
+
+/** Ob dieselben Teile der Seite zu sehen sind: gleicher Zustand, auch nach dem Enddatum, und derselbe Ersteller. */
+function sameLayout(one: Game, other: Game): boolean {
+  const now = new Date();
+  return sameStatus(one, other) && gameStatus(one, now) === gameStatus(other, now) && one.creatorId === other.creatorId;
+}
 
 /** Der Stand eines Spiels samt Laden und Ändern; geladen wird erst mit `open`. */
 export type GameStore = ReturnType<typeof gameStore>;
@@ -87,11 +93,13 @@ export function gameStore(gameId: string, userId: string) {
 
   /** Ob ein neuer Stand die Seite neu aufbaut, weil das Spiel gestartet oder vorbei ist, und ob er auf etwas Offenes wartet. */
   function switchTo(game: Game): { rebuilds: boolean; waits: boolean } {
-    const switches = partsOf !== null && !sameStatus(partsOf, game);
+    const switches = partsOf !== null && !sameLayout(partsOf, game);
     // Wusste die Seite schon vom Start, lädt sie nur ihre Teile nach.
-    const isNews = view.game !== null && !sameStatus(view.game, game);
-    const rebuilds = switches && (closesSettings || (isNews && !isHeld('settings')));
-    return { rebuilds, waits: switches && (isHeld('window') || (rebuilds && isHeld('typing'))) };
+    const isNews = view.game !== null && !sameLayout(view.game, game);
+    const rebuilds = switches && (closesSettings || isNews);
+    // In offenen Einstellungen ginge sonst die Meldung verloren, warum die Datenbank etwas ablehnte.
+    const keepsSettings = isHeld('settings') && !closesSettings;
+    return { rebuilds, waits: switches && (isHeld('window') || (rebuilds && (isHeld('typing') || keepsSettings))) };
   }
 
   /** Zeigt einen neuen Stand, außer er ist älter als der gezeigte oder etwas Offenes soll erst fertig werden. */
