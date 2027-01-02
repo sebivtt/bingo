@@ -202,6 +202,8 @@ test('mindestens fünf Einträge mit Foto stehen auf 390 × 844 gleichzeitig da,
   await expect(feed(page).getByRole('button', { name: 'Meine Fotos und Videos sichern' })).toBeInViewport({ ratio: 1 });
   const items = feed(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: /groß zeigen$/ }) });
   await expect(items).toHaveCount(TASKS.length);
+  // Jede Aufgabe hier braucht zwei Zeilen; mit der Uhrzeit ist der Text nicht höher als das Bild (Prüfung, Befund 1).
+  for (const words of await items.locator('.feed-text').all()) expect((await boxOf(words)).height).toBeLessThanOrEqual(THUMB);
   const whole = await items.evaluateAll((all) => all.filter((item) => item.getBoundingClientRect().bottom <= window.innerHeight).length);
   expect(whole).toBeGreaterThanOrEqual(5);
 });
