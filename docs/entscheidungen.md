@@ -1183,3 +1183,23 @@ Klärung und Szenarien im Issue #83. Ergänzt 2026-12-30 „Ohne Netz: App öffn
 6. **Solange ein Link aus der Mail geprüft wird, bleibt es bei „Lädt …“ ohne Knopf.** Der Link gilt nur einmal; ein neuer Versuch brächte ihn um.
 7. **Datenschutzerklärung der Vereinsseite nicht betroffen:** Die Mail-Adresse liegt kürzer als bisher auf dem Gerät, sonst ändert sich nichts.
 8. **Befunde der unabhängigen Prüfung,** keiner „hoch“, alle behoben. Befund 1 (mittel): „Keine Verbindung“ konnte unter einem frisch geladenen Brett stehen. Befund 2 (mittel): Bei „Brett von Ben“ hielt der gespeicherte Stand eine frische Antwort auf. Befund 3 (mittel): siehe Nr. 6. Befund 4 (mittel): Lag die App nur im Hintergrund, blieb die Mail-Adresse länger als 24 Stunden. Befund 5 (gering): Die Beschreibung des Pull Requests fehlte noch.
+
+## 2027-01-02 Verlauf mit kleinen Vorschaubildern (#137)
+
+Für NAW-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien im Issue #137, das Aussehen in `docs/gestaltung.md`, „Foto und Verlauf“.
+
+### Von der KI entschieden
+
+1. **Kleines Bild heißt nur kleiner gezeigt, nicht kleiner geladen.** Eigene kleine Bilddateien gibt es weiterhin nicht (2026-12-29 „Anleitung für den Urlaub (#69)“, Nr. 5); der Verbrauch an Datenvolumen bleibt, wie er war.
+2. **Die Einträge stehen enger.** So passen auf 390 × 844 auch dann fünf ganz ins Bild, wenn „Meine Fotos und Videos sichern“ und der Hinweis zum Home-Bildschirm darüber stehen. Mit Aufgaben, die neben dem Bild drei oder mehr Zeilen brauchen, sind es weniger.
+3. **Kommt nur das Bild nicht an, klappt der Platz dafür weg und der Satz steht unter dem Text.** Dabei rücken die Einträge darunter einmal; im kleinen Quadrat wäre der Satz nicht zu lesen.
+4. **Dabei behoben:** „Das Foto lädt gerade nicht.“ und „Das Video lädt gerade nicht.“ standen im hellen Design weiß auf weiß, wenn nur das Bild selbst fehlte; beim Video galt das auch für die Karte eines Felds, und dort stand die Länge auf dem Satz.
+
+## 2027-01-02 „Neues Spiel“ kürzer (#138)
+
+Für BRT-01 bis BRT-04 und BRT-06; die Anforderungen selbst ändern sich nicht. Klärung und Szenarien im Issue #138.
+
+### Von der KI entschieden
+
+1. **„Weitere Einstellungen“ ist anfangs immer zu,** auch beim zweiten Spiel, und fasst nicht zusammen, was darin gilt. Bis zum Start lässt sich alles noch ändern; die Brettvorschau zeigt das Freifeld auch zugeklappt.
+2. **Eine Meldung zu einer Einstellung darin klappt den Bereich auf.** Danach darf man ihn wieder zuklappen; die nächste Meldung öffnet ihn erneut. Heute gibt es keine solche Meldung, ein Test stellt sie nach.
