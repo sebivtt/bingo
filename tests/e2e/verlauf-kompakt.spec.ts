@@ -16,6 +16,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { contrastProblems } from '../support/contrast';
 import { cameraPhoto } from '../support/photo';
 import { openTab } from '../support/tabs';
 
@@ -118,6 +119,15 @@ function outside(page: Page) {
     return [...wide.map((element) => `${element.tagName} „${element.textContent!.slice(0, 30)}“`), ...(scrolls ? ['Seite'] : [])];
   });
 }
+
+/** Ob die Länge des Videos auf dem Satz steht, der statt des Bilds da ist. */
+async function lengthCoversSentence(video: Locator) {
+  const [sentence, length] = [await boxOf(video.getByText(VIDEO_MISSING)), await boxOf(video.getByText('▶ 0:20'))];
+  return length.y < sentence.y + sentence.height && length.x < sentence.x + sentence.width;
+}
+
+/** Schlecht lesbare Stellen; ohne die Länge des Videos, deren halb durchsichtige Fläche die Messung nicht kennt. */
+const unreadable = async (page: Page) => (await contrastProblems(page)).filter((problem) => !problem.includes('▶'));
 
 /** Der Satz steht ganz da: breiter als das kleine Quadrat, nichts abgeschnitten, im Eintrag. */
 async function expectSentence(item: Locator, sentence: string) {
@@ -235,9 +245,27 @@ test.describe('G219 die Sätze statt des Bilds', () => {
       await expectSentence(entry(page, TASKS[0]!), PHOTO_MISSING);
       const video = entry(page, TASKS[1]!);
       await expectSentence(video, VIDEO_MISSING);
-      const [sentence, length] = [await boxOf(video.getByText(VIDEO_MISSING)), await boxOf(video.getByText('▶ 0:20'))];
-      expect(length.y >= sentence.y + sentence.height || length.x >= sentence.x + sentence.width).toBe(true);
+      expect(await lengthCoversSentence(video)).toBe(false);
       expect(await outside(page)).toEqual([]);
+    });
+  }
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`kommt das Bild selbst nicht an, ist der Satz ${colorScheme === 'light' ? 'hell' : 'dunkel'} gut lesbar, im Verlauf und auf der Karte`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await both(page);
+      await page.route(FILE, (route) => route.abort());
+      await openFeed(page);
+      await expect(feed(page).getByText(PHOTO_MISSING)).toBeVisible();
+      await expect(feed(page).getByText(VIDEO_MISSING)).toBeVisible();
+      expect(await unreadable(page)).toEqual([]);
+      // Bens Video auf der Karte seines Felds: derselbe Knopf.
+      await openTab(page, 'Rangliste');
+      await page.getByRole('list', { name: 'Rangliste' }).getByRole('button', { name: 'Ben' }).click();
+      await page.getByTestId('brett').getByRole('button', { name: new RegExp(TASKS[1]!) }).click();
+      await expect(page.getByRole('dialog').getByText(VIDEO_MISSING)).toBeVisible();
+      expect(await unreadable(page)).toEqual([]);
+      expect(await lengthCoversSentence(page.getByRole('dialog'))).toBe(false);
     });
   }
 
