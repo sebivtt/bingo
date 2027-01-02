@@ -26,6 +26,9 @@ jobs:
     # Nur nach einem Push auf main, nicht nach Prüfungen eines Pull Requests, der zufällig von „main“ heißt.
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
+    # Nur gegen stundenlanges Hängen (Issue #63, G7). Üblich ist rund eine Minute; so großzügig, damit eine Datenbankänderung nie
+    # mitten in der Arbeit abgebrochen wird.
+    timeout-minutes: 60
     # Die Umgebung „production“ enthält die Schlüssel der echten Datenbank; GitHub gibt sie nur an main heraus.
     environment: production
     steps:

@@ -1,8 +1,11 @@
 // Bausteine der Abläufe auf GitHub (Issue #29): aktuelle Fassungen, damit GitHub sie nicht kurz vor oder
 // im Urlaub abschaltet, und Bausteine mit Zugangsschlüsseln fest über die Commit-Kennung (docs/entscheidungen.md).
-// Dazu die Aufteilung der Prüfungen auf gleichzeitige Teile (Issue #182) und die Anschlüsse der Testdatenbank (Issue #189).
+// Dazu die Aufteilung der Prüfungen auf gleichzeitige Teile (Issue #182) und die Anschlüsse der Testdatenbank (Issue #189),
+// Zeitgrenzen und eindeutige Namen (Issue #63) und das Bereitstellen der Testbrowser (Issue #192).
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const folder = new URL('../../.github/workflows/', import.meta.url);
@@ -170,5 +173,74 @@ describe('Anschlüsse der Testdatenbank', () => {
       expect.arrayContaining(['pruefungen.yml: grundpruefungen', 'pruefungen.yml: rauchtests']),
     );
     for (const { part, job } of starting) expect(unreserved(job, ports), `${part}: nicht reserviert`).toEqual([]);
+  });
+});
+
+describe('Zeitgrenzen und Namen (Issue #63)', () => {
+  const allJobs = workflows.flatMap(({ name, text }) => [...jobsOf(text)].map(([part, job]) => ({ workflow: name, part, job })));
+  const limitOf = (job: string) => Number(/^ {4}timeout-minutes: (\d+)$/m.exec(job)?.[1] ?? NaN);
+
+  it('G7 kein Teil eines Ablaufs kann stundenlang hängen', () => {
+    expect(allJobs.length).toBeGreaterThan(workflows.length);
+    for (const { workflow, part, job } of allJobs) expect(limitOf(job), `${workflow}: ${part}`).toBeLessThanOrEqual(60);
+  });
+
+  it('G7 das Veröffentlichen hat reichlich Zeit, damit keine Datenbankänderung mittendrin abgebrochen wird', () => {
+    const publishing = allJobs.find(({ part }) => part === 'veroeffentlichen');
+    // Gemessen wurden höchstens 62 Sekunden (Stand 02.01.2027).
+    expect(limitOf(publishing?.job ?? '')).toBeGreaterThanOrEqual(30);
+  });
+
+  it('G9 nur das Gesamtergebnis der Prüfungen heißt wie die Pflichtprüfung', () => {
+    expect(allJobs.filter(({ part }) => part === 'pruefen').map(({ workflow }) => workflow)).toEqual(['pruefungen.yml']);
+  });
+});
+
+/** Führt den Schritt, der die Testbrowser bereitstellt, mit nachgestellten Programmen aus; `broken` scheitert. */
+function provideBrowsers(broken: 'nichts' | 'docker pull' | 'docker run' | 'curl') {
+  const step = /- name: WebKit und Chromium für Playwright\n {8}run: \|\n((?: {10}.*\n)+)/.exec(checkJobs().get('rauchtests') ?? '')?.[1];
+  expect(step, 'der Schritt hat ein Skript').toBeTruthy();
+  const dir = mkdtempSync(join(tmpdir(), 'bingo-browser-'));
+  try {
+    const fake = (name: string, body: string) => {
+      writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`);
+      chmodSync(join(dir, name), 0o755);
+    };
+    const log = (name: string) => `echo "${name} $*" >> "$CALLS"`;
+    fake('docker', `${log('docker')}\ncase "docker $1" in "$BROKEN") exit 1;; esac`);
+    fake('curl', '[ "$BROKEN" != curl ]');
+    fake('npx', log('npx'));
+    const calls = join(dir, 'calls');
+    const env = join(dir, 'env');
+    writeFileSync(env, '');
+    const result = spawnSync('bash', ['-e', '-c', step!.replace(/^ {10}/gm, '')], {
+      encoding: 'utf8',
+      env: { PATH: `${dir}:${process.env.PATH}`, CALLS: calls, GITHUB_ENV: env, BROKEN: broken },
+    });
+    return { exitCode: result.status, log: result.stdout, calls: existsSync(calls) ? readFileSync(calls, 'utf8') : '', env: readFileSync(env, 'utf8') };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('Testbrowser der Rauchtests (Issue #192)', () => {
+  it('kommen fertig im Abbild von Playwright, in genau der Fassung aus package-lock.json, ohne Ubuntu-Pakete zu laden', () => {
+    const lock = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8')) as { packages: Record<string, { version: string }> };
+    const version = lock.packages['node_modules/@playwright/test']!.version;
+    const run = provideBrowsers('nichts');
+    expect(run.exitCode, run.log).toBe(0);
+    const images = [...run.calls.matchAll(/mcr\.microsoft\.com\/playwright:\S+/g)].map(([image]) => image);
+    expect(images).toEqual([`mcr.microsoft.com/playwright:v${version}-noble`, `mcr.microsoft.com/playwright:v${version}-noble`]);
+    expect(run.calls).not.toContain('npx');
+    // Mit dieser Angabe startet Playwright die Browser dort statt auf dem Rechner selbst.
+    expect(run.env).toBe('PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3000/\n');
+  });
+
+  it.each(['docker pull', 'docker run', 'curl'] as const)('scheitert „%s“, werden sie wie früher geladen, und der Lauf bleibt grün', (broken) => {
+    const run = provideBrowsers(broken);
+    expect(run.exitCode, run.log).toBe(0);
+    expect(run.calls).toContain('npx playwright install --with-deps webkit chromium');
+    expect(run.env).toBe('');
+    expect(run.log).toContain('::warning::');
   });
 });

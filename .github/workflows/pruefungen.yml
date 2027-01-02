@@ -13,6 +13,7 @@ permissions:
 jobs:
   grundpruefungen:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       # Vor allem anderen: Sonst kann eine ausgehende Verbindung zufällig einen davon belegen, und die Datenbank startet
       # nicht (Issue #189). Die Ausgabe zeigt im Protokoll, dass es gilt.
@@ -43,6 +44,8 @@ jobs:
         # Mehr oder weniger Teile: nur diese Liste ändern. Playwright verteilt die Testdateien selbst, jede auf genau einen Teil.
         teil: [1, 2, 3, 4]
     runs-on: ubuntu-latest
+    # Auch wenn die Browser einmal doch langsam geladen werden (bisher bis zu 16 Minuten), reicht die Zeit.
+    timeout-minutes: 60
     steps:
       - name: Anschlüsse der Testdatenbank reservieren
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
@@ -54,8 +57,23 @@ jobs:
       - run: npm ci
       - name: Lokale Supabase starten
         run: npm run db:start
+      # Das fertige Abbild von Playwright enthält die Browser samt Ubuntu-Paketen; die einzeln zu laden, dauerte manchmal eine
+      # Viertelstunde (Issue #192). Die Tests laufen weiter hier, nur die Browser dort, am selben Netz wie Testdatenbank und App.
       - name: WebKit und Chromium für Playwright
-        run: npx playwright install --with-deps webkit chromium
+        run: |
+          version="$(node -p "require('@playwright/test/package.json').version")"
+          image="mcr.microsoft.com/playwright:v$version-noble"
+          if timeout 180 docker pull --quiet "$image" &&
+            docker run --detach --init --ipc=host --network=host --volume "$PWD:$PWD:ro" --workdir "$PWD" "$image" \
+              node node_modules/@playwright/test/cli.js run-server --host=127.0.0.1 --port=3000 &&
+            curl -sS --output /dev/null --max-time 5 --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:3000/
+          then
+            echo "PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3000/" >> "$GITHUB_ENV"
+            echo "Browser aus $image"
+          else
+            echo "::warning::Das Abbild $image ließ sich nicht nutzen. Die Browser werden einzeln geladen; das kann dauern."
+            npx playwright install --with-deps webkit chromium
+          fi
       - name: Rauchtests mit WebKit in iPhone-Größe, Kernabläufe auch mit Chromium
         run: npm run test:e2e -- --shard=${{ matrix.teil }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7
@@ -71,6 +89,7 @@ jobs:
     # Auch nach einem roten oder abgebrochenen Teil: Ein übersprungener Job zählt auf GitHub wie ein grüner.
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Sind alle Teile grün?
         env:
