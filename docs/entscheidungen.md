@@ -1225,3 +1225,14 @@ Für NFA-02, NFA-03 und NAW-06; die Anforderungen selbst ändern sich nicht. An 
 7. **Die Datenbank gibt nach einem Abriss selbst auf,** sonst bliebe alles gesperrt. Hält ein früherer Versuch die Tabellen trotzdem noch, endet der nächste nach höchstens 4 Minuten mit einer Meldung, statt ohne Auskunft zu hängen.
 8. **Befunde der unabhängigen Prüfung,** keiner „hoch“, alle behoben. Befund 1 (mittel): War nur die eigentliche Verbindung tot, wartete das Programm weiter. Befund 2 (mittel): Nach einem Abriss mitten im Hochladen hing der nächste Versuch. Befund 3 (gering): Schritt 1 der Ruheliste konnte fälschlich beruhigen. Befund 4 (vermutet): Supabase begrenzt womöglich, wie lange ein Befehl dauern darf; das Programm hebt die Grenze jetzt für sich auf.
 9. **Testbrowser aus dem fertigen Abbild von Playwright,** in der Fassung aus `package-lock.json`. Nur die Browser laufen darin, die Tests wie bisher auf dem Rechner. Verworfen: Pakete zwischen den Läufen aufheben; GitHub wirft sie nach einer Woche ohne Lauf weg, im Urlaub also gerade dann, wenn es eilt. Das Abbild kommt von Microsoft, dem auch GitHub gehört, und sieht keine Zugangsschlüssel; deshalb genügt die Fassung als Angabe.
+
+## 2027-01-02 Doku aufgeräumt, Rückfrage beim Start, Link zum Abschnitt „Bingo“ (#65, #193, #195)
+
+In `docs/anforderungen.md` ändern sich zwei Sätze (ANM-02, Glossar „Gewinner“), beide nur im Wortlaut. Was erlaubt ist, bleibt gleich.
+
+### Von Sebastian entschieden (Chat, 02.01.2027, Kommentare und Protokolle in den Issues)
+
+1. **Die Rückfrage beim Start nennt Titel, Enddatum und die Texte der Aufgaben** als weiterhin änderbar, passend zu BRT-05 („ja“, #65).
+2. **Glossar „Gewinner“:** Sieger nach Punkten nur, „falls jemand ein Feld erledigt hat“, passend zu SPL-03 („Ja, passt“, #65).
+3. **ANM-02:** „Die Mail-Adresse sieht kein Mitspieler, nur der Betreiber.“ („Ja“, #193)
+4. **Der Link „Datenschutz“ führt noch vor dem Urlaub direkt zum Abschnitt „Bingo“** („ja“, #195).

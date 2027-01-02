@@ -78,7 +78,7 @@ Ist etwas dringend, das hier nicht steht: Screenshot ohne Namen und Fotos andere
 | App, echt | Cloudflare, Worker `bingo` | https://bingo.scpisteundprosecco.de |
 | App, Vorschau je Pull Request | Cloudflare, Worker `bingo` | `https://pr-<nummer>-bingo.scpisteundprosecco.workers.dev` |
 | Datenbank, echt | Supabase, Projekt `bingo` in der Organisation `SCPP`, Region Frankfurt | – |
-| Datenbank, Test | Supabase, Projekt `bingo-test` in der Organisation `SCPP Test`, Region Frankfurt | – |
+| Datenbank, Test | Supabase, Projekt `bingo-test` in der Organisation `SCPP Test`, Region Irland (EU, `eu-west-1`); dort liegen nur Testdaten | – |
 | Mailversand (Anmelde-Mails beider Datenbanken, Erinnerungsmails der echten) | Resend, Region Irland (EU) gewählt | Absender `Bingo <bingo@scpisteundprosecco.de>` |
 | Prüfungen | GitHub, `.github/workflows/pruefungen.yml` | bei jedem Pull Request und auf `main` |
 | Vorschau | GitHub, `.github/workflows/vorschau.yml` | bei jedem Pull Request |
@@ -91,7 +91,7 @@ Ist etwas dringend, das hier nicht steht: Screenshot ohne Namen und Fotos andere
 | Fehlversuche mit Einladungscodes nach 15 Minuten löschen | Supabase, Projekte `bingo` und `bingo-test`: macht die Datenbank selbst, ohne Einrichten | alle 5 Minuten |
 | Mitteilungen aufs Handy verschicken | Supabase, Projekt `bingo` (und `bingo-test` für Vorschauen): Programm `send-notifications` in Frankfurt, gestartet von der Datenbank; zugestellt von Apple | sobald ein Spiel startet, nach Schritt G |
 
-Die Hauptadresse `scpisteundprosecco.de` bleibt frei für die Vereinsseite (#24).
+Die Hauptadresse `scpisteundprosecco.de` bleibt frei für die Vereinsseite (`sebivtt/scpp-homepage`).
 
 ## Wie Änderungen ins Internet kommen
 
@@ -141,7 +141,7 @@ Die Bezeichnungen der Knöpfe sind die vom Dezember 2026; die Dienste ändern si
 
 1. Konto anlegen unter https://supabase.com/dashboard.
 2. Organisation `SCPP`, Tarif „Free“, darin ein Projekt `bingo`, Region „Central EU (Frankfurt)“. Das Datenbank-Passwort mit „Generate a password“ erzeugen und im Passwort-Manager speichern.
-3. Eine zweite Organisation `SCPP Test`, Tarif „Free“, darin ein Projekt `bingo-test`, ebenfalls Frankfurt, eigenes Passwort. (Zwei Organisationen, damit die bezahlte Stufe im Urlaub nur für die echte Datenbank gilt; ein kostenloses Konto darf zwei Projekte haben.)
+3. Eine zweite Organisation `SCPP Test`, Tarif „Free“, darin ein Projekt `bingo-test`, Region in der EU (das bestehende liegt in Irland, `eu-west-1`), eigenes Passwort. (Zwei Organisationen, damit die bezahlte Stufe im Urlaub nur für die echte Datenbank gilt; ein kostenloses Konto darf zwei Projekte haben.)
 4. Je Projekt oben „Connect“ → „Session pooler“ → die Verbindungsadresse kopieren (beginnt mit `postgresql://postgres.`) und darin `[YOUR-PASSWORD]` durch das Passwort aus Schritt 2 bzw. 3 ersetzen. Das ist `SUPABASE_DB_URL`.
 5. Je Projekt unter „Project Settings“ → „API Keys“ den **Publishable key** (beginnt mit `sb_publishable_`) und unter „Data API“ die **Project URL** kopieren. Gemeint ist nur die Grundadresse `https://<kennung>.supabase.co`, ohne `/rest/v1` und ohne Schrägstrich am Ende; mit einer anderen Adresse bricht das Bauen der App mit einer Meldung ab (seit #3).
 
@@ -327,11 +327,12 @@ Die Schlüssel später nicht ohne Grund neu erzeugen: Danach muss jeder die Mitt
 
 Supabase verschickt die Anmelde-Mails (#3) nicht selbst, sondern über Resend, weil der eingebaute Versand von Supabase nur wenige Mails je Stunde und nur an Mitglieder der Organisation erlaubt. Text der Mail: Schritt D8. Die Erinnerungsmails (#115) schickt ein eigenes Programm bei Supabase direkt an Resend; für sie gelten nur die Grenzen von Resend.
 
-- **Resend, kostenlose Stufe:** 100 Mails am Tag und 3.000 im Monat für beide Projekte zusammen, bis zu drei eigene Adressen (genutzt: `scpisteundprosecco.de`). Die Liste der verschickten Mails (mit Empfänger-Adresse) hält Resend 30 Tage vor, und zwar in den USA. Als Versandregion ist Irland gewählt; ob jede Mail tatsächlich von dort abgeht, ist nicht nachgeprüft. Sebastian hat das am 04.12.2026 für NFA-03 hingenommen (#22). Erinnerungsmails gehen höchstens 60 am Tag hinaus, damit für Anmelde-Mails welche übrig bleiben; weitere kommen am nächsten Tag.
+- **Resend, kostenlose Stufe:** 100 Mails am Tag und 3.000 im Monat für beide Projekte zusammen, bis zu drei eigene Adressen (genutzt: `scpisteundprosecco.de`). Die verschickten Mails samt Empfänger-Adresse hält Resend 30 Tage vor, und zwar in den USA. Als Versandregion ist Irland gewählt; ob jede Mail tatsächlich von dort abgeht, ist nicht nachgeprüft. Sebastian hat das am 04.12.2026 für NFA-03 hingenommen (#22). Erinnerungsmails gehen höchstens 60 am Tag hinaus, damit für Anmelde-Mails welche übrig bleiben; weitere kommen am nächsten Tag.
 - **Supabase:** je Projekt höchstens 30 Mails pro Stunde (einstellbar unter „Authentication“ → „Rate Limits“ → „Rate limit for sending emails“) und je Mail-Adresse höchstens eine Mail pro Minute. Eine Person braucht bis zu zwei Codes, einen für Safari und einen für die App auf dem Home-Bildschirm; für eine Gruppe, die sich gleichzeitig anmeldet, reichen 30 deshalb nicht. Was vor der Anreise zu tun ist: „Vor der Anreise“ unten.
 - **Supabase, gemeinsames WLAN:** Anmeldungen und Code-Prüfungen sind zusätzlich je Internet-Adresse („IP address“) begrenzt, voreingestellt auf je 30 in 5 Minuten. In einem WLAN haben alle dieselbe Adresse. Lokal nachgestellt (30.12.2026): 20 Personen auf einmal kommen alle hinein; fordern sie gleich darauf für das zweite Gerät noch einen Code an, müssen 10 von ihnen ein paar Minuten warten.
+- **Abgelehntes Ändern der Mail-Adresse (#92):** Versucht jemand an der App vorbei, seine Mail-Adresse zu ändern, lehnt die Datenbank das ab, Supabase verschickt aber trotzdem eine Mail („Confirm your new email address“, der Link darin ist ungültig). Sie zählt bei der Stundengrenze und bei den Grenzen von Resend mit. Das bleibt so bis #28.
 - **Antworten** auf die Mails kommen nirgends an: Für `bingo@scpisteundprosecco.de` gibt es kein Postfach.
-- **Einträge bei Cloudflare:** Resend nutzt die Unteradresse `send.scpisteundprosecco.de` und den Schlüsseleintrag `resend._domainkey`. Die Hauptadresse bleibt für ein späteres Vereinspostfach frei (#24); ein solches braucht eigene Einträge, und der SPF-Eintrag von Resend stört es nicht.
+- **Einträge bei Cloudflare:** Resend nutzt die Unteradresse `send.scpisteundprosecco.de` und den Schlüsseleintrag `resend._domainkey`. Die Hauptadresse bleibt für ein späteres Vereinspostfach frei (`sebivtt/scpp-homepage`); ein solches braucht eigene Einträge, und der SPF-Eintrag von Resend stört es nicht.
 - Die lokale Datenbank auf dem Mac verschickt keine echten Mails; sie landen in einem Test-Postfach unter http://127.0.0.1:54324 (`docs/entscheidungen.md`, „Anmeldung (#3)“).
 - Die App sperrt „Neuen Code schicken“ 60 Sekunden lang, passend zur Grenze von Supabase je Mail-Adresse. Fordert jemand kurz nacheinander auf zwei Geräten einen Code an, kommt nur eine Mail. Ihr Code gilt für eines der beiden Geräte; auf dem anderen nach einer Minute „Neuen Code schicken“ antippen.
 - Ist die Stundengrenze oder die Grenze je Internet-Adresse erreicht, zeigt die App: „Gerade melden sich viele gleichzeitig an. Versuch es in ein paar Minuten noch einmal.“ (#67)
@@ -467,7 +468,7 @@ Gebraucht wird der Mac, einmalig vorbereitet nach `README.md`, „App lokal auf 
 
 **Ausprobieren, nur mit erfundenen Konten.** Betrifft nur die lokale Datenbank auf dem Mac.
 
-1. Die App lokal starten (`README.md`, „Jedes Mal“, Schritt 1 bis 4), sich mit `anna@example.org` anmelden und ein Spiel anlegen.
+1. Die App lokal starten (`README.md`, „Jedes Mal“, bis die Startseite zu sehen ist), sich mit `anna@example.org` anmelden und ein Spiel anlegen.
 2. Ein zweites Terminal-Fenster öffnen, in den Ordner des Projekts wechseln und sichern. Zu sehen sind „Sicherung abgelegt und geprüft“ und eine Zeile „Datei: lokal/sicherungen/bingo-….json.gz“:
    ```bash
    npm run db:backup
@@ -603,13 +604,13 @@ Bittet jemand in dieser Zeit um Löschung: das Projekt wecken („Eingeschlafene
 
 ## Generalprobe
 
-Prüfliste für die Probe zwischen dem 20. und 28.02.2027 (#68), mit der echten App https://bingo.scpisteundprosecco.de und den eigenen Handys. Vorher kopiert die KI die Liste als Kommentar in #68; dort lässt sie sich antippen. Je Punkt „geht“, „geht nicht“ oder „nicht geprüft“ dazuschreiben, ohne Namen, Mail-Adressen und Fotos der Teilnehmenden. Punkte mit einer Issue-Nummer gibt es erst, wenn dieses Issue umgesetzt ist.
+Prüfliste für die Probe (Termin: #68), mit der echten App https://bingo.scpisteundprosecco.de und den eigenen Handys. Vorher kopiert die KI die Liste als Kommentar in #68; dort lässt sie sich antippen. Je Punkt „geht“, „geht nicht“ oder „nicht geprüft“ dazuschreiben, ohne Namen, Mail-Adressen und Fotos der Teilnehmenden. Punkte mit einer Issue-Nummer gibt es erst, wenn dieses Issue umgesetzt ist.
 
 Gebraucht werden Sebastian und mindestens zwei weitere Personen, möglichst mit verschieden alten iPhones und einem Android-Handy.
 
-**Schon am 20.02.: acht Tage ohne Besuch** (eine Person, iPhone)
+**Schon acht Tage vorher: acht Tage ohne Besuch** (eine Person, iPhone)
 
-- [ ] In Safari anmelden, dann Bingo acht Tage lang nicht in Safari öffnen und keinen Einladungslink antippen; bei der Probe macht diese Person nur in der App auf dem Home-Bildschirm mit. Safari dabei jeden Tag für andere Seiten benutzen, sonst zählt der Versuch nicht. Am 28.02. in Safari öffnen: Ist sie noch angemeldet?
+- [ ] In Safari anmelden, dann Bingo acht Tage lang nicht in Safari öffnen und keinen Einladungslink antippen; bei der Probe macht diese Person nur in der App auf dem Home-Bildschirm mit. Safari dabei jeden Tag für andere Seiten benutzen, sonst zählt der Versuch nicht. Am Tag der Probe in Safari öffnen: Ist sie noch angemeldet?
 
 **Anmelden und beitreten** (alle, jedes Handy; die Person mit den acht Tagen nur auf dem Home-Bildschirm)
 

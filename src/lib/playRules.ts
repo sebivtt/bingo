@@ -52,9 +52,9 @@ export function hasBegun(cells: BoardCell[]): boolean {
   return cells.some((cell) => cell.checkedAt !== null || isWaiting(cell) || Boolean(cell.waiting));
 }
 
-/** Rückfrage vor dem Start, z. B. „‚Skiurlaub 2027‘ starten? …“. */
+/** Rückfrage vor dem Start, z. B. „‚Skiurlaub 2027‘ starten? …“; sie nennt, was danach noch änderbar ist (BRT-05). */
 export function startQuestion(title: string): string {
-  return `‚${title}‘ starten? Danach lassen sich nur noch die Texte der Aufgaben korrigieren.`;
+  return `‚${title}‘ starten? Danach lassen sich nur noch Titel, Enddatum und die Texte der Aufgaben ändern.`;
 }
 
 /** Zusatz zur Rückfrage, wenn Aufgaben unter „Nicht mehr auf dem Brett“ liegen (G11); `null`, wenn keine. */

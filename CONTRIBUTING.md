@@ -26,7 +26,7 @@ Diese Regeln gelten für jede Änderung, egal ob von Menschen oder KI. Schlanke 
 
 - **Rechte prüft die Datenbank, nie nur die Oberfläche.** Jede Tabelle hat Zugriffsregeln (Row Level Security): Was nicht ausdrücklich erlaubt ist, ist verboten. (automatisch: ein Test meldet jede Tabelle ohne eingeschaltete Zugriffsregeln)
 - **Neue Daten → Rechte sofort klären:** Wer neue Tabellen oder Speicherorte einführt, legt im selben Pull Request fest und testet, wer sie sehen, anlegen, ändern und löschen darf; je Regel ein Test für den erlaubten und einen für den verbotenen Fall. (Review)
-- **Mitspieler sehen nur Spiele, in denen sie selbst sind,** und deren Beweise. Mail-Adressen sieht niemand außer der Person selbst. (Tests je Spiel-Tabelle)
+- **Mitspieler sehen nur Spiele, in denen sie selbst sind,** und deren Beweise. Mail-Adressen sieht kein Mitspieler (ANM-02). (Tests je Spiel-Tabelle)
 - **Beweise liegen in einem nicht öffentlichen Speicher** und sind nur über zeitlich begrenzte Links abrufbar. (Review)
 - **Keine Schlüssel im Code.** Zugangsdaten stehen in `.env`-Dateien, die `.gitignore` heraushält; ins Repo kommen nur Vorlagen mit erkennbar erfundenen Werten (`.env.example`). Der öffentliche Schlüssel von Supabase (`anon key`) darf in die App, der geheime (`service_role`) nie. (Review)
 - Keine echten Personendaten, Fotos oder Videos in Tests oder Testdaten. (Review)

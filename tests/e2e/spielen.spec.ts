@@ -92,7 +92,7 @@ async function expectNoSideScroll(page: Page) {
 }
 
 test.describe('starten', () => {
-  test('S1 Tom startet mit Rückfrage; „Abbrechen“ ändert nichts, danach steht sein Brett mit Zähler', async ({ page }) => {
+  test('S1, S209 Tom startet mit Rückfrage; „Abbrechen“ ändert nichts, danach steht sein Brett mit Zähler', async ({ page }) => {
     const tomId = await signIn(page, 'Tom');
     const gameId = await createGameFor(tomId, { size: 3 });
     await addTasks(gameId, fullBoard(3));
@@ -100,7 +100,7 @@ test.describe('starten', () => {
     await page.getByRole('button', { name: 'Spiel starten' }).click();
     const question = page.getByRole('dialog');
     await expect(question).toContainText(
-      '‚Skiurlaub 2027‘ starten? Danach lassen sich nur noch die Texte der Aufgaben korrigieren.',
+      '‚Skiurlaub 2027‘ starten? Danach lassen sich nur noch Titel, Enddatum und die Texte der Aufgaben ändern.',
     );
     await expect(question).not.toContainText('Nicht mehr auf dem Brett');
     await question.getByRole('button', { name: 'Abbrechen' }).click();
@@ -131,6 +131,34 @@ test.describe('starten', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Starten' }).click();
     await expect(page.getByText('0 von 9 erledigt')).toBeVisible();
     await expect(page.getByText('Übrig 1')).toHaveCount(0);
+  });
+
+  test('G229 größte Schrift auf 320 Punkten: Die Rückfrage ist ganz zu lesen, „Starten“ und „Abbrechen“ sind erreichbar', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const tomId = await signIn(page, 'Tom');
+    const gameId = await createGameFor(tomId, { size: 3 });
+    await addTasks(gameId, fullBoard(3));
+    await openGame(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '53px'));
+    await page.getByRole('button', { name: 'Spiel starten' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(/Titel, Enddatum und die Texte der Aufgaben ändern\.$/)).toBeVisible();
+    // Das Fenster bleibt im Bild, nichts ragt seitlich hinaus; was nicht hineinpasst, lässt sich rollen.
+    const cut = await dialog.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const wide = [element, ...element.querySelectorAll('*')].filter(
+        (part) => part.getBoundingClientRect().right > box.right + 1 || part.scrollWidth > part.clientWidth + 1,
+      );
+      return [...wide, ...(box.top < 0 || box.bottom > window.innerHeight ? [element] : [])].map((part) => part.tagName);
+    });
+    expect(cut).toEqual([]);
+    for (const name of ['Starten', 'Abbrechen']) {
+      const button = dialog.getByRole('button', { name });
+      await button.scrollIntoViewIfNeeded();
+      await expect(button, name).toBeInViewport({ ratio: 1 });
+    }
+    await dialog.evaluate((element) => element.scrollTo(0, 0));
+    await expect(dialog.getByText(/^‚Skiurlaub 2027‘ starten\?/)).toBeInViewport();
   });
 
   test('V14 solange Felder leer sind, steht der Hinweis statt „Spiel starten“', async ({ page }) => {

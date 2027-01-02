@@ -1,4 +1,4 @@
-// Links „Datenschutz“ und „Impressum“ auf die Vereinsseite (Issue #26, Szenarien S7 und S8), in iPhone-Größe mit
+// Links „Datenschutz“ und „Impressum“ auf die Vereinsseite (Issue #26, Szenarien S7 und S8; Issue #195, S208), in iPhone-Größe mit
 // WebKit gegen die lokale Supabase. Alle Personen und Adressen sind erfunden.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { createAccount, latestMail, uniqueEmail } from '../support/local-supabase';
@@ -10,7 +10,7 @@ import { createAccount, latestMail, uniqueEmail } from '../support/local-supabas
 const COPYRIGHT = '© 2026 Ski Club Piste&Prosecco';
 const LINKS = [
   { name: 'Impressum', url: 'https://scpisteundprosecco.de/impressum' },
-  { name: 'Datenschutz', url: 'https://scpisteundprosecco.de/datenschutz' },
+  { name: 'Datenschutz', url: 'https://scpisteundprosecco.de/datenschutz#bingo' },
 ];
 
 /** Die Vereinsseite wird im Test nicht wirklich aufgerufen; eine Ersatzseite genügt, um das neue Fenster zu prüfen. */

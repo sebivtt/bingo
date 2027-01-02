@@ -41,20 +41,34 @@ Voraussetzung: [Homebrew](https://brew.sh/) und [Docker Desktop](https://www.doc
 
 **Jedes Mal**
 
-1. Die lokale Datenbank starten. Beim ersten Mal dauert das einige Minuten; am Ende steht eine Liste mit Adressen wie `http://127.0.0.1:54321`:
+Gibt es einen neuen Stand von `main` (z. B. nach `git pull`), gehören die Schritte 1, 2 und 4 dazu, sonst fehlen der App Pakete oder der Datenbank Änderungen, und Tests werden rot, ohne dass die App einen Fehler hat. Ohne neuen Stand mit Schritt 3 beginnen und Schritt 4 auslassen.
+
+1. Nur nach einem neuen Stand: die Pakete der App angleichen. Am Ende steht „found 0 vulnerabilities“:
+   ```bash
+   npm ci
+   ```
+2. Nur nach einem neuen Stand: die lokale Datenbank stoppen, falls sie noch läuft. Geänderte Einstellungen (`supabase/config.jsonc`, z. B. der Betreff der Anmelde-Mail) gelten erst nach einem neuen Start; die Spielstände darin bleiben erhalten:
+   ```bash
+   npm run db:stop
+   ```
+3. Die lokale Datenbank starten. Beim ersten Mal dauert das einige Minuten; am Ende steht eine Liste mit Adressen wie `http://127.0.0.1:54321`:
    ```bash
    npm run db:start
    ```
-2. Der App sagen, wo die lokale Datenbank ist. Der Befehl schreibt die Datei `.env.local` und zeigt nichts an:
+4. Nur nach einem neuen Stand: neue Änderungen in die lokale Datenbank einspielen; beim Starten geschieht das nicht von selbst. Am Ende steht, was eingespielt wurde, oder „Local database is up to date.“:
+   ```bash
+   npx supabase migration up
+   ```
+5. Der App sagen, wo die lokale Datenbank ist. Der Befehl schreibt die Datei `.env.local` und zeigt nichts an:
    ```bash
    npx supabase status -o env --override-name api.url=VITE_SUPABASE_URL --override-name auth.publishable_key=VITE_SUPABASE_PUBLISHABLE_KEY | grep ^VITE_ > .env.local
    ```
-3. Die App starten. Danach steht dort eine Adresse wie `http://localhost:5173/`:
+6. Die App starten. Danach steht dort eine Adresse wie `http://localhost:5173/`:
    ```bash
    npm run dev
    ```
-4. Die Adresse im Browser öffnen. Zu sehen ist die blauviolette Startseite mit der Überschrift „Pisten-Bingo“ und dem Feld „Deine Mail-Adresse“. Die Mail mit dem Code kommt nicht wirklich an, sondern liegt im Test-Postfach unter http://127.0.0.1:54324.
-5. Zum Beenden im Terminal `ctrl` + `C` drücken, dann die Datenbank stoppen:
+7. Die Adresse im Browser öffnen. Zu sehen ist die blauviolette Startseite mit der Überschrift „Pisten-Bingo“ und dem Feld „Deine Mail-Adresse“. Die Mail mit dem Code kommt nicht wirklich an, sondern liegt im Test-Postfach unter http://127.0.0.1:54324.
+8. Zum Beenden im Terminal `ctrl` + `C` drücken, dann die Datenbank stoppen:
    ```bash
    npm run db:stop
    ```
