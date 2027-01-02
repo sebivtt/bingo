@@ -468,7 +468,7 @@ Gebraucht wird der Mac, einmalig vorbereitet nach `README.md`, „App lokal auf 
 
 **Ausprobieren, nur mit erfundenen Konten.** Betrifft nur die lokale Datenbank auf dem Mac.
 
-1. Die App lokal starten (`README.md`, „Jedes Mal“, Schritt 1 bis 4), sich mit `anna@example.org` anmelden und ein Spiel anlegen.
+1. Die App lokal starten (`README.md`, „Jedes Mal“, bis die Startseite zu sehen ist), sich mit `anna@example.org` anmelden und ein Spiel anlegen.
 2. Ein zweites Terminal-Fenster öffnen, in den Ordner des Projekts wechseln und sichern. Zu sehen sind „Sicherung abgelegt und geprüft“ und eine Zeile „Datei: lokal/sicherungen/bingo-….json.gz“:
    ```bash
    npm run db:backup
