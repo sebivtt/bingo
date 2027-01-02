@@ -812,6 +812,11 @@ async function visitInvitation(page: Page, check: (where: string) => Promise<voi
   await page.goto(invitation);
   await expect(page.getByText('Du wurdest zu einem Bingo eingeladen.')).toBeVisible();
   await check('Einladung ohne Anmeldung');
+  // Die App merkt sich die Einladung; für die normale Anmeldung muss sie vergessen sein.
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
   await signIn(page, ONE_WORD);
   await expect(page.getByRole('heading', { name: `Hallo ${ONE_WORD}`, exact: true })).toBeVisible();
   await page.goto('/einladung/ZZZZZZ');
