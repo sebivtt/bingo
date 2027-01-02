@@ -66,6 +66,18 @@ describe('Vorschau je Pull Request', () => {
     expect(withoutComments(preview())).toContain('<title>Pisten-Bingo</title>');
   });
 
+  it('hängt die Vorschau-Adresse, wartet die Prüfung nicht endlos (Issue #63, G7)', () => {
+    for (const call of withoutComments(preview()).match(/^.*\bcurl .*$/gm) ?? []) expect(call).toContain('--max-time 20 ');
+    expect(withoutComments(preview())).toContain('curl ');
+  });
+
+  it('meldet einen Fehler, wenn die Sicherheitsregeln an der Vorschau-Adresse nicht ankommen (Issue #63, G6)', () => {
+    const step = preview().slice(preview().indexOf('- name: Sicherheitsregeln an der Vorschau-Adresse prüfen'));
+    for (const rule of Object.entries(SECURITY_HEADERS)) expect(step).toContain(rule.join(': ').toLowerCase());
+    // Die Seite, der Service Worker und ein unbekannter Pfad, der ebenfalls die App zeigt.
+    for (const path of ["''", 'sw.js', 'spiel/unbekannt']) expect(step).toContain(path);
+  });
+
   it('läuft nicht für Pull Requests aus fremden Kopien des Repos', () => {
     expect(withoutComments(preview())).toContain('github.event.pull_request.head.repo.full_name == github.repository');
   });
@@ -284,7 +296,7 @@ describe('Erinnerungsmails (Issue #115)', () => {
 
   it('scheitert es, bekommt Sebastian ein Issue zugewiesen, ab dem zweiten Mal einen Kommentar', () => {
     const job = check().split('\n  melden:')[1] ?? '';
-    expect(job).toContain("if: always() && needs.pruefen.result != 'success'");
+    expect(job).toContain("if: always() && needs.nachsehen.result != 'success'");
     expect(job).not.toMatch(/secrets\.|environment:/);
     expect(report('', 'erinnerungen.yml')).toMatch(/^issue create .*Erinnerungsmails.*--assignee sebivtt/m);
     expect(report('123', 'erinnerungen.yml')).toMatch(/^issue comment 123 /m);
@@ -328,7 +340,7 @@ describe('Nächtliche Sicherung (Issue #116)', () => {
 
   it('G1 fällt sie aus, bekommt Sebastian ein Issue zugewiesen, ab dem zweiten Mal einen Kommentar', () => {
     const job = check().split('\n  melden:')[1] ?? '';
-    expect(job).toContain("needs.pruefen.result != 'success'");
+    expect(job).toContain("needs.nachsehen.result != 'success'");
     expect(job).toContain('always()');
     expect(job).not.toMatch(/secrets\.|environment:/);
     expect(report('', 'sicherung.yml')).toMatch(/^issue create .*Sicherung.*--assignee sebivtt/m);
@@ -348,6 +360,23 @@ describe('Hosting bei Cloudflare', () => {
 
   it('liefert die gebaute App aus und zeigt bei unbekannten Pfaden die App statt eines Fehlers', () => {
     expect(wrangler().assets).toEqual({ directory: './dist', not_found_handling: 'single-page-application' });
+  });
+});
+
+/** Die Sicherheitsregeln, die jede Antwort mitbekommt (Issue #63, G6). */
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': "frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+
+describe('Sicherheitsregeln der ausgelieferten App (Issue #63, G6)', () => {
+  it('gelten für jede Adresse; mehr steht nicht darin, damit Fotos, Videos und der Start ohne Netz weiter gehen', () => {
+    const [path, ...rules] = read('public/_headers')
+      .split('\n')
+      .filter((line) => line.trim() !== '' && !line.startsWith('#'));
+    expect(path).toBe('/*');
+    expect(rules).toEqual(Object.entries(SECURITY_HEADERS).map(([name, value]) => `  ${name}: ${value}`));
   });
 });
 

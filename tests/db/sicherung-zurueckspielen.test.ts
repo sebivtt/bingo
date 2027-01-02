@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { connect, createServer, type AddressInfo } from 'node:net';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -71,32 +71,65 @@ function restore(args: string[], databaseUrl = empty.DB_URL) {
   return { exitCode: result.status, output: result.stdout + result.stderr };
 }
 
-/** Dasselbe, aber die Verbindung zur Datenbank reißt ab, sobald `command` dort angekommen ist. */
-async function restoreCutAt(command: string, args: string[]) {
+/** Startet dasselbe, ohne darauf zu warten; `env` ergänzt die Umgebung. */
+function startRestore(args: string[], databaseUrl: string, env: Record<string, string> = {}) {
+  const child = spawn(process.execPath, ['scripts/restore-backup.ts', ...args], { env: { ...process.env, ...env, SUPABASE_DB_URL: databaseUrl } });
+  let output = '';
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  return once(child, 'close').then(([exitCode]) => ({ exitCode: exitCode as number, output }));
+}
+
+/** Eine Zwischenstelle vor der Datenbank; `onData` bekommt alles, was das Programm schickt. */
+async function startRelay(onData: (chunk: Buffer, phone: Socket, database: Socket) => void) {
   const relay = createServer((phone) => {
     const database = connect(Number(new URL(empty.DB_URL).port), '127.0.0.1');
     for (const socket of [phone, database]) socket.on('error', () => undefined);
     database.pipe(phone);
-    phone.on('data', (chunk: Buffer) => {
-      const last = chunk.includes(command);
-      if (last) database.unpipe(phone);
-      database.write(chunk);
-      // Die Datenbank führt den Befehl noch aus, nur die Antwort kommt nicht mehr an.
-      if (last) phone.destroy();
-      if (last) setTimeout(() => database.destroy(), 500);
-    });
+    phone.on('data', (chunk: Buffer) => onData(chunk, phone, database));
   });
   relay.listen(0, '127.0.0.1');
   await once(relay, 'listening');
   const url = new URL(empty.DB_URL);
   url.port = String((relay.address() as AddressInfo).port);
-  const child = spawn(process.execPath, ['scripts/restore-backup.ts', ...args], { env: { ...process.env, SUPABASE_DB_URL: url.href } });
-  let output = '';
-  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => (output += chunk.toString()));
-  const [exitCode] = (await once(child, 'close')) as [number];
+  return { url: url.href, close: () => relay.close() };
+}
+
+/** Dasselbe wie `restore`, aber die Verbindung zur Datenbank reißt ab, sobald `command` dort angekommen ist. */
+async function restoreCutAt(command: string, args: string[]) {
+  const relay = await startRelay((chunk, phone, database) => {
+    const last = chunk.includes(command);
+    if (last) database.unpipe(phone);
+    database.write(chunk);
+    // Die Datenbank führt den Befehl noch aus, nur die Antwort kommt nicht mehr an.
+    if (last) phone.destroy();
+    if (last) setTimeout(() => database.destroy(), 500);
+  });
+  const run = await startRestore(args, relay.url);
   relay.close();
   await new Promise((resolve) => setTimeout(resolve, 1000));
-  return { exitCode, output };
+  return run;
+}
+
+/** Zehnmal so schnell wie im Ernstfall; die echten Zeiten prüft tests/unit/sicherung-verstummt.test.ts. */
+const TIME_LAPSE = { RESTORE_TIME_LAPSE: '10' };
+
+/**
+ * Dasselbe, aber ab `command` kommt in keiner Richtung mehr etwas an, und niemand meldet einen Abriss, wie bei einem
+ * ausgefallenen WLAN. Auch neue Verbindungen bleiben stumm. Die Datenbank hält ihre Seite für offen.
+ */
+async function restoreSilentFrom(command: string, args: string[]) {
+  const databases: Socket[] = [];
+  let silent = false;
+  const relay = await startRelay((chunk, _phone, database) => {
+    if (silent) return;
+    databases.push(database);
+    database.write(chunk);
+    if (!chunk.includes(command)) return;
+    silent = true;
+    for (const socket of databases) socket.unpipe();
+  });
+  const run = await startRestore(args, relay.url, TIME_LAPSE);
+  return { ...run, hangUp: () => (databases.forEach((socket) => socket.destroy()), relay.close()) };
 }
 
 /** Eine veränderte Fassung der Sicherung als Datei. */
@@ -225,6 +258,27 @@ describe('abgelehnt, ohne etwas zu ändern', () => {
     expect(hungUp.output).toContain('nichts geändert. Keine Verbindung zur Datenbank (');
   });
 
+  it('G174, V101 (#180) verstummt die Verbindung mittendrin, endet das Programm mit Auskunft, und nichts bleibt zurück', async () => {
+    const run = await restoreSilentFrom('insert into auth.identities', [file]);
+    expect(run.exitCode).toBe(1);
+    expect(run.output).toBe('Nicht zurückgespielt, an der Datenbank ist nichts geändert. Die Verbindung zur Datenbank riss ab.\n');
+    expect(await counts()).toEqual({ accounts: 0, games: 0 });
+    // Die Datenbank weiß noch nichts vom Abbruch. Hielte sie die Tabellen weiter gesperrt, hinge auch der nächste Versuch.
+    await vi.waitFor(async () => {
+      const { rows } = await target.query("select pid from pg_stat_activity where state like 'idle in transaction%'");
+      expect(rows).toEqual([]);
+    }, 20_000);
+    run.hangUp();
+    expect(await counts()).toEqual({ accounts: 0, games: 0 });
+  });
+
+  it('G176 (#180) nimmt die Datenbank die Verbindung an, antwortet aber nie, steht das da', async () => {
+    const run = await restoreSilentFrom('client_encoding', [file]);
+    run.hangUp();
+    expect(run.exitCode).toBe(1);
+    expect(run.output).toBe('Nicht zurückgespielt, an der Datenbank ist nichts geändert. Keine Verbindung zur Datenbank (keine Antwort).\n');
+  });
+
   it('scheitert ein Teil, bleibt die Datenbank ganz, wie sie war', async () => {
     const orphan = { ...backup.tables.players![0], user_id: '00000000-0000-4000-8000-000000000000' };
     const broken = variant('kaputt.json.gz', { tables: { ...backup.tables, players: [...backup.tables.players!, orphan] } });
@@ -338,6 +392,30 @@ describe('eine Datenbank, in der schon etwas steht', () => {
     expect(run.output).toContain('Unklar');
     expect(run.output).not.toMatch(/nichts geändert|Unhandled/);
     expect((await counts()).games).toBe(backup.tables.games!.length);
+  });
+
+  it('G175 (#180) verstummt die Verbindung beim Abschließen, heißt es „Unklar“', async () => {
+    const run = await restoreSilentFrom('commit', [file, '--ersetzen']);
+    run.hangUp();
+    expect(run.exitCode).toBe(1);
+    expect(run.output).toContain('Unklar, ob zurückgespielt ist');
+    expect(run.output).not.toContain('nichts geändert');
+  });
+
+  it('S165 (#180) dauert ein Schritt länger als die Grenze, und die Datenbank antwortet noch, klappt es wie bisher', async () => {
+    const blocker = new pg.Client({ connectionString: empty.DB_URL });
+    await blocker.connect();
+    try {
+      await blocker.query('begin');
+      await blocker.query('lock table public.games');
+      const run = startRestore([file, '--ersetzen'], empty.DB_URL, TIME_LAPSE);
+      // Im Zeitraffer gälten 12 Sekunden ohne Antwort als Abriss.
+      await new Promise((resolve) => setTimeout(resolve, 20_000));
+      await blocker.query('rollback');
+      expect(await run).toMatchObject({ exitCode: 0, output: expect.stringMatching(/^Zurückgespielt: /) as string });
+    } finally {
+      await blocker.end();
+    }
   });
 
   it('scheitert das Ersetzen, bleibt alles, was da war', async () => {
