@@ -115,18 +115,20 @@ const TIME_LAPSE = { RESTORE_TIME_LAPSE: '10' };
 
 /**
  * Dasselbe, aber ab `command` kommt in keiner Richtung mehr etwas an, und niemand meldet einen Abriss, wie bei einem
- * ausgefallenen WLAN. Auch neue Verbindungen bleiben stumm. Die Datenbank hält ihre Seite für offen.
+ * ausgefallenen WLAN. Auch neue Verbindungen bleiben stumm, außer mit `onlyThisOne`. Die Datenbank hält ihre Seite für offen.
  */
-async function restoreSilentFrom(command: string, args: string[]) {
+async function restoreSilentFrom(command: string, args: string[], { onlyThisOne = false } = {}) {
   const databases: Socket[] = [];
+  const muted = new Set<Socket>();
   let silent = false;
   const relay = await startRelay((chunk, _phone, database) => {
-    if (silent) return;
+    if (silent && (!onlyThisOne || muted.has(database))) return;
     databases.push(database);
     database.write(chunk);
-    if (!chunk.includes(command)) return;
+    if (silent || !chunk.includes(command)) return;
     silent = true;
-    for (const socket of databases) socket.unpipe();
+    muted.add(database);
+    for (const socket of onlyThisOne ? muted : databases) socket.unpipe();
   });
   const run = await startRestore(args, relay.url, TIME_LAPSE);
   return { ...run, hangUp: () => (databases.forEach((socket) => socket.destroy()), relay.close()) };
@@ -272,6 +274,26 @@ describe('abgelehnt, ohne etwas zu ändern', () => {
     expect(await counts()).toEqual({ accounts: 0, games: 0 });
   });
 
+  it('G174 (#180) ist nur die eigentliche Verbindung tot, während neue durchkommen, endet es ebenso (Prüfung, Befund 1)', async () => {
+    const run = await restoreSilentFrom('insert into auth.identities', [file], { onlyThisOne: true });
+    run.hangUp();
+    expect(run.exitCode).toBe(1);
+    expect(run.output).toBe('Nicht zurückgespielt, an der Datenbank ist nichts geändert. Die Verbindung zur Datenbank riss ab.\n');
+  });
+
+  it('G174 (#180) verstummt sie mitten im Hochladen, hängt auch der nächste Versuch nicht ohne Meldung (Prüfung, Befund 2)', async () => {
+    const large = largeBackup().path;
+    const run = await restoreSilentFrom('insert into auth.users', [large], { onlyThisOne: true });
+    expect(run.output).toBe('Nicht zurückgespielt, an der Datenbank ist nichts geändert. Die Verbindung zur Datenbank riss ab.\n');
+    // Hier hält die Zwischenstelle die Sperre des ersten Versuchs fest; im Ernstfall merkt die Datenbank den Abriss vorher.
+    const next = await startRestore([large], empty.DB_URL, TIME_LAPSE);
+    run.hangUp();
+    expect(next.exitCode).toBe(1);
+    expect(next.output).toContain('Ein früherer Versuch ist dort noch nicht beendet. In ein paar Minuten noch einmal versuchen.');
+    await vi.waitFor(async () => expect((await target.query("select pid from pg_stat_activity where wait_event = 'ClientRead' and query like 'insert into auth.users%' and state = 'active'")).rows).toEqual([]), 20_000);
+    expect(await counts()).toEqual({ accounts: 0, games: 0 });
+  });
+
   it('G176 (#180) nimmt die Datenbank die Verbindung an, antwortet aber nie, steht das da', async () => {
     const run = await restoreSilentFrom('client_encoding', [file]);
     run.hangUp();
@@ -394,8 +416,8 @@ describe('eine Datenbank, in der schon etwas steht', () => {
     expect((await counts()).games).toBe(backup.tables.games!.length);
   });
 
-  it('G175 (#180) verstummt die Verbindung beim Abschließen, heißt es „Unklar“', async () => {
-    const run = await restoreSilentFrom('commit', [file, '--ersetzen']);
+  it.each([false, true])('G175 (#180) verstummt die Verbindung beim Abschließen, heißt es „Unklar“ (nur sie allein: %s)', async (onlyThisOne) => {
+    const run = await restoreSilentFrom('commit', [file, '--ersetzen'], { onlyThisOne });
     run.hangUp();
     expect(run.exitCode).toBe(1);
     expect(run.output).toContain('Unklar, ob zurückgespielt ist');
@@ -406,6 +428,8 @@ describe('eine Datenbank, in der schon etwas steht', () => {
     const blocker = new pg.Client({ connectionString: empty.DB_URL });
     await blocker.connect();
     try {
+      // Supabase begrenzt womöglich, wie lange ein Befehl dauern darf; hier kürzer als der lange Schritt (Prüfung, Befund 4).
+      await target.query("alter role postgres set statement_timeout = '5s'");
       await blocker.query('begin');
       await blocker.query('lock table public.games');
       const run = startRestore([file, '--ersetzen'], empty.DB_URL, TIME_LAPSE);
@@ -414,6 +438,7 @@ describe('eine Datenbank, in der schon etwas steht', () => {
       await blocker.query('rollback');
       expect(await run).toMatchObject({ exitCode: 0, output: expect.stringMatching(/^Zurückgespielt: /) as string });
     } finally {
+      await target.query('alter role postgres reset statement_timeout');
       await blocker.end();
     }
   });

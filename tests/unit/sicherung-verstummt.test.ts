@@ -6,16 +6,18 @@ import { limits } from '../../scripts/database-watch.ts';
 describe('verstummte Datenbank beim Zurückspielen', () => {
   it('G174, G175 spätestens nach 2 Minuten ohne Antwort ist Schluss, auch wenn die letzte Nachfrage erst kurz davor begann', () => {
     const { askEvery, answerWithin, silentAfter } = limits({});
-    expect(silentAfter + askEvery + answerWithin).toBeLessThanOrEqual(120_000);
+    // Eine Nachfrage wartet zweimal: auf die Verbindung und auf die Antwort.
+    expect(silentAfter + askEvery + 2 * answerWithin).toBeLessThanOrEqual(120_000);
   });
 
   it('ein kurzes Stocken des Netzes bricht nichts ab: Erst mehrere Nachfragen ohne Antwort zählen', () => {
     const { askEvery, answerWithin, silentAfter } = limits({});
-    expect(silentAfter).toBeGreaterThanOrEqual(2 * (askEvery + answerWithin));
+    expect(silentAfter).toBeGreaterThanOrEqual(2 * (askEvery + 2 * answerWithin));
   });
 
   it('G176 beim Aufbau ist spätestens nach 2 Minuten Schluss', () => {
-    expect(limits({}).connectWithin).toBeLessThanOrEqual(120_000);
+    // Aufbau und erste Frage zusammen.
+    expect(2 * limits({}).connectWithin).toBeLessThanOrEqual(120_000);
   });
 
   it('der Zeitraffer der Tests verkürzt alle Zeiten gleich; ohne brauchbare Angabe gelten die echten', () => {
