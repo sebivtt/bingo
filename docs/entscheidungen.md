@@ -1191,9 +1191,10 @@ Für NAW-05; die Anforderung selbst ändert sich nicht. Klärung und Szenarien i
 ### Von der KI entschieden
 
 1. **Kleines Bild heißt nur kleiner gezeigt, nicht kleiner geladen.** Eigene kleine Bilddateien gibt es weiterhin nicht (2026-12-29 „Anleitung für den Urlaub (#69)“, Nr. 5); der Verbrauch an Datenvolumen bleibt, wie er war.
-2. **Die Einträge stehen enger.** So passen auf 390 × 844 auch dann fünf ganz ins Bild, wenn „Meine Fotos und Videos sichern“ und der Hinweis zum Home-Bildschirm darüber stehen. Mit Aufgaben, die neben dem Bild drei oder mehr Zeilen brauchen, sind es weniger.
+2. **Die Einträge stehen enger.** So passen auf 390 × 844 auch dann fünf ganz ins Bild, wenn „Meine Fotos und Videos sichern“ und der Hinweis zum Home-Bildschirm darüber stehen. Braucht der Text neben dem Bild drei oder mehr Zeilen, etwa bei langen Aufgaben oder mit „bestätigt von Ben“, sind es weniger.
 3. **Kommt nur das Bild nicht an, klappt der Platz dafür weg und der Satz steht unter dem Text.** Dabei rücken die Einträge darunter einmal; im kleinen Quadrat wäre der Satz nicht zu lesen.
 4. **Dabei behoben:** „Das Foto lädt gerade nicht.“ und „Das Video lädt gerade nicht.“ standen im hellen Design weiß auf weiß, wenn nur das Bild selbst fehlte; beim Video galt das auch für die Karte eines Felds, und dort stand die Länge auf dem Satz.
+5. **Befund der unabhängigen Prüfung,** nur einer, „gering“, behoben: Die engeren Zeilen aus Nr. 2 wirkten noch nicht, der fünfte Eintrag passte nur knapp.
 
 ## 2027-01-02 „Neues Spiel“ kürzer (#138)
 

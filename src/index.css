@@ -1525,7 +1525,7 @@ button.back {
 }
 
 /* Text links, kleines Bild rechts (Issue 137). Bleiben dem Text daneben keine 11,5rem, also bei großer Schrift oder auf dem
-   iPhone SE, rutscht das Bild darunter. */
+   kleinsten iPhone (320 Punkte breit), rutscht das Bild darunter. */
 .feed li {
   display: flex;
   flex-wrap: wrap;
@@ -1533,11 +1533,9 @@ button.back {
   gap: var(--space-s) var(--space-m);
 }
 
-/* Enge Zeilen: Zwei Zeilen Text und die Uhrzeit sind so gerade so hoch wie das Bild. */
 .feed-text {
   flex: 1 1 11.5rem;
   min-width: 0;
-  line-height: 1.35;
 }
 
 /* So passen auf 390 × 844 auch unter „Meine Fotos und Videos sichern“ fünf Einträge ganz ins Bild. */
@@ -1557,8 +1555,10 @@ button.back {
   margin: var(--space-m) 0 0;
 }
 
+/* Enge Zeilen: Zwei Zeilen Text und die Uhrzeit sind so nicht höher als das Bild daneben (Issue 137). */
 .card .feed p {
   margin: 0;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
