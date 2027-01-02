@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import {
+  codeStillCounts,
   consumeSignInLink,
   forgetPendingSignIn,
+  hasSignInLink,
   loadDisplayName,
   loadPendingSignIn,
   MESSAGES,
@@ -11,6 +13,7 @@ import {
 } from './lib/auth';
 import { loadPendingInvite, storePendingInvite, takeInviteFromAddress } from './lib/invites';
 import { leaveSafely } from './lib/leaving';
+import { loadOrder, outcomeOf } from './lib/loadOrder';
 import { loadPendingGame, storePendingGame, takeGameFromAddress } from './lib/gameLink';
 import { connectionSlow, onReconnect, useConnectionWatch } from './lib/connection';
 import { clearQueue, startQueue } from './lib/queue';
@@ -23,7 +26,7 @@ import { GamePage } from './pages/GamePage';
 import { HomePage, type VisitMemory } from './pages/HomePage';
 import { InvitePage, SignedOutInvitePage } from './pages/InvitePage';
 import { JoinPage } from './pages/JoinPage';
-import { BrandScreen } from './pages/Layout';
+import { StartLoading } from './pages/Loading';
 import { NamePage } from './pages/NamePage';
 import { NewGamePage } from './pages/NewGamePage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -55,11 +58,12 @@ function offlineState(): SessionState {
 
 /**
  * Liest die Anmeldung dieses Geräts und hält sie aktuell; wertet zuerst einen Link aus der Mail aus. `linkError` ist die
- * Meldung dazu; sie gilt, bis man angemeldet ist oder `dismissLinkError` sie verwirft.
+ * Meldung dazu; sie gilt, bis man angemeldet ist oder `dismissLinkError` sie verwirft. `checksLink`: Er wird noch geprüft.
  */
 function useSession() {
   const [session, setSession] = useState<SessionState>(undefined);
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [checksLink, setChecksLink] = useState(hasSignInLink);
 
   useEffect(() => {
     let active = true;
@@ -72,6 +76,7 @@ function useSession() {
     });
     let patience: ReturnType<typeof setTimeout> | undefined;
     void consumeSignInLink().then(async (error) => {
+      if (active) setChecksLink(false);
       // Eine abgelaufene Anmeldung zu erneuern versucht die Bibliothek ohne Netz rund 26 Sekunden lang; so lange wartet
       // niemand am Lift, wenn ein Stand auf dem Handy liegt (#40).
       if (active && savedOwner() !== null) {
@@ -108,21 +113,34 @@ function useSession() {
     setSession(stateOf(null));
     void signOutThisDevice();
   };
-  return { session, linkError, dismissLinkError: () => setLinkError(null), signOut };
+  return { session, linkError, checksLink, dismissLinkError: () => setLinkError(null), signOut };
 }
 
 /**
  * Ohne Anmeldung: Mail-Adresse eingeben oder, wenn schon ein Code unterwegs ist, den Code. Kam man über einen
  * Einladungslink, steht davor die Einladungsseite ohne Titel und Namen (Issue #36, E3). `notice` ist die Meldung zu einem
  * Link aus der Mail; `onCodeUnderWay` verwirft sie, denn ihr „Fordere einen neuen an“ ist dann erledigt (Issue 106).
+ * Gilt der Code beim Öffnen oder Zurückkehren nicht mehr, steht wieder das Mail-Feld da, mit der Adresse (Issue 83, H3).
  */
 function SignedOut({ notice, onCodeUnderWay }: { notice: string | null; onCodeUnderWay: () => void }) {
-  const [pending, setPending] = useState<PendingSignIn | null>(loadPendingSignIn);
+  const [{ pending, email }, setSignIn] = useState(loadPendingSignIn);
   const [invited, setInvited] = useState(() => loadPendingInvite() !== null);
+
+  useEffect(() => {
+    const returned = () => {
+      if (document.visibilityState !== 'visible') return;
+      setSignIn((current) => {
+        const stillCounts = current.pending ? codeStillCounts(current.pending) : current.email === '';
+        return stillCounts ? current : loadPendingSignIn();
+      });
+    };
+    document.addEventListener('visibilitychange', returned);
+    return () => document.removeEventListener('visibilitychange', returned);
+  }, []);
 
   const codeUnderWay = (next: PendingSignIn) => {
     onCodeUnderWay();
-    setPending(next);
+    setSignIn({ pending: next, email: next.email });
   };
 
   if (invited && !pending) return <SignedOutInvitePage onSignIn={() => setInvited(false)} />;
@@ -135,26 +153,26 @@ function SignedOut({ notice, onCodeUnderWay }: { notice: string | null; onCodeUn
         onResent={codeUnderWay}
         onOtherEmail={() => {
           forgetPendingSignIn();
-          setPending(null);
+          setSignIn({ pending: null, email: '' });
         }}
       />
     );
   }
-  return <SignInPage notice={notice} onSent={codeUnderWay} />;
+  return <SignInPage notice={notice} initialEmail={email} onSent={codeUnderWay} />;
 }
 
-/** Meldung, wenn beim Start etwas nicht geladen werden konnte, mit „Nochmal versuchen“; blauviolett wie die Startseite. */
-function StartProblem({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <BrandScreen>
-      <p className="message" role="alert">
-        {message}
-      </p>
-      <button type="button" onClick={onRetry}>
-        Nochmal versuchen
-      </button>
-    </BrandScreen>
-  );
+/**
+ * Solange die Anmeldung dieses Geräts noch gelesen wird (`offline`: sie ließ sich ohne Netz nicht erneuern). „Nochmal
+ * versuchen“ lädt die App neu; bis das wirkt, steht „Lädt …“ da. Solange ein Link aus der Mail geprüft wird (`checksLink`),
+ * gibt es den Knopf nicht: Der Link gilt nur einmal und ginge dabei verloren.
+ */
+function SessionLoading({ offline, checksLink }: { offline: boolean; checksLink: boolean }) {
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    setAttempt((count) => count + 1);
+    window.location.reload();
+  };
+  return <StartLoading message={offline && attempt === 0 ? MESSAGES.offline : null} attempt={attempt} onRetry={retry} patient={checksLink} />;
 }
 
 type NameState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'loaded'; name: string | null };
@@ -318,45 +336,55 @@ function useVisitMemory(): VisitMemory {
 function useOwnName(userId: string) {
   const [state, setState] = useState<NameState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const retry = () => setAttempt((count) => count + 1);
+  const load = useRef<(byTap: boolean) => void>(() => undefined);
 
   useEffect(() => {
     let active = true;
-    const load = async () => {
+    const order = loadOrder();
+    const read = async () => {
       const { name, error } = await loadDisplayName(userId);
       return { data: error ? null : { name }, error };
     };
-    void loadOrSaved(SAVED.name, load, ({ data, error }) => {
-      if (!active) return;
-      if (data) setState({ status: 'loaded', name: data.name });
-      // Scheitert das Neuladen, bleibt der Name, der schon dasteht.
-      else setState((current) => (current.status === 'loaded' ? current : { status: 'error', message: error ?? '' }));
-    });
-    const unsubscribe = onReconnect(retry);
+    load.current = (byTap) => {
+      const from = order.begin(byTap);
+      void loadOrSaved(SAVED.name, read, (loaded) => {
+        const { data, error } = loaded;
+        if (!active || !order.counts(from, outcomeOf(loaded))) return;
+        if (data) setState({ status: 'loaded', name: data.name });
+        // Scheitert das Neuladen, bleibt der Name, der schon dasteht.
+        else setState((current) => (current.status === 'loaded' ? current : { status: 'error', message: error ?? '' }));
+      });
+    };
+    load.current(false);
+    const unsubscribe = onReconnect(() => load.current(false));
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [userId, attempt]);
+  }, [userId]);
 
   const named = (name: string) => {
     save(savedOwner(), SAVED.name, { name });
     setState({ status: 'loaded', name });
   };
-  return { state, named, retry };
+  const retry = () => {
+    setState({ status: 'loading' });
+    setAttempt((count) => count + 1);
+    load.current(true);
+  };
+  return { state, attempt, named, retry };
 }
 
 /** Angemeldet: beim ersten Mal nach dem Namen fragen (auch nach einem Neustart, S17), sonst die Startseite. */
 function SignedIn({ userId, onSignOut }: { userId: string; onSignOut: () => void }) {
-  const { state, named, retry } = useOwnName(userId);
+  const { state, attempt, named, retry } = useOwnName(userId);
   const { view, go } = useView();
   const visit = useVisitMemory();
   useEffect(() => startQueue(userId), [userId]);
   useEffect(() => void refreshDevice(userId), [userId]);
 
-  if (state.status === 'loading') return <BrandScreen busy />;
-  if (state.status === 'error') {
-    return <StartProblem message={state.message} onRetry={retry} />;
+  if (state.status !== 'loaded') {
+    return <StartLoading message={state.status === 'error' ? state.message : null} attempt={attempt} onRetry={retry} />;
   }
   const home = () => go({ page: 'home' });
   // Beim ersten Mal geht es danach weiter, wohin man wollte, z. B. zur Einladung (E3).
@@ -398,9 +426,10 @@ export function App() {
   // Vor allem anderen, damit Einladung (E3) und Link zum Spiel (Issue 115) auch die Anmeldung überstehen.
   useState(takeLinkFromAddress);
   useConnectionWatch();
-  const { session, linkError, dismissLinkError, signOut } = useSession();
-  if (session === undefined) return <BrandScreen busy />;
-  if (session === 'offline') return <StartProblem message={MESSAGES.offline} onRetry={() => window.location.reload()} />;
+  const { session, linkError, checksLink, dismissLinkError, signOut } = useSession();
+  if (session === undefined || session === 'offline') {
+    return <SessionLoading offline={session === 'offline'} checksLink={checksLink} />;
+  }
   if (session === null) return <SignedOut notice={linkError} onCodeUnderWay={dismissLinkError} />;
   // Der Schlüssel sorgt dafür, dass ein anderes Konto nie den Namen des vorigen sieht.
   return <SignedIn key={session.userId} userId={session.userId} onSignOut={() => void signOut()} />;

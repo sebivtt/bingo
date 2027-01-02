@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps, type Ref } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { fullLines } from '../lib/bingoRules';
 import { cellNumber, isFreeCell, needsKeyword, spokenKeywordCell, taskAt, type Cell, type Task } from '../lib/boardRules';
@@ -8,6 +8,7 @@ import { onReconnect } from '../lib/connection';
 import { gameStatus, type Game } from '../lib/gameRules';
 import type { GameStore } from '../lib/gameStore';
 import { loadPlayState, type GameParts, type PlayState } from '../lib/lastState';
+import { loadOrder, outcomeOf } from '../lib/loadOrder';
 import { GAME_RULE, PLAY_MESSAGES, doneLabel, hasBegun, isWaiting, placeOnBoard, signsHint, type BoardCell } from '../lib/playRules';
 import { useQueue } from '../lib/queue';
 import { SAVED, loadOrSaved } from '../lib/saved';
@@ -18,6 +19,7 @@ import { CellDialog } from './CellDialog';
 import { CellText, TaskText } from './CellText';
 import type { ConfirmationActions, Witness } from './ConfirmationCard';
 import { WorkScreen } from './Layout';
+import { LoadStatus, LoadingCard } from './Loading';
 import { PlayCard, type CardMode } from './PlayCard';
 import { ProofIcons } from './ProofIcons';
 import { usePhotos } from './usePhotos';
@@ -27,21 +29,30 @@ import { CloudSign } from './Waiting';
 /**
  * Hält Aufgaben und Brett eines anderen Mitspielers (S7), ohne Netz den gespeicherten Stand (#40). Lädt beim Öffnen, beim
  * Zurückkehren in die App und nach einem Funkloch. Das eigene Brett liest dagegen aus dem gemeinsamen Stand (Issue 185).
+ * `retry` ist „Nochmal versuchen“, `reload` sieht ohne Anzeige nach.
  */
 function useOtherBoard(gameId: string, ownerId: string) {
   const [state, setState] = useState<PlayState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const load = useRef<(byTap: boolean) => void>(() => undefined);
 
   useEffect(() => {
     let active = true;
-    const reload = () => {
-      if (document.visibilityState !== 'visible') return;
-      void loadOrSaved(SAVED.board(gameId, ownerId), () => loadPlayState(gameId, ownerId), ({ data, error: failed }) => {
-        if (!active) return;
-        setError(failed);
-        if (data) setState(data);
+    const order = loadOrder();
+    load.current = (byTap) => {
+      const from = order.begin(byTap);
+      void loadOrSaved(SAVED.board(gameId, ownerId), () => loadPlayState(gameId, ownerId), (loaded) => {
+        if (!active || !order.counts(from, outcomeOf(loaded))) return;
+        setError(loaded.error);
+        // Auch mit der Antwort auf einen anderen Versuch: Was man sehen wollte, steht dann da.
+        setRetrying(false);
+        if (loaded.data) setState(loaded.data);
       });
+    };
+    const reload = () => {
+      if (document.visibilityState === 'visible') load.current(false);
     };
     reload();
     document.addEventListener('visibilitychange', reload);
@@ -51,10 +62,16 @@ function useOtherBoard(gameId: string, ownerId: string) {
       unsubscribe();
       document.removeEventListener('visibilitychange', reload);
     };
-  }, [gameId, ownerId, attempt]);
+  }, [gameId, ownerId]);
 
   const change = (apply: (state: PlayState) => PlayState) => setState((current) => current && apply(current));
-  return { state, change, error, retry: () => setAttempt((count) => count + 1) };
+  const retry = () => {
+    setError(null);
+    setRetrying(true);
+    setAttempt((count) => count + 1);
+    load.current(true);
+  };
+  return { state, change, status: { loading: retrying, message: error, attempt, onRetry: retry }, reload: () => load.current(false) };
 }
 
 type CellProps = {
@@ -452,22 +469,8 @@ function PlayBoard(props: BoardProps) {
   );
 }
 
-/**
- * Neuladen ist gescheitert (etwa ohne Netz beim Zurückkehren in die App): Meldung mit „Nochmal
- * versuchen“. Der zuletzt geladene Stand bleibt darüber stehen; ein gelungenes Neuladen nimmt die Meldung weg.
- */
-export function ReloadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <>
-      <p className="message" role="alert">
-        {message}
-      </p>
-      <button type="button" onClick={onRetry}>
-        Nochmal versuchen
-      </button>
-    </>
-  );
-}
+/** Was `LoadStatus` über das Nachladen wissen muss. */
+export type Reloading = ComponentProps<typeof LoadStatus>;
 
 type OwnProps = {
   game: Game;
@@ -475,11 +478,12 @@ type OwnProps = {
   /** `null`: Aufgaben und Brett sind noch von vor dem Start und werden gerade geladen (Issue 156). */
   parts: GameParts | null;
   store: GameStore;
-  error: string | null;
+  /** Nachladen gescheitert, oder „Nochmal versuchen“ läuft; das Brett bleibt darüber stehen. */
+  reloading: Reloading;
 };
 
 /** Das eigene Brett nach dem Start (Issue #6), im Reiter „Brett“ (Issue 132). „Nochmal versuchen“ lädt die ganze Spielseite. */
-export function OwnBoard({ game, userId, parts, store, error }: OwnProps) {
+export function OwnBoard({ game, userId, parts, store, reloading }: OwnProps) {
   return (
     <section aria-label="Brett">
       {parts && (
@@ -493,8 +497,7 @@ export function OwnBoard({ game, userId, parts, store, error }: OwnProps) {
           onFailedLate={store.failedLate}
         />
       )}
-      {!parts && <div className="card" aria-busy={!error || undefined} />}
-      {error && <ReloadFailed message={error} onRetry={() => void store.load()} />}
+      {parts ? <LoadStatus {...reloading} /> : <LoadingCard {...reloading} />}
     </section>
   );
 }
@@ -511,7 +514,7 @@ type OtherProps = {
 
 /** „Brett von Ben“ (S7): nur lesen; der Ersteller kann Fotos entfernen (#9). Stand beim Öffnen und beim Zurückkehren in die App. */
 export function OtherBoardScreen({ game, userId, player, onBack }: OtherProps) {
-  const { state, change, error, retry } = useOtherBoard(game.id, player.userId);
+  const { state, change, status, reload } = useOtherBoard(game.id, player.userId);
   // Mit geschweiften Klammern, damit nichts zurückgegeben wird: `scrollTo` liefert in neuem Chrome einen Wert, den React
   // beim Schließen als Aufräumfunktion aufriefe; danach war die ganze App weiß (#90).
   useEffect(() => {
@@ -531,11 +534,10 @@ export function OtherBoardScreen({ game, userId, player, onBack }: OtherProps) {
           state={state}
           setState={change}
           ownerName={player.name}
-          onStale={retry}
+          onStale={reload}
         />
       )}
-      {!state && <div className="card" aria-busy={!error || undefined} />}
-      {error && <ReloadFailed message={error} onRetry={retry} />}
+      {state ? <LoadStatus {...status} /> : <LoadingCard {...status} />}
     </WorkScreen>
   );
 }

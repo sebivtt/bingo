@@ -29,6 +29,10 @@ export type GameView = {
   screen: number;
   /** Warum das letzte Nachsehen scheiterte; der Stand darunter bleibt stehen. */
   error: ActionResult;
+  /** Zählt jedes „Nochmal versuchen“ (Issue 83). */
+  attempt: number;
+  /** „Nochmal versuchen“ läuft noch, unter dem Stand, der stehen bleibt. */
+  retrying: boolean;
   /** Woran eine Änderung scheiterte, deren Seite es beim Ankommen der Antwort nicht mehr gab (Issue 177). */
   lateFailure: string | null;
   /** Es gibt das Spiel nicht mehr, oder man darf es nicht mehr sehen. */
@@ -54,11 +58,23 @@ export type GameStore = ReturnType<typeof gameStore>;
 export function gameStore(gameId: string, userId: string) {
   const key = SAVED.game(gameId);
   const watchers = new Set<() => void>();
-  let view: GameView = { game: null, parts: null, partsOutdated: false, screen: 0, error: null, lateFailure: null, isGone: false };
+  let view: GameView = {
+    game: null,
+    parts: null,
+    partsOutdated: false,
+    screen: 0,
+    error: null,
+    attempt: 0,
+    retrying: false,
+    lateFailure: null,
+    isGone: false,
+  };
   /** Zu welchem Spiel `view.parts` gehört; `view.game` kann durch eine gespeicherte Einstellung schon neuer sein. */
   let partsOf: Game | null = null;
   let shownFrom = 0;
   let failedFrom = 0;
+  /** Was vor dem letzten „Nochmal versuchen“ begann, meldet kein Scheitern mehr (Issue 83). */
+  let retriedFrom = 0;
   /** Ein neuer Stand, der die Seite wechselt, sobald nichts mehr offen ist. */
   let held: Loaded | null = null;
   let goneWhileHeld = false;
@@ -117,7 +133,9 @@ export function gameStore(gameId: string, userId: string) {
     const { rebuilds, waits } = switchTo(whole.game);
     held = waits ? loaded : null;
     const error = from > failedFrom ? null : view.error;
-    if (waits) return set({ error });
+    // „Nochmal versuchen“ ist damit beantwortet, auch wenn der Stand von einem anderen Nachsehen kommt (Issue 83).
+    const retrying = false;
+    if (waits) return set({ error, retrying });
     closesSettings = false;
     shownFrom = from;
     partsOf = whole.game;
@@ -129,6 +147,7 @@ export function gameStore(gameId: string, userId: string) {
       partsOutdated: false,
       screen: view.screen + (rebuilds ? 1 : 0),
       error,
+      retrying,
     });
   }
 
@@ -138,7 +157,7 @@ export function gameStore(gameId: string, userId: string) {
   }
 
   function fail({ error, from }: Answer) {
-    if (from <= shownFrom) return;
+    if (from <= shownFrom || from < retriedFrom) return;
     failedFrom = from;
     set({ error });
   }
@@ -157,12 +176,18 @@ export function gameStore(gameId: string, userId: string) {
   const load = async (): Promise<boolean> => show(await read());
 
   /**
-   * Nach dem Zurückkehren und einem Funkloch. Vor dem Start ohne Meldung, wenn es scheitert: Die gäbe es nur für etwas, das
-   * man gar nicht angetippt hat, und das nächste Mal sieht wieder nach.
+   * Ob es ohne Meldung bleibt, wenn ein Nachsehen scheitert, das niemand angetippt hat: vor dem Start, denn das nächste Mal
+   * sieht wieder nach. Wer auf das Brett wartet („Tom bereitet das Brett noch vor.“), bekommt die Meldung samt Knopf (Issue 83, H2).
    */
+  function staysQuiet(): boolean {
+    const { game } = view;
+    return game?.startedAt === null && (game.creatorId === userId || game.tasksVisibleBeforeStart);
+  }
+
+  /** Nach dem Zurückkehren und einem Funkloch. */
   async function returned() {
     closesSettings = true;
-    show(await read(), { quiet: view.game?.startedAt === null, returned: true });
+    show(await read(), { quiet: staysQuiet(), returned: true });
   }
 
   let runs = 0;
@@ -189,7 +214,7 @@ export function gameStore(gameId: string, userId: string) {
       keeping = false;
       if (again || (answer.stale && !answer.error)) return void keep();
     } else if (answer.stale) return;
-    if (!reloading) show(answer, { quiet: !view.game?.startedAt });
+    if (!reloading) show(answer, { quiet: !view.game || staysQuiet() });
   }
 
   /**
@@ -208,11 +233,20 @@ export function gameStore(gameId: string, userId: string) {
       reloading = false;
       return answer;
     };
-    void loadOrSaved(key, readNow, ({ data, error, old }) => {
+    return loadOrSaved(key, readNow, ({ data, error, old }) => {
       if (!old) return show({ data, error, from });
       const number = savedNumber(key);
       if (data && isOpen && (!view.game || number > lastChange())) take({ whole: data, from: number });
     });
+  }
+
+  /** „Nochmal versuchen“: Was schon dasteht, bleibt stehen; die Meldung geht sofort weg (Issue 83, H1). */
+  async function retry() {
+    const attempt = view.attempt + 1;
+    retriedFrom = beginLoad();
+    set({ attempt, error: null, retrying: true });
+    await (view.game ? load() : reload());
+    if (view.attempt === attempt) set({ retrying: false });
   }
 
   function released() {
@@ -241,7 +275,7 @@ export function gameStore(gameId: string, userId: string) {
     /** Lädt das Spiel und sieht ab jetzt nach, sobald sich etwas geändert haben kann; liefert das Beenden, passend für `useEffect`. */
     open(): () => void {
       isOpen = true;
-      reload();
+      void reload();
       const back = () => {
         if (document.visibilityState !== 'visible') return;
         // Beide, obwohl sie dasselbe laden: `returned` meldet sich auch bei hängendem `keep`. Tests halten die Zahl fest.
@@ -267,6 +301,7 @@ export function gameStore(gameId: string, userId: string) {
 
     load,
     reload,
+    retry,
 
     /** Eine eigene Änderung ist gelungen: Sie steht sofort da, und eine Meldung zu einer früheren ist überholt (Issue 177). */
     change(apply: (parts: GameParts) => GameParts) {

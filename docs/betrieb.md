@@ -22,6 +22,7 @@ Für Sebastian, unterwegs mit dem iPhone. Zuerst „Immer zuerst“, dann der Ab
 - **Es erscheint gar keine Seite, oder eine Fehlermeldung des Browsers:**
   1. **[iPhone]** Ohne Netz ist das nur normal, wenn die App auf diesem Handy noch nie mit Netz offen war: Einmal mit Netz öffnen, danach startet sie auch ohne und zeigt den letzten Stand (#40). Was man dann abhakt, aufnimmt oder anfragt, wartet auf dem Handy und wird gesendet, sobald die App mit Netz offen ist (#41). Safari und das Symbol auf dem Home-Bildschirm zählen dabei getrennt.
   2. **[iPhone]** Haben alle Netz und Cloudflare meldet keine Störung: weiter bei „Seit der letzten Übernahme kaputt“.
+- **Auf einem Handy steht „Pisten-Bingo braucht iOS 16.4 oder neuer“ oder „Dieser Browser ist zu alt“:** Abschnitt „Welche Geräte und Browser“. Bei den anderen läuft die App normal.
 - **Die Seite erscheint, aber bei allen steht „Keine Verbindung …“ oder „Das hat nicht geklappt …“:**
   1. **[iPhone]** https://supabase.com/dashboard öffnen, Projekt `bingo`. Ist es als „Paused“ markiert: Abschnitt „Eingeschlafenes Supabase-Projekt wecken“.
   2. **[iPhone]** Steht dort ein Hinweis auf eine überschrittene Grenze: Abschnitt „Bezahlte Stufe im Urlaubsmonat“, „Verbrauch ansehen“.
@@ -347,13 +348,25 @@ Die höhere Stundengrenze gilt nur vorübergehend, damit Fremde nicht dauerhaft 
 4. Auf derselben Seite die beiden Grenzen je „IP address“ ansehen: die für „sign-ups and sign-ins“ und die für „token verifications“ (genauer Wortlaut nicht nachgeprüft). Steht dort 30 oder mehr, nichts ändern; steht dort weniger, `30` eintragen.
 5. „Save changes“. Die Seite neu laden: Bei „Rate limit for sending emails“ steht jetzt `100`.
 
-**Der Gruppe weitergeben, möglichst ein paar Tage vorher:** Meldet euch schon zu Hause an und legt die App auf den Home-Bildschirm (Abschnitt „Die App auf dem iPhone“). Dann braucht am ersten Abend kaum noch jemand eine Mail.
+**Der Gruppe weitergeben, möglichst ein paar Tage vorher:** Meldet euch schon zu Hause an und legt die App auf den Home-Bildschirm (Abschnitt „Die App auf dem iPhone“). Dann braucht am ersten Abend kaum noch jemand eine Mail. Dazu den Satz aus „Welche Geräte und Browser“.
 
 **Nach dem ersten Wochenende:** dieselbe Seite öffnen, „Rate limit for sending emails“ auf `30` zurückstellen, „Save changes“.
 
 ## Die App auf dem iPhone
 
 In Safari die Adresse öffnen (echt oder Vorschau) → Teilen-Knopf → „Zum Home-Bildschirm“ → „Hinzufügen“. Im Safari von iOS 27 (im Simulator nachgesehen, 30.12.2026) steckt „Teilen“ im Menü links in der Adressleiste und „Zum Home-Bildschirm“ hinter „Mehr anzeigen“. Auf iPhone und iPad zeigt die App diese Schritte selbst: als Zeile zum Aufklappen, sobald man in einem Spiel ist, bis man „Verstanden“ tippt (#73), und immer im Profil (#135). Auf dem Home-Bildschirm steht dann „Pisten-Bingo“ mit dem weißen Berg auf Blauviolett; die App öffnet ohne Adressleiste. Eine Vorschau auf dem Home-Bildschirm bleibt beim Stand ihres Pull Requests und kann danach wieder gelöscht werden.
+
+## Welche Geräte und Browser
+
+Pisten-Bingo läuft ab diesen Fassungen (#72):
+
+**Mindestfassung:** iOS 16.4, Safari 16.4, Chrome 111, Edge 111, Firefox 114.
+
+Auf dem iPhone und iPad zählt immer die Fassung von iOS, auch in Chrome und in WhatsApp. Auf älteren Geräten steht statt der App ein Satz, der das sagt. Eingetragen ist die Mindestfassung in `src/lib/minimumBrowsers.ts`; ein Test meldet, wenn sie dort und hier auseinanderläuft. Firefox 113 liest den Satz noch nicht, obwohl er knapp darunter liegt.
+
+**Der Gruppe vor dem Urlaub schreiben:**
+
+> Pisten-Bingo braucht auf dem iPhone iOS 16.4 oder neuer. Schau bitte vor der Abreise unter „Einstellungen“ → „Allgemein“ → „Softwareupdate“ nach, ob dein iPhone aktuell ist, und öffne den Link einmal zu Hause.
 
 ## Eingeschlafenes Supabase-Projekt wecken
 

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { MESSAGES } from '../lib/auth';
 import { INVITE_MESSAGES, inviteLine, isCodeFormat, nameTakenText } from '../lib/inviteRules';
 import { joinGame, previewInvite, type InvitePreview } from '../lib/invites';
+import { loadOrder } from '../lib/loadOrder';
 import { GAME_RULE } from '../lib/playRules';
 import { OpenInSafariHint } from './InstallHints';
 import { BrandScreen, WorkScreen } from './Layout';
+import { LoadingCard } from './Loading';
 
 type OpenInvite = Extract<InvitePreview, { status: 'ok' }>;
 
@@ -31,29 +33,40 @@ function useInvite(code: string, onMember: (gameId: string) => void) {
     isCodeFormat(code) ? { status: 'loading' } : { status: 'refused', message: INVITE_MESSAGES.invalid, retry: false },
   );
   const [attempt, setAttempt] = useState(0);
+  const load = useRef<(byTap: boolean) => void>(() => undefined);
   useEffect(() => {
     let active = true;
+    const order = loadOrder();
     // Ein Code in falscher Form kann nicht gelten; er geht nicht an die Datenbank und zählt nicht als Fehlversuch
     // (Prüfung, Befund 4).
     if (!isCodeFormat(code)) return;
-    void previewInvite(code).then(({ preview, error }) => {
-      if (!active) return;
-      if (preview?.status === 'member') onMember(preview.gameId);
-      else if (preview) setState({ status: 'open', invite: preview, message: null, askName: false });
-      else setState({ status: 'refused', message: error ?? MESSAGES.failed, retry: !FINAL.includes(error ?? '') });
-    });
+    load.current = (byTap) => {
+      const from = order.begin(byTap);
+      void previewInvite(code).then(({ preview, error }) => {
+        const final = FINAL.includes(error ?? '');
+        if (!active || !order.counts(from, preview || final ? 'fresh' : 'failed')) return;
+        if (preview?.status === 'member') return onMember(preview.gameId);
+        const next: State = preview
+          ? { status: 'open', invite: preview, message: null, askName: false }
+          : { status: 'refused', message: error ?? MESSAGES.failed, retry: !final };
+        // Kommt die Antwort auf einen weiteren Versuch, während man schon beitritt, bleibt alles, wie es ist.
+        setState((current) => (current.status === 'open' ? current : next));
+      });
+    };
+    load.current(false);
     return () => {
       active = false;
     };
-    // Nur bei einem anderen Code oder „Nochmal versuchen“ neu laden.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onMember ändert sich bei jedem Zeichnen, lädt aber nichts Neues
-  }, [code, attempt]);
+  }, [code]);
   return {
     state,
+    attempt,
     setState,
     retry: () => {
       setState({ status: 'loading' });
       setAttempt((count) => count + 1);
+      load.current(true);
     },
   };
 }
@@ -63,7 +76,7 @@ function useInvite(code: string, onMember: (gameId: string) => void) {
  * (Issue 186), „Beitreten“ und darunter der Code mit dem Satz, wozu er da ist. Ansehen allein macht nicht zum Mitspieler (V3).
  */
 export function InvitePage({ code, name, onOpenGame, onChangeName, onBack }: Props) {
-  const { state, setState, retry } = useInvite(code, onOpenGame);
+  const { state, attempt, setState, retry } = useInvite(code, onOpenGame);
   const [busy, setBusy] = useState(false);
   // Ein Doppeltipp kommt an, bevor der Knopf gesperrt ist; die Sperre greift sofort (G1).
   const inFlight = useRef(false);
@@ -90,23 +103,20 @@ export function InvitePage({ code, name, onOpenGame, onChangeName, onBack }: Pro
         Zurück
       </button>
       <h1>Einladung</h1>
-      <section className="card" aria-busy={state.status === 'loading' || undefined}>
-        {state.status === 'refused' && (
-          <>
+      {state.status === 'loading' || (state.status === 'refused' && state.retry) ? (
+        <LoadingCard message={state.status === 'refused' ? state.message : null} attempt={attempt} onRetry={retry} />
+      ) : (
+        <section className="card">
+          {state.status === 'refused' && (
             <p className="message" role="alert">
               {state.message}
             </p>
-            {state.retry && (
-              <button type="button" onClick={retry}>
-                Nochmal versuchen
-              </button>
-            )}
-          </>
-        )}
-        {state.status === 'open' && (
-          <OpenInviteContent state={state} code={code} name={name} busy={busy} onJoin={join} onChangeName={onChangeName} />
-        )}
-      </section>
+          )}
+          {state.status === 'open' && (
+            <OpenInviteContent state={state} code={code} name={name} busy={busy} onJoin={join} onChangeName={onChangeName} />
+          )}
+        </section>
+      )}
     </WorkScreen>
   );
 }

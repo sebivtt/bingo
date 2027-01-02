@@ -31,7 +31,9 @@ async function uploadWhole(bucket: string, path: string, file: Blob, options: Op
       options.onProgress?.(total > 0 ? Math.floor((sent / total) * 100) : 0);
     },
   });
-  return answer.status < 300 || alreadyThere(answer) ? null : new Error(`Speicher: ${answer.status}`);
+  if (answer.status < 300 || alreadyThere(answer)) return null;
+  // Mit der Nummer, damit der technische Hinweis sie nennt (Issue 83).
+  return Object.assign(new Error(`Speicher: ${answer.status}`), { status: answer.status });
 }
 
 /**

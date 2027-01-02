@@ -40,6 +40,7 @@ type BrandProps = {
   titleIsHeading?: boolean;
   /** Fußzeile mit Impressum und Datenschutz (#26), nur auf den Seiten, die das Issue #26 nennt. */
   withLegalLinks?: boolean;
+  /** Es lädt noch, und zu sehen ist nichts außer dem Hintergrund. */
   busy?: boolean;
 };
 
@@ -55,16 +56,15 @@ export function BrandScreen({ children, titleIsHeading = true, withLegalLinks = 
       <main className="screen-brand" aria-busy={busy || undefined}>
         <OfflineNotice stand={SAVED.home} />
         {!busy && (
-          <>
-            <div className="brand-head">
-              <img className="logo" src="/logo.svg" alt="SC Piste & Prosecco" />
-              <Title className="brand-title">{APP_NAME}</Title>
-            </div>
-            <div className="brand-body">
-              <div className="card">{children}</div>
-            </div>
-          </>
+          <div className="brand-head">
+            <img className="logo" src="/logo.svg" alt="SC Piste & Prosecco" />
+            <Title className="brand-title">{APP_NAME}</Title>
+          </div>
         )}
+        {/* Auch solange noch nichts zu sehen ist: Was hier erscheint, meldet die Vorlesefunktion nur in einem vorhandenen Bereich (Issue 83). */}
+        <div className="brand-body">
+          <div className={busy ? 'empty-card' : 'card'}>{children}</div>
+        </div>
         <Mountains />
       </main>
       {withLegalLinks && <LegalLinks />}

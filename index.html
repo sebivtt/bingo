@@ -15,6 +15,40 @@
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      Zu alte Browser lesen hier einen Satz statt einer leeren Seite (Issue #72). Das Skript läuft gerade dort und ist deshalb in
+      alter Schreibweise geschrieben, ohne alles, was nach 2009 dazukam; die Farben stehen fest da, weil auch das
+      Aussehen der App fehlen kann. Gefragt wird, was der Browser kann, nicht, wie er sich nennt: So trifft es nie ein neues
+      Gerät. „(?<=“ in Suchmustern kennt Safari seit 16.4, „color-mix“ Chrome und Edge seit 111 und Firefox seit 113. Die
+      Fassungen selbst: src/lib/minimumBrowsers.ts.
+    -->
+    <script>
+      (function () {
+        function canRun() {
+          try {
+            new RegExp('(?<=a)b');
+          } catch (error) {
+            return false;
+          }
+          return Boolean(window.CSS && window.CSS.supports && window.CSS.supports('color', 'color-mix(in srgb, red, blue)'));
+        }
+        if (canRun()) return;
+        var browser = window.navigator;
+        // Ein iPad gibt sich als Mac aus, lässt sich aber antippen.
+        var isApple = /iPhone|iPad|iPod/.test(browser.userAgent) || (/Macintosh/.test(browser.userAgent) && browser.maxTouchPoints > 1);
+        var text = isApple
+          ? 'Pisten-Bingo braucht iOS 16.4 oder neuer. Sieh in den Einstellungen unter ‚Allgemein‘ → ‚Softwareupdate‘ nach.'
+          : 'Dieser Browser ist zu alt für Pisten-Bingo. Aktualisiere ihn oder öffne den Link auf einem anderen Gerät.';
+        document.body.style.background = '#616bf9';
+        // Ersetzt auch `#root`: Ohne dieses Element startet die App nicht (src/main.tsx) und überschreibt den Satz nicht.
+        document.body.innerHTML =
+          '<div style="max-width: 480px; margin: 0 auto; padding: 72px 24px; font-family: -apple-system, sans-serif">' +
+          '<h1 style="margin: 0 0 24px; font-size: 36px; text-align: center; color: #ffffff">Pisten-Bingo</h1>' +
+          '<p style="margin: 0; padding: 24px; border-radius: 20px; font-size: 18px; line-height: 1.5; color: #1e2050; background: #ffffff; -webkit-hyphens: none; hyphens: none">' +
+          text +
+          '</p></div>';
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

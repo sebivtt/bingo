@@ -25,7 +25,8 @@ import { CELL_GONE, placeTask, swapCells } from '../lib/tasks';
 import { CellText, TaskText } from './CellText';
 import { CellDialog, type DialogMode, type LateAnswer } from './CellDialog';
 import { SectionTitle } from './Layout';
-import { OwnBoard } from './PlaySection';
+import { LoadStatus } from './Loading';
+import { OwnBoard, type Reloading } from './PlaySection';
 import { ProofIcons } from './ProofIcons';
 import { StartGame } from './StartGame';
 import { useCarryOver } from './useCarryOver';
@@ -37,8 +38,8 @@ type Props = {
   /** `parts` ist noch von vor dem Start; dann wartet das eigene Brett auf seine Aufgaben (Issue 156). */
   partsOutdated: boolean;
   store: GameStore;
-  /** Warum das letzte Nachsehen scheiterte. */
-  error: string | null;
+  /** Ob und woran das Nachladen scheiterte, mit „Nochmal versuchen“. */
+  reloading: Reloading;
   userId: string;
   /** Größe und Freifeld wie gerade eingestellt, auch wenn das Speichern noch läuft; so passt das Brett sofort. */
   size: number;
@@ -260,7 +261,7 @@ function useSwap(gameId: string, onDone: (error: string | null) => void) {
 export function BoardSection(props: Props) {
   const { game, parts, store, userId } = props;
   if (game.startedAt !== null)
-    return <OwnBoard game={game} parts={props.partsOutdated ? null : parts} store={store} error={props.error} userId={userId} />;
+    return <OwnBoard game={game} parts={props.partsOutdated ? null : parts} store={store} reloading={props.reloading} userId={userId} />;
   return <PreparationBoard {...props} />;
 }
 
@@ -299,14 +300,17 @@ function usePreparation({ game, parts, store, userId, size, freeCell, onOutdated
 
 /** Das Brett vor dem Start (Issue #33): füllen, tauschen, zurückholen, starten (#6); Mitspieler nur lesend. */
 function PreparationBoard(props: Props) {
-  const { game, parts, store, error, userId, size, freeCell } = props;
+  const { game, parts, store, reloading, userId, size, freeCell } = props;
   const { tasks } = parts;
   const { open, setOpen, tap, dialogFor, failures, waiting, board, mode, failed, moved, foundOutdated, swap } = usePreparation(props);
   const visible = game.creatorId === userId || game.startedAt !== null || game.tasksVisibleBeforeStart;
 
   // Blendet der Ersteller die Aufgaben aus, während jemand eine liest, geht die Karte zu und später nicht von selbst wieder auf.
   if (!visible && open) setOpen(null);
-  if (!visible) return <Waiting name={parts.players.find((player) => player.userId === game.creatorId)?.name ?? 'Der Ersteller'} />;
+  if (!visible) {
+    const creator = parts.players.find((player) => player.userId === game.creatorId)?.name ?? 'Der Ersteller';
+    return <Waiting name={creator} reloading={reloading} />;
+  }
 
   return (
     <section aria-labelledby="board-title">
@@ -333,7 +337,7 @@ function PreparationBoard(props: Props) {
           store={store}
         />
       )}
-      <BoardErrors texts={[...new Set([failed ?? error, ...failures.messages])].filter((text) => text !== null)} />
+      <BoardErrors texts={[...new Set([failed ?? reloading.message, ...failures.messages])].filter((text) => text !== null)} />
       {open && (
         <PreparationDialog
           key={`${open.row}-${open.column}`}
@@ -538,10 +542,11 @@ function FillStatus({ game, tasks, size, freeCell, swap, waiting, store, ...on }
 }
 
 /** Mitspieler vor dem Start bei ausgeschaltetem Schalter: „Tom bereitet das Brett noch vor.“ (V6). */
-function Waiting({ name }: { name: string }) {
+function Waiting({ name, reloading }: { name: string; reloading: Reloading }) {
   return (
     <section className="card">
       <p>{name} bereitet das Brett noch vor.</p>
+      <LoadStatus {...reloading} />
     </section>
   );
 }

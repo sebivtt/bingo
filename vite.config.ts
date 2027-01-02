@@ -4,6 +4,7 @@ import { join, relative, sep } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { MINIMUM_BROWSERS } from './src/lib/minimumBrowsers';
 import { checkSupabaseUrl } from './src/lib/supabaseUrl';
 
 /**
@@ -43,6 +44,7 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     plugins: [react(), filesForServiceWorker()],
+    build: { target: MINIMUM_BROWSERS },
     test: {
       include: ['tests/unit/**/*.test.ts', 'tests/db/**/*.test.ts'],
       // Die Datenbank-Tests teilen sich eine lokale Supabase; nacheinander laufen sie vorhersehbar.
