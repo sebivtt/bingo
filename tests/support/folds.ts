@@ -1,4 +1,5 @@
-// Die beiden aufklappbaren Zeilen: offene Anfragen im Spiel und der Hinweis zum Home-Bildschirm (Issue #135).
+// Die aufklappbaren Zeilen: offene Anfragen im Spiel, der Hinweis zum Home-Bildschirm (Issue #135) und „Weitere
+// Einstellungen“ bei „Neues Spiel“ (#138).
 import { expect, type Page } from '@playwright/test';
 
 /** „2 Anfragen warten auf dich“ im Spiel. */
@@ -18,4 +19,13 @@ export const installLine = (page: Page) =>
 export async function unfoldInstallHint(page: Page) {
   await installLine(page).click();
   await expect(installLine(page)).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** „Weitere Einstellungen“ bei „Neues Spiel“. */
+export const moreSettingsLine = (page: Page) => page.getByRole('button', { name: 'Weitere Einstellungen', exact: true });
+
+/** Klappt bei „Neues Spiel“ die weiteren Einstellungen auf. */
+export async function unfoldMoreSettings(page: Page) {
+  await moreSettingsLine(page).click();
+  await expect(moreSettingsLine(page)).toHaveAttribute('aria-expanded', 'true');
 }

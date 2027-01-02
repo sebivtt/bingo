@@ -6,7 +6,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 import { NO_BUTTONS, lookOf, lookProblems, pressAway, pressDown, pressStyle, visibleButtons } from '../support/buttons';
 import { fakeCamera } from '../support/camera';
 import { contrastProblems } from '../support/contrast';
-import { unfoldInstallHint, unfoldRequests } from '../support/folds';
+import { unfoldInstallHint, unfoldMoreSettings, unfoldRequests } from '../support/folds';
 import { useIphone } from '../support/iphone';
 import {
   addPlayer,
@@ -246,6 +246,7 @@ async function visitAccountPages(page: Page) {
   await check(page, 'Spiel beitreten');
   await button(page, 'Zurück').click();
   await button(page, 'Neues Spiel').click();
+  await unfoldMoreSettings(page);
   await check(page, 'Neues Spiel');
   await page.goto(invitation);
   await expect(button(page, 'Beitreten')).toBeVisible();
