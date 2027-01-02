@@ -31,7 +31,7 @@ function validate(settings: GameSettings, now: Date): { message: FieldMessage } 
 }
 
 /**
- * „Neues Spiel“ (Issues #32 und #138): angelegt erst mit „Spiel anlegen“. Ohne Netz bleibt
+ * „Neues Spiel“ (Issues 32 und 138): angelegt erst mit „Spiel anlegen“. Ohne Netz bleibt
  * alles Eingetippte stehen (G3); die Kennung des Spiels bleibt über Wiederholungen gleich, damit es nicht doppelt
  * entsteht (G4).
  */

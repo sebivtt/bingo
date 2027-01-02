@@ -66,7 +66,7 @@ export function FeedCard({ page, onMore, children }: Props) {
 
 type EvidenceProps = { entry: FeedEntry; linkOf: LinkOf; onOpen: (link: string) => void };
 
-/** Foto oder Video eines Eintrags als kleines Bild neben dem Text (#137); ohne beides oder nach dem Löschen (#43) nichts. */
+/** Foto oder Video eines Eintrags als kleines Bild neben dem Text (Issue 137); ohne beides oder nach dem Löschen (#43) nichts. */
 function FeedEvidence({ entry, linkOf, onOpen }: EvidenceProps) {
   const { photo, seconds, taskText, expired } = entry;
   if (expired || !photo) return null;
