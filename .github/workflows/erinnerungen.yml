@@ -17,7 +17,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  pruefen:
+  # Nicht „pruefen“ nennen: So heißt die Pflichtprüfung vor dem Übernehmen (Issue #63, G9).
+  nachsehen:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Von hier kommen nur Adresse und öffentlicher Schlüssel der echten Datenbank, dieselben wie in der App.
@@ -39,10 +40,11 @@ jobs:
 
   # Warum ein Issue statt der üblichen Mail: .github/workflows/loeschen.yml.
   melden:
-    needs: pruefen
+    needs: nachsehen
     # Auch wenn der Lauf zu lange dauerte; das zählt bei GitHub als abgebrochen.
-    if: always() && needs.pruefen.result != 'success'
+    if: always() && needs.nachsehen.result != 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       issues: write
     steps:

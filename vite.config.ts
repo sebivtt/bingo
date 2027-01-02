@@ -24,7 +24,8 @@ function filesForServiceWorker(): Plugin {
       const files = readdirSync(folder, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile())
         .map((entry) => join(entry.parentPath, entry.name))
-        .filter((file) => file !== worker)
+        // `_headers` liest nur Cloudflare und liefert es nicht aus (Issue #63).
+        .filter((file) => file !== worker && file !== join(folder, '_headers'))
         .sort();
       const version = createHash('sha256');
       for (const file of [...files, worker]) version.update(readFileSync(file));
