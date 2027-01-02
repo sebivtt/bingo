@@ -606,7 +606,14 @@ input[type='date']::-webkit-date-and-time-value {
   font-weight: 400;
 }
 
-form > .switch + .switch {
+/* „Weitere Einstellungen“ bei „Neues Spiel“ (Issue 138): dieselben Abstände wie direkt im Formular. */
+.more-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+:is(form, .more-settings) > .switch + .switch {
   margin-top: calc(-1 * var(--space-m));
 }
 
@@ -1517,9 +1524,26 @@ button.back {
   list-style: none;
 }
 
+/* Text links, kleines Bild rechts (Issue 137). Bleiben dem Text daneben keine 11,5rem, also bei großer Schrift oder auf dem
+   iPhone SE, rutscht das Bild darunter. */
+.feed li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-s) var(--space-m);
+}
+
+/* Enge Zeilen: Zwei Zeilen Text und die Uhrzeit sind so gerade so hoch wie das Bild. */
+.feed-text {
+  flex: 1 1 11.5rem;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+/* So passen auf 390 × 844 auch unter „Meine Fotos und Videos sichern“ fünf Einträge ganz ins Bild. */
 .feed li + li {
-  margin-top: var(--space-l);
-  padding-top: var(--space-l);
+  margin-top: var(--space-s);
+  padding-top: var(--space-s);
   /* Aus der Schriftfarbe gemischt: `--color-line` ist dunkel dieselbe Farbe wie die Karte. */
   border-top: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
 }
@@ -1557,13 +1581,32 @@ button.photo-button {
   background: none;
 }
 
-/* Im Verlauf ein Ausschnitt in fester Höhe, damit nichts springt, während die Fotos laden. */
-.feed-photo {
+/* Im Verlauf ein Ausschnitt in fester Größe, damit nichts springt, während die Fotos laden. */
+.feed .feed-photo,
+.feed button.photo-button {
   display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  min-height: 0;
+  margin: 0;
   border-radius: var(--radius-control);
   object-fit: cover;
+}
+
+/* Statt des Bilds ein Satz (#40): über die ganze Breite unter dem Text, auch im Knopf, wenn erst das Bild selbst fehlt. */
+.feed .photo-offline,
+.feed .photo-missing,
+.feed button.photo-button:has(.photo-offline, .photo-missing) {
+  flex: 1 0 100%;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+}
+
+.feed .photo-offline {
+  padding: var(--space-s);
 }
 
 .photo-loading {
@@ -1647,6 +1690,21 @@ button.video-button {
   background: color-mix(in srgb, var(--navy) 80%, transparent);
   font-size: 1rem;
   font-weight: 700;
+}
+
+/* Im kleinen Bild (Issue 137) höchstens so groß, dass „▶ 0:30“ auch bei großer Schrift hineinpasst. */
+.feed .video-length {
+  bottom: 4px;
+  left: 4px;
+  padding: 2px 5px;
+  font-size: min(0.8125rem, 14px);
+}
+
+/* Statt des Bilds steht dort ein Satz: Die Länge steht darunter, nicht darauf. */
+.feed :is(.photo-offline, .photo-missing) + .video-length {
+  position: static;
+  display: inline-block;
+  margin-top: var(--space-xs);
 }
 
 /* Die Frontkamera wie im Spiegel, wie in der Kamera-App; aufgenommen wird ungespiegelt. */

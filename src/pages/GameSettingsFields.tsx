@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   BOARD_SIZES,
   PROOF_TYPE_LABELS,
@@ -10,6 +11,7 @@ import {
   type GameSettings,
   type ProofType,
 } from '../lib/gameRules';
+import { Fold } from './Fold';
 
 /**
  * Welches Feld eine Meldung betrifft; sie steht dann direkt darunter, damit man sie auf dem iPhone sieht. `unanswered` ist,
@@ -36,9 +38,9 @@ type Props = {
   onTitleDone: () => void;
   /** Frühester erlaubter Tag für das Enddatum (morgen), als `JJJJ-MM-TT`. */
   minEndDate: string;
-  /** Kleine Brettvorschau unter der Größe; bei einem bestehenden Spiel steht stattdessen das Brett selbst darüber (#33). */
-  showBoardPreview?: boolean;
 };
+
+type BoardProps = Pick<Props, 'settings' | 'onChange'>;
 
 function Alert({ id, text }: { id: string; text: string }) {
   return (
@@ -149,9 +151,7 @@ function EndDateField({ settings, editable, message, onChange, minEndDate }: Pro
   );
 }
 
-/** Größe, Freifeld, die beiden Schalter und die Voreinstellung für den Nachweis; nach dem Start als Text. */
-function BoardFields({ settings, editable, message, onChange, showBoardPreview = true }: Props) {
-  if (!editable.settings) return settingFacts(settings).map(([label, value]) => <Fact key={label} label={label} value={value} />);
+function SizeField({ settings, onChange }: BoardProps) {
   return (
     <>
       <label htmlFor="game-size">{SETTING_LABELS.size}</label>
@@ -168,7 +168,14 @@ function BoardFields({ settings, editable, message, onChange, showBoardPreview =
           <option key={size} value={size}>{`${size}×${size}`}</option>
         ))}
       </select>
-      {showBoardPreview && <BoardPreview size={settings.size} freeCell={settings.freeCell} />}
+    </>
+  );
+}
+
+/** Freifeld, die beiden Schalter und die Voreinstellung für den Nachweis, darunter die Meldung dazu. */
+function MoreFields({ settings, message, onChange }: BoardProps & Pick<Props, 'message'>) {
+  return (
+    <>
       <Switch
         label={SETTING_LABELS.freeCell}
         checked={settings.freeCell}
@@ -205,18 +212,49 @@ function BoardFields({ settings, editable, message, onChange, showBoardPreview =
   );
 }
 
-/** Alle Einstellungen eines Spiels mit den Bezeichnungen aus dem Issue #32; für „Neues Spiel“ und ein bestehendes. */
+/** Alle Einstellungen eines bestehenden Spiels mit den Bezeichnungen aus dem Issue #32; nach dem Start teils als Text. */
 export function GameSettingsFields(props: Props) {
+  const { settings, editable } = props;
   return (
     <>
       <TitleField {...props} />
-      <BoardFields {...props} />
+      {editable.settings ? (
+        <>
+          <SizeField {...props} />
+          <MoreFields {...props} />
+        </>
+      ) : (
+        settingFacts(settings).map(([label, value]) => <Fact key={label} label={label} value={value} />)
+      )}
       <EndDateField {...props} />
     </>
   );
 }
 
-/** Die Felder von „Neues Spiel“ (Issue 138); noch wie `GameSettingsFields`. */
-export function NewGameFields(props: Omit<Props, 'editable' | 'showBoardPreview'>) {
-  return <GameSettingsFields {...props} editable={{ settings: true, titleAndEndDate: true }} />;
+/**
+ * Die Felder von „Neues Spiel“ (Issue 138): nur das Nötigste, mit kleiner Brettvorschau; der Rest steht zugeklappt unter
+ * „Weitere Einstellungen“. Eine Meldung zu einer Einstellung dort klappt den Bereich auf (G226).
+ */
+export function NewGameFields(props: Omit<Props, 'editable'>) {
+  const { settings, message } = props;
+  const fields: Props = { ...props, editable: { settings: true, titleAndEndDate: true } };
+  const [open, setOpen] = useState(false);
+  const [lastMessage, setLastMessage] = useState<FieldMessage>(null);
+  if (message !== lastMessage) {
+    setLastMessage(message);
+    if (message?.field === 'settings') setOpen(true);
+  }
+  return (
+    <>
+      <TitleField {...fields} />
+      <SizeField {...fields} />
+      <BoardPreview size={settings.size} freeCell={settings.freeCell} />
+      <EndDateField {...fields} />
+      <Fold label="Weitere Einstellungen" open={open} onToggle={() => setOpen(!open)}>
+        <div className="more-settings">
+          <MoreFields {...fields} />
+        </div>
+      </Fold>
+    </>
+  );
 }

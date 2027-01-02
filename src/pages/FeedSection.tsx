@@ -35,8 +35,11 @@ export function FeedCard({ page, onMore, children }: Props) {
         <ul className="feed">
           {page.entries.map((entry) => (
             <li key={entry.key}>
-              <p>{feedLine(entry)}</p>
-              <p className="feed-time">{feedTime(entry.happenedAt, now)}</p>
+              <div className="feed-text">
+                <p>{feedLine(entry)}</p>
+                <p className="feed-time">{feedTime(entry.happenedAt, now)}</p>
+                {entry.expired && <p className="feed-expired">{expiredLabel(entry.expired)}</p>}
+              </div>
               <FeedEvidence entry={entry} linkOf={linkOf} onOpen={(link) => setViewing({ entry, link })} />
             </li>
           ))}
@@ -63,11 +66,10 @@ export function FeedCard({ page, onMore, children }: Props) {
 
 type EvidenceProps = { entry: FeedEntry; linkOf: LinkOf; onOpen: (link: string) => void };
 
-/** Foto oder Video eines Eintrags, nach 30 Tagen der Satz dazu (#43); ohne beides nichts. */
+/** Foto oder Video eines Eintrags als kleines Bild neben dem Text (#137); ohne beides oder nach dem Löschen (#43) nichts. */
 function FeedEvidence({ entry, linkOf, onOpen }: EvidenceProps) {
   const { photo, seconds, taskText, expired } = entry;
-  if (expired) return <p className="feed-expired">{expiredLabel(expired)}</p>;
-  if (!photo) return null;
+  if (expired || !photo) return null;
   if (seconds == null) return <FeedPhoto entry={entry} link={linkOf(photo)} onOpen={onOpen} />;
   return (
     <VideoButton video={photo} seconds={seconds} text={taskText ?? ''} title={feedLine(entry)} linkOf={linkOf} className="feed-photo" />
