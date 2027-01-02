@@ -537,7 +537,7 @@ Gebraucht wird der Mac, einmalig vorbereitet nach `README.md`, „App lokal auf 
 14. **Konten, die seit der Sicherung gelöscht wurden, sind wieder da.** Jedes davon noch einmal löschen: „Konto auf Wunsch löschen“ unten. Dasselbe gilt für gelöschte Spiele. Fotos und Videos kommen nicht zurück: Was seit der Sicherung gelöscht wurde, fehlt, und der Verlauf zeigt dort nur, dass es nicht verfügbar ist. Erinnerungsmails, die seit der Sicherung hinausgingen, können noch einmal kommen. Mitteilungen aufs Handy schaltet jeder nach dem Anmelden neu ein.
 15. Die Datei vom Mac löschen und den Papierkorb leeren.
 
-Lehnt das Programm ab, steht der Grund dabei. Bei Adresse oder Passwort: Schritt 9 mit der Adresse aus Schritt B4 wiederholen. „Keine Verbindung …“: außerdem nachsehen, ob das Projekt schläft. Gibt es das Projekt `bingo` gar nicht mehr, nimmt das Programm die Sicherung nirgends an; dann braucht es ein neues Projekt und eine Änderung durch die KI.
+Solange das Programm arbeitet, zeigt es nichts an; fällt dabei das Netz aus, sagt es das spätestens nach zwei Minuten (#180). Lehnt das Programm ab, steht der Grund dabei. Bei Adresse oder Passwort: Schritt 9 mit der Adresse aus Schritt B4 wiederholen. „Keine Verbindung …“: außerdem nachsehen, ob das Projekt schläft. Gibt es das Projekt `bingo` gar nicht mehr, nimmt das Programm die Sicherung nirgends an; dann braucht es ein neues Projekt und eine Änderung durch die KI.
 
 ## Ruhephase im Urlaub
 
@@ -564,6 +564,7 @@ Entschieden in #70: Sind alle Fotos und Videos gelöscht, ruht Bingo bis zum nä
    - **Zu sehen sein sollte:** Der oberste Lauf ist von heute und grün.
    - **Wenn nicht:** Steht dort der Knopf „Enable workflow“, hat GitHub den Ablauf abgeschaltet. Den Knopf antippen, dann „Run workflow“ → „Run workflow“. Nach etwa einer Minute ist der neue Lauf grün. Ist er rot: „Wenn etwas schiefgeht“, Punkt „Nächtliches Löschen gescheitert“.
    - Dasselbe für „Erinnerungsmails prüfen“ und „Sicherung prüfen“.
+   - https://github.com/sebivtt/bingo/commits/main öffnen; ganz oben steht der Tag der letzten Änderung. Liegt er mehr als 60 Tage vor der Nacht, in der GitHub löscht (im Beispiel vor dem 11.02.2027), schaltet GitHub die Abläufe noch vorher ab. Dann am letzten Tag der Fotos und Videos (im Beispiel am 11.04.2027) diesen Schritt wiederholen.
 2. **Drei Tage nach der Frist nachsehen, ob alles gelöscht ist.**
    - Auf derselben Seite bei „Fotos und Videos löschen“. **Zu sehen sein sollte:** Jede Nacht seit der Frist hat einen grünen Lauf.
    - https://supabase.com/dashboard → Projekt `bingo` → „SQL Editor“, diese Zeile einfügen und „Run“ antippen. Sie zählt nur und ändert nichts:
@@ -579,7 +580,7 @@ Entschieden in #70: Sind alle Fotos und Videos gelöscht, ruht Bingo bis zum nä
      select max(public.evidence_last_day(g)) as letzter_tag, count(*) filter (where g.started_at is not null and public.evidence_last_day(g) is null) as laufen_noch from public.games g;
      ```
 
-     `letzter_tag` ist der Tag, an dem zum letzten Mal etwas zu sehen ist, `laufen_noch` die Zahl der Spiele ohne Ende. Ist `laufen_noch` nicht 0, der KI Bescheid geben. Liegt der letzte Tag in der Zukunft, so lange warten und Schritt 2 wiederholen. Sonst bei GitHub „Fotos und Videos löschen“ → „Run workflow“ → „Run workflow“ und danach noch einmal zählen. Bleibt etwas übrig, der KI Bescheid geben, unter „Storage“ nichts von Hand löschen und mit den nächsten Schritten warten.
+     `letzter_tag` ist der Tag, an dem zum letzten Mal etwas zu sehen ist, `laufen_noch` die Zahl der Spiele ohne Ende. Ist `laufen_noch` nicht 0, der KI Bescheid geben. Liegt der letzte Tag in der Zukunft, so lange warten und Schritt 2 wiederholen. Sonst bei GitHub „Fotos und Videos löschen“ → falls dort „Enable workflow“ steht, zuerst das → „Run workflow“ → „Run workflow“ und danach noch einmal zählen. Bleibt etwas übrig, der KI Bescheid geben, unter „Storage“ nichts von Hand löschen und mit den nächsten Schritten warten.
 3. **Die drei nächtlichen Abläufe ausschalten,** sonst meldet GitHub jede Nacht einen Fehler, sobald die Datenbank schläft: https://github.com/sebivtt/bingo/actions → „Fotos und Videos löschen“ → „…“ → „Disable workflow“. Ebenso „Erinnerungsmails prüfen“ und „Sicherung prüfen“.
    - **Zu sehen sein sollte:** Bei allen dreien steht jetzt „Enable workflow“.
    - **Wenn nicht:** Die Seite neu laden. Fehlt „…“, in Safari „aA“ → „Desktop-Website anfordern“.
