@@ -215,3 +215,8 @@ export function GameSettingsFields(props: Props) {
     </>
   );
 }
+
+/** Die Felder von „Neues Spiel“ (Issue 138); noch wie `GameSettingsFields`. */
+export function NewGameFields(props: Omit<Props, 'editable' | 'showBoardPreview'>) {
+  return <GameSettingsFields {...props} editable={{ settings: true, titleAndEndDate: true }} />;
+}

@@ -9,7 +9,7 @@ import {
   type Game,
   type GameSettings,
 } from '../lib/gameRules';
-import { GameSettingsFields, type FieldMessage } from './GameSettingsFields';
+import { NewGameFields, type FieldMessage } from './GameSettingsFields';
 import { WorkScreen } from './Layout';
 import { useStartAtTop } from './useStartAtTop';
 
@@ -79,9 +79,8 @@ export function NewGamePage({ onCreated, onBack }: Props) {
       </button>
       <h1>Neues Spiel</h1>
       <form className="card" onSubmit={submit} noValidate>
-        <GameSettingsFields
+        <NewGameFields
           settings={settings}
-          editable={{ settings: true, titleAndEndDate: true }}
           message={message}
           onChange={change}
           onTitleInput={(title) => setSettings((current) => ({ ...current, title }))}
