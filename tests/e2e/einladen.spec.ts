@@ -124,7 +124,7 @@ test.describe('beitreten (erlaubt)', () => {
     const annaId = await signIn(page, 'Anna');
     await page.goto(`/einladung/${code}`);
     await expect(page.getByText('Tom lädt dich zu ‚Skiurlaub 2027‘ ein · 5×5 · bis 12.03.')).toBeVisible();
-    await expect(page.getByText(`Code für die App: ${code}`)).toBeVisible();
+    await expect(page.getByText(`gib diesen Code ein: ${code}`)).toBeVisible();
     await expectNoSideScroll(page);
     // V3: Ansehen allein macht nicht zum Mitspieler.
     expect(await playersOf(gameId)).not.toContain(annaId);

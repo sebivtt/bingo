@@ -4,7 +4,7 @@ import { confirmRequest, rejectRequest, whyRequestIsGone, type ConfirmationResul
 import { onReconnect } from '../lib/connection';
 import { ActionMessage, useAction } from './CardActions';
 import { Fold } from './Fold';
-import { Eyebrow } from './Layout';
+import { SectionTitle } from './Layout';
 import { useHeldPage } from './useHeldPage';
 
 type Props = {
@@ -88,7 +88,7 @@ export function ConfirmationRequests({ requests, inGame, tapped = null }: Props)
   );
   return (
     <section ref={section} className="requests" aria-label="Bitte bestätigen">
-      {!inGame && <Eyebrow>Bitte bestätigen</Eyebrow>}
+      {!inGame && <SectionTitle>Bitte bestätigen</SectionTitle>}
       <ActionMessage message={notice} />
       {!inGame && list}
       {inGame && open.length > 0 && (

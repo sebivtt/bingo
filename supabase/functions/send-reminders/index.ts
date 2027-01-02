@@ -47,6 +47,7 @@ export type Reminder = {
   lastDay: string;
   /** Tage bis dahin; üblich sind 7, nach einem Ausfall weniger. */
   daysLeft: number;
+  /** Leer, wenn niemand ein Feld erledigt hat (Issue #186). */
   winners: string[];
   byPoints: boolean;
 };
@@ -65,7 +66,8 @@ function wording({ kind, lastDay, daysLeft, winners, byPoints }: Reminder, title
   }
   // Derselbe Wortlaut wie im Endstand der App (`finalLine` in src/lib/bingoRules.ts); ein Test vergleicht beide.
   const names = new Intl.ListFormat('de').format(winners);
-  const winner = byPoints ? `Kein Bingo – Sieger nach Punkten: ${names}.` : `${names} hat gewonnen!`;
+  const withoutBingo = winners.length > 0 ? `Sieger nach Punkten: ${names}.` : 'niemand hat ein Feld erledigt.';
+  const winner = byPoints ? `Kein Bingo – ${withoutBingo}` : `${names} hat gewonnen!`;
   return {
     subject: `‚${title}‘ ist vorbei`,
     sentence: `${winner} Fotos und Videos sind noch bis ${date} da. Sichere deine Lieblingsbilder vorher in der App:`,

@@ -1129,3 +1129,30 @@ Für OFF-01 und NAW-02; die Anforderungen selbst ändern sich nicht. Klärung un
 8. **Gemessen an der lokalen Supabase** (Speicher 1.103.0, 01.01.2027): Der Speicher behält auch ein halbes Stück, mit der lokalen Ablage wie mit der, die Supabase im Betrieb nutzt (S3, nachgestellt). Der Vermittler davor sammelt lokal aber erst das ganze Stück; dort geht das angefangene verloren, und eine eigene Aufnahme bis 6 MB beginnt von vorn. Wie es auf dem echten Supabase ist, ist nicht geprüft.
 9. **Datenschutzerklärung der Vereinsseite betroffen:** Angefangene Videos liegen für kurze Zeit bei Supabase; ansehen kann sie niemand. Eine feste Löschzeit ließ sich nicht belegen. Das zieht `sebivtt/scpp-homepage#151` nach.
 10. **Befunde der unabhängigen Prüfung,** drei, keiner „hoch“: Befund 1 (mittel): Meldete man sich ab, während ein Video gerade hochlud, schickte die App es noch einmal ganz von vorn, umsonst. Befund 2 (mittel): Hatte der Speicher alles, konnte die Datei aber nicht eintragen, hielt die App das Video für fertig, und es fehlte; das widersprach Nr. 4. Befund 3 (gering): Zwei Kommentare nannten die falsche Datei. Alle behoben.
+
+## 2027-01-01 Bedienung mit VoiceOver, Handschuhen und großer Schrift (#87)
+
+Klärung und Szenarien im Issue #87. Für NFA-01 und NFA-05.
+
+### Von der KI entschieden
+
+1. **44 Punkte für alles zum Antippen, auf allen Seiten gemessen,** auf 320 und 390 Punkten Breite, auch bei kleinster und großer Textgröße. Ausgenommen sind nur die Felder des Bretts. Die Namen in der Rangliste und die Links der Fußzeile sehen aus wie bisher; nur ihre Fläche ist größer.
+2. **Schalterzeilen stehen ohne weiteren Abstand untereinander,** weil ihr Rand schon zur Fläche gehört. So werden die Einstellungen nur wenig länger.
+3. **Der Fokus kehrt nur zurück, wenn er sonst nirgends stünde.** Ist inzwischen etwas anderes offen, bleibt er dort. Die Seite rollt dabei nicht.
+4. **Bei 6×6 und 7×7 liest VoiceOver die ganze Aufgabe vor.** So stand es schon in 2026-12-05 „Brett füllen (#33)“, Nr. 11; die App wich davon ab.
+5. **Die Ränder des iPhones stehen in eigenen Variablen,** damit Tests sie nachstellen können. Der Testbrowser kennt keine Aussparung.
+
+## 2027-01-01 Für Neulinge und in der Sonne (#186)
+
+Klärung und Szenarien im Issue #186. Ergänzt 2026-12-30 „Schrift in den Feldern des Bretts (#86)“ und ändert SPL-03.
+
+**Von Sebastian entschieden** (01.01.2027, Protokoll in #186): Hat bis zum Spielende niemand ein Feld erledigt, gewinnt niemand. Das gilt für Endstand, „Meine Spiele“ und die Mail nach dem Spielende. SPL-03 bekommt dazu den Satz „Hat niemand ein Feld erledigt, gibt es keinen Sieger.“.
+
+### Von der KI entschieden
+
+1. **Kurz ist eine Aufgabe, wenn sie in sichtbar größerer Schrift ganz und ohne Trennung ins Feld passt.** Das misst die App je Feld nach (`src/pages/CellText.tsx`); eine feste Zahl von Zeichen träfe es nicht, weil Wortlängen, Zeichen und Haken mitzählen. Die Buchstaben stehen dann etwas enger, wie bei kurzen Stichwörtern. Passen nicht mindestens 10 % mehr, bleibt die Schrift, wie sie war; ebenso bei Aufgaben, die schon bisher mit „…“ endeten.
+2. **Fremde Bretter bleiben, wie sie sind,** ebenso 6×6 und 7×7. Die größere Schrift gibt es auf dem eigenen Brett und vor dem Start.
+3. **„Frei“ wächst mit,** sonst stünde es als Einziges klein zwischen den großen.
+4. **Die Spielregel schiebt das Brett nach unten, bis man ein Feld hat.** Solange passt ein 5×5-Brett mit Anfragen, Gewinner und Hinweis nicht mehr ganz ins Bild; danach wieder. Ergänzt 2026-12-31 „Anfragen und Home-Bildschirm-Hinweis als Zeilen (#135)“.
+5. **Ohne Sieger kommt die Mail nach dem Spielende trotzdem,** falls es noch Fotos oder Videos zu sichern gibt.
+6. **Datenschutzerklärung der Vereinsseite nicht betroffen:** keine neuen Daten, Orte, Fristen oder Empfänger.

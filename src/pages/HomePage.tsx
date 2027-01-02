@@ -14,7 +14,7 @@ import { sortGames, summaryLine, type Game } from '../lib/gameRules';
 import { SAVED, keepOnlyGames, loadOrSaved } from '../lib/saved';
 import { ConfirmationRequests } from './ConfirmationRequests';
 import { InstallCard } from './InstallHints';
-import { Eyebrow, WorkScreen } from './Layout';
+import { SectionTitle, WorkScreen } from './Layout';
 import { NotificationQuestion } from './NotificationQuestion';
 import { ProfileButton } from './ProfilePage';
 
@@ -158,9 +158,7 @@ function NewBingos({ bingos }: { bingos: NewBingo[] }) {
   if (bingos.length === 0) return null;
   return (
     <section aria-labelledby={titleId}>
-      <Eyebrow>
-        <span id={titleId}>Neu seit deinem letzten Besuch</span>
-      </Eyebrow>
+      <SectionTitle id={titleId}>Neu seit deinem letzten Besuch</SectionTitle>
       <ul className="card news-list">
         {bingos.map((bingo) => (
           <li key={`${bingo.gameId}-${bingo.userId}`}>{bingoLine(bingo)}</li>
@@ -204,7 +202,7 @@ export function HomePage(props: Props) {
           <NewBingos bingos={state.home.visit.bingos} />
         </>
       )}
-      <Eyebrow>Meine Spiele</Eyebrow>
+      <SectionTitle>Meine Spiele</SectionTitle>
       {state.status === 'loading' && <div className="card" aria-busy="true" />}
       {state.status === 'error' && (
         <section className="card">

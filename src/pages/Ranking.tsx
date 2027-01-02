@@ -19,7 +19,7 @@ export function ResultCard({ game, standings }: { game: Game; standings: Standin
   const ended = gameStatus(game, now) === 'ended';
   const provisional = isProvisional(game, now);
   const final = ended && !provisional;
-  const line = final ? finalLine(standings) : ended ? winnerLine(standings) : firstBingoLine(standings);
+  const line = final ? finalLine(standings, game.freeCell) : ended ? winnerLine(standings) : firstBingoLine(standings);
   if (!line && !provisional) return null;
   return (
     <section className="card result">

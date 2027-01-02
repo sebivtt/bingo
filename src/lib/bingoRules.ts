@@ -19,7 +19,7 @@ export type Standing = {
   won: boolean;
 };
 
-/** Gewinner eines beendeten Spiels für „Meine Spiele“; mehrere nur bei Gleichstand nach Punkten. */
+/** Gewinner eines beendeten Spiels für „Meine Spiele“; mehrere nur bei Gleichstand nach Punkten, ohne Gewinner fehlt es. */
 export type GameWinner = { names: string[]; byPoints: boolean };
 
 /** Die vollen Reihen eines Bretts: Zeilen, Spalten, Diagonalen; das Freifeld zählt mit (S14, S15). */
@@ -64,10 +64,14 @@ export function firstBingoLine(standings: Standing[]): string | null {
 /** „Anna, Ben und Tom“. */
 const listNames = (names: string[]) => new Intl.ListFormat('de').format(names);
 
-/** Zeile im „Endstand“; ohne Bingo der Sieger nach Punkten, bei völligem Gleichstand alle auf Platz 1 (S18). */
-export function finalLine(standings: Standing[]): string {
-  const first = standings.filter((standing) => standing.place === 1).map((standing) => standing.name);
-  return winnerLine(standings) ?? `Kein Bingo – Sieger nach Punkten: ${listNames(first)}`;
+/**
+ * Zeile im „Endstand“; ohne Bingo der Sieger nach Punkten, bei völligem Gleichstand alle auf Platz 1 (S18). Hat niemand ein
+ * Feld erledigt, gewinnt niemand; das Freifeld, das bei allen mitzählt, genügt nicht (Issue 186, S188, G203).
+ */
+export function finalLine(standings: Standing[], freeCell = false): string {
+  const first = standings.filter(({ place, done }) => place === 1 && done > (freeCell ? 1 : 0)).map(({ name }) => name);
+  const byPoints = first.length > 0 ? `Sieger nach Punkten: ${listNames(first)}` : 'niemand hat ein Feld erledigt.';
+  return winnerLine(standings) ?? `Kein Bingo – ${byPoints}`;
 }
 
 /** Der Tag nach dem Spielende; an ihm endet um 12:00 Uhr deutscher Zeit die Nachfrist (SPL-05). */

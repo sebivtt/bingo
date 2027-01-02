@@ -9,7 +9,7 @@ import {
   type ListedPlayer,
 } from '../lib/players';
 import { ActionMessage, useAction } from './CardActions';
-import { Eyebrow } from './Layout';
+import { SectionTitle } from './Layout';
 
 type ListProps = {
   label: 'Mitspieler' | 'Entfernt';
@@ -49,7 +49,7 @@ function PlayerList({ label, players, action }: ListProps) {
 export function PlayersCard({ players }: { players: ListedPlayer[] }) {
   return (
     <>
-      <Eyebrow>Mitspieler</Eyebrow>
+      <SectionTitle>Mitspieler</SectionTitle>
       <section className="card">
         <PlayerList label="Mitspieler" players={players.filter((player) => !player.removed)} />
       </section>
@@ -102,7 +102,7 @@ export function ManagePlayers({ game, players, store }: ManageProps) {
 
   return (
     <>
-      <Eyebrow>Mitspieler</Eyebrow>
+      <SectionTitle>Mitspieler</SectionTitle>
       <section className="card">
         <PlayerList label="Mitspieler" players={listed} action={{ text: 'Entfernen', spoken: 'entfernen', busy, onTap: remove }} />
         {removed.length > 0 && (

@@ -3,7 +3,7 @@ import { ALL_NOTIFICATIONS, NOTIFICATION_LABELS, NOTIFICATION_MESSAGES, type Not
 import { enableNotifications, loadNotificationStep, saveSwitch, type NotificationSettings } from '../lib/notifications';
 import type { GameStore } from '../lib/gameStore';
 import { Switch } from './GameSettingsFields';
-import { Eyebrow } from './Layout';
+import { SectionTitle } from './Layout';
 import { useClosed } from './useHeldPage';
 
 /** Der Zustand dieses Geräts; sieht beim Zurückkehren neu nach, etwa aus den Einstellungen des iPhones (G57). */
@@ -72,9 +72,7 @@ export function NotificationsSection({ gameId, userId, settings, store }: Props)
 
   return (
     <section aria-labelledby={titleId}>
-      <Eyebrow>
-        <span id={titleId}>Meine Mitteilungen</span>
-      </Eyebrow>
+      <SectionTitle id={titleId}>Meine Mitteilungen</SectionTitle>
       <div className="card my-notifications">
         <p>Gilt nur für dich.</p>
         {step === 'off' && (

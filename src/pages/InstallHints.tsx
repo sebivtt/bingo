@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { dismissInstallCard, hintForThisDevice, isInstallCardDismissed, linkForSafari } from '../lib/install';
 import { Fold } from './Fold';
-import { Eyebrow } from './Layout';
+import { SectionTitle } from './Layout';
 
 const INSTALL_TITLE = 'Leg Pisten-Bingo auf deinen Home-Bildschirm';
 
@@ -61,7 +61,7 @@ export function InstallSection() {
   if (hintForThisDevice() !== 'add-to-home-screen') return null;
   return (
     <>
-      <Eyebrow>Auf den Home-Bildschirm</Eyebrow>
+      <SectionTitle>Auf den Home-Bildschirm</SectionTitle>
       <section className="card install-steps">
         <InstallSteps />
       </section>

@@ -271,7 +271,7 @@ test.describe('verboten', () => {
     const tomId = await signIn(page, 'Tom');
     await endGame(await createGameFor(tomId), 2);
     await page.reload();
-    await expect(entry(page, 'Skiurlaub 2027')).toContainText('Beendet · Sieger nach Punkten: Tom · 5×5 · Du leitest');
+    await expect(entry(page, 'Skiurlaub 2027')).toContainText('Beendet · 5×5 · Du leitest');
     await openGameSettings(page, 'Skiurlaub 2027');
     await expect(page.getByText('Titel: Skiurlaub 2027', { exact: true })).toBeVisible();
     await expect(page.getByText(/^Enddatum: \d\d\.\d\d\.\d{4}$/)).toBeVisible();

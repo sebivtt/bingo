@@ -43,6 +43,16 @@ describe('Wortlaut', () => {
     expect(reminderMail({ ...ended, byPoints: true, winners: ['Anna', 'Ben'] }).text).toContain(finalLine([standing('Anna', false), standing('Ben', false)]));
   });
 
+  it('S188 hat niemand ein Feld erledigt, sagt Mail 1 denselben Satz wie der Endstand in der App', () => {
+    const nobody: Standing = { userId: 'anna', name: 'Anna', place: 1, bingos: 0, done: 0, won: false };
+    const { text, html } = reminderMail({ ...ended, byPoints: true, winners: [] });
+    for (const mail of [text, html]) {
+      expect(mail).toContain('Kein Bingo – niemand hat ein Feld erledigt. Fotos und Videos sind noch bis 11.04.2027 da.');
+      expect(mail).toContain(finalLine([nobody], false));
+      expect(mail).not.toContain('Sieger');
+    }
+  });
+
   it('S66 Mail 2 kündigt das Löschen an', () => {
     const mail = reminderMail(deleting);
     expect(mail.subject).toBe('Noch 7 Tage: Fotos aus ‚Skiurlaub 2027‘');

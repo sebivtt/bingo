@@ -3,7 +3,7 @@ import { useQueue } from '../lib/queue';
 import { signOutQuestion } from '../lib/waitingRules';
 import { ConfirmDialog } from './ConfirmDialog';
 import { InstallSection } from './InstallHints';
-import { Eyebrow, WorkScreen } from './Layout';
+import { SectionTitle, WorkScreen } from './Layout';
 
 /** „Abmelden“; wartet noch etwas auf Netz, erst nach einer Rückfrage, denn es ginge verloren (#41, G39). */
 function SignOut({ onSignOut }: { onSignOut: () => void }) {
@@ -43,7 +43,7 @@ export function ProfilePage({ name, onChangeName, onSignOut, onBack }: Props) {
         Zurück
       </button>
       <h1>Profil</h1>
-      <Eyebrow>Dein Name</Eyebrow>
+      <SectionTitle>Dein Name</SectionTitle>
       <section className="card">
         <p className="profile-name">{name}</p>
         <button type="button" className="neutral" onClick={onChangeName}>

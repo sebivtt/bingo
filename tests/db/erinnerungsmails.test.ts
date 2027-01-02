@@ -218,6 +218,17 @@ describe('Grenzfälle', () => {
     for (const mail of mails) expect(mail.text).toContain('Kein Bingo – Sieger nach Punkten: Anna. Fotos und Videos');
   });
 
+  it('S188 ist am Ende kein Feld erledigt, obwohl es noch ein Foto gibt, nennt Mail 1 keinen Sieger und kommt trotzdem', async () => {
+    const { title, gameId } = await endedGame(2, { bingo: false });
+    await runSql('update public.board_cells set checked_at = null, arrived_at = null where game_id = $1', [gameId], { skipTriggers: true });
+    const mails = about((await sendReminders()).mails, title);
+    expect(recipients(mails)).toEqual(emails('Tom', 'Anna', 'Ben'));
+    for (const mail of mails) {
+      expect(mail.text).toContain('Kein Bingo – niemand hat ein Feld erledigt. Fotos und Videos');
+      expect(mail.text).not.toContain('Sieger');
+    }
+  });
+
   it('am letzten Tag und danach kommt keine Mail mehr; nach einem Ausfall nur noch Mail 2 mit den richtigen Tagen', async () => {
     const [late, lastDay, over] = [await endedGame(27), await endedGame(30), await endedGame(31)];
     const { mails } = await sendReminders();

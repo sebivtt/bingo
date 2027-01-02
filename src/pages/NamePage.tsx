@@ -46,6 +46,8 @@ export function NamePage({ userId, initialName, onSaved, onCancel }: Props) {
           aria-describedby={message ? 'name-message' : undefined}
           autoComplete="nickname"
           autoCapitalize="words"
+          autoCorrect="off"
+          spellCheck={false}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />

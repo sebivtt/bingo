@@ -236,6 +236,8 @@ function KeywordField({ value, onChange, message }: { value: string; onChange: (
         id="task-keyword"
         value={value}
         autoCapitalize="sentences"
+        autoCorrect="off"
+        spellCheck={false}
         enterKeyHint="done"
         aria-describedby={message ? 'task-keyword-message' : undefined}
         onChange={(event) => onChange(event.target.value)}
@@ -283,11 +285,14 @@ function TaskText({ value, onChange, message, hint }: TaskTextProps) {
         onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, ' '))}
       />
       {message && <Alert id="task-text-message">{message}</Alert>}
-      {hint && (
-        <p id="task-text-hint" className="hint">
-          {hint}
-        </p>
-      )}
+      {/* Immer da, damit die Vorlesefunktion den Hinweis ansagt, sobald er erscheint (Issue 87, D5). */}
+      <div role="status" className="hint-place">
+        {hint && (
+          <p id="task-text-hint" className="hint">
+            {hint}
+          </p>
+        )}
+      </div>
     </>
   );
 }

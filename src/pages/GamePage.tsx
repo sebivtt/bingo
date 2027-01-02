@@ -18,6 +18,7 @@ import { OtherBoardScreen, ReloadFailed, type BoardOwner } from './PlaySection';
 import { PlayersCard } from './PlayersSection';
 import { RankingCard, ResultCard } from './Ranking';
 import { SaveOwn } from './Saving';
+import { useTitleFocus } from './useReturnFocus';
 import { useStartAtTop } from './useStartAtTop';
 
 type Props = {
@@ -137,6 +138,8 @@ type CardProps = Omit<Props, 'gameId' | 'foundOver'> &
   Pick<GameView, 'partsOutdated' | 'error' | 'lateFailure'> & {
     /** Steht oben auf der Spielseite (`Notice`). */
     notice: string | null;
+    /** Die Seite hat sich nach Start oder Ende gerade neu aufgebaut. */
+    rebuilt: boolean;
     /** Eine Änderung kam zu spät, weil das Spiel inzwischen gestartet oder vorbei ist: oben sagen, was los ist (Issue 80). */
     onOutdated: (message: string) => void;
   };
@@ -174,7 +177,7 @@ function GameContent(props: CardProps & Pick<SectionsProps, 'onShowBoard'>) {
     <WorkScreen stand={SAVED.game(game.id)}>
       <div hidden={settings.isOpen}>
         <PageNav onBack={props.onBack} onSettings={settings.open} />
-        <h1>{game.title}</h1>
+        <h1 {...useTitleFocus(props.rebuilt)}>{game.title}</h1>
         {props.lateFailure && <LateFailure text={props.lateFailure} />}
         {props.notice && <Notice text={props.notice} />}
         {props.justCopied && <CopiedNotice game={game} />}
@@ -260,6 +263,7 @@ export function GamePage({ gameId, ...props }: Props) {
         // Nach Start (#6) und Ende (#7) neu aufbauen, damit alles mit dem frisch geladenen Stand erscheint und die
         // Einstellungen zugehen.
         key={screen}
+        rebuilt={screen > 0}
         game={game}
         parts={parts}
         store={store}

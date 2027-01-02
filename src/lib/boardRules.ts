@@ -160,13 +160,28 @@ export function duplicateHint(text: string, tasks: Task[], size: number, freeCel
 
 const PROOF_ORDER: ProofType[] = ['photo', 'video', 'confirmation'];
 
+/** Die Nachweise in Worten, z. B. „Foto, Video oder Bestätigung“, immer in dieser Reihenfolge; `null`, wenn keiner verlangt ist. */
+export function proofNames(types: ProofType[]): string | null {
+  const names = PROOF_ORDER.filter((type) => types.includes(type)).map((type) => PROOF_TYPE_LABELS[type]);
+  return names.length === 0 ? null : new Intl.ListFormat('de', { type: 'disjunction' }).format(names);
+}
+
 /**
  * Nachweis zum Lesen, z. B. „Nachweis: Foto oder Bestätigung“ (M6); immer in der Reihenfolge Foto, Video, Bestätigung.
  * Steht im Fenster für Mitspieler und als Vorlese-Beschriftung der Zeichen.
  */
 export function proofLabel(types: ProofType[]): string {
-  const names = PROOF_ORDER.filter((type) => types.includes(type)).map((type) => PROOF_TYPE_LABELS[type]);
-  if (names.length === 0) return 'Nachweis: keiner';
-  const last = names.pop()!;
-  return `Nachweis: ${names.length > 0 ? `${names.join(', ')} oder ${last}` : last}`;
+  return `Nachweis: ${proofNames(types) ?? 'keiner'}`;
+}
+
+/**
+ * Was die Vorlesefunktion auf einem Feld sagt, das nur das Stichwort zeigt (6×6 und 7×7): die ganze Aufgabe, z. B. „Feld 1:
+ * Mit der Gondel fahren, erledigt. Nachweis: Foto“ (Issue 87, D10). `state` beginnt mit einem Komma; `proofTypes` nur, wenn
+ * die Zeichen zu sehen sind.
+ */
+export function spokenKeywordCell(number: number, text: string, state: string, proofTypes: ProofType[]): string {
+  const sentence = `Feld ${number}: ${text}${state}`;
+  const names = proofNames(proofTypes);
+  if (names === null) return sentence;
+  return `${sentence}${/[.!?…]$/.test(sentence) ? '' : '.'} Nachweis: ${names}`;
 }

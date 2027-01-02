@@ -275,6 +275,8 @@ describe('Spielende', () => {
     const withoutBingo = await runningGame();
     await checked(withoutBingo, 'Ben', [1, 2], 60);
     const tied = await runningGame();
+    // Völliger Gleichstand mit je einem Feld; ohne ein einziges Feld gewinnt seit #186 niemand.
+    await db.query("update public.board_cells set checked_at = $2, arrived_at = $2 where game_id = $1 and row_index = 0 and column_index = 0", [tied, ago(60)]);
     const running = await runningGame();
     await checked(running, 'Anna', [1, 2, 3], 60);
     await end('Tom', withBingo);
@@ -290,6 +292,34 @@ describe('Spielende', () => {
     expect(of(withoutBingo)).toEqual([['Ben', true]]);
     expect(of(tied)).toEqual([['Tom', true], ['Anna', true], ['Ben', true], ['Carla', true]]);
     expect(of(running)).toEqual([]);
+  });
+
+  /** Wen „Meine Spiele“ für ein Spiel nennt. */
+  async function namedWinners(gameId: string) {
+    const { data, error } = await people.Carla.client.rpc('game_winners');
+    expect(error).toBeNull();
+    return (data as { game_id: string; display_name: string }[]).filter((row) => row.game_id === gameId).map((row) => row.display_name);
+  }
+
+  it('S188, G203, G204 hat niemand ein Feld erledigt, gibt es keinen Sieger, auch nicht mit Freifeld; ein Feld genügt', async () => {
+    const empty = await runningGame();
+    const onlyFreeCell = await runningGame({ free_cell: true });
+    const oneCell = await runningGame({ free_cell: true });
+    await checked(oneCell, 'Ben', [1], 60);
+    for (const gameId of [empty, onlyFreeCell, oneCell]) await endGame(gameId, 2);
+    expect(await namedWinners(empty)).toEqual([]);
+    expect(await namedWinners(onlyFreeCell)).toEqual([]);
+    expect(await namedWinners(oneCell)).toEqual(['Ben']);
+    // Die Rangliste selbst bleibt, wie sie war.
+    expect(short(await leaderboard(empty))).toEqual(['1. Tom 0/0', '1. Anna 0/0', '1. Ben 0/0', '1. Carla 0/0']);
+  });
+
+  it('G205 trifft in der Nachfrist doch noch ein Haken ein, gilt der Sieger nach Punkten', async () => {
+    const gameId = await runningGame();
+    await db.query('update public.games set ended_at = $2 where id = $1', [gameId, ago(1)]);
+    expect(await namedWinners(gameId)).toEqual([]);
+    expect((await check('Ben', gameId, 1, ago(30))).error).toBeNull();
+    expect(await namedWinners(gameId)).toEqual(['Ben']);
   });
 
   it('ein Spiel in Vorbereitung lässt sich nicht beenden', async () => {

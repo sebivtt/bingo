@@ -21,7 +21,7 @@ import { CopyGame } from './CopyGame';
 import { EndGame } from './EndGame';
 import { GameSettingsFields, type FieldMessage } from './GameSettingsFields';
 import { InviteCard } from './InviteCard';
-import { Eyebrow } from './Layout';
+import { SectionTitle } from './Layout';
 import { NotificationsSection } from './NotificationsSection';
 import { LeaveGame, ManagePlayers } from './PlayersSection';
 import { useClosed, useHeldPage } from './useHeldPage';
@@ -394,7 +394,7 @@ function SettingsForm({ game, editable, autoSave }: FormProps) {
   const { draft, typeTitle, message, change, titleDone } = autoSave;
   return (
     <>
-      <Eyebrow>Spiel</Eyebrow>
+      <SectionTitle>Spiel</SectionTitle>
       <form
         className="card"
         noValidate
