@@ -1244,5 +1244,5 @@ Für Spielende ändert sich nichts. Klärung in den Issues.
 ### Von der KI entschieden (technisch)
 
 1. **Den Namen des Erstellers sehen Mitspieler nur noch über die Regel für die Namen aller Mitspieler.** Die eigene Zugriffsregel aus 2026-12-05 „Brett füllen (#33)“, Nr. 14, entfällt: Der Ersteller ist immer Mitspieler.
-2. **`tests/db/rechte.test.ts` nennt alle Rechte an Tabellen und alle Datenbank-Funktionen samt denen, die sie ausführen dürfen.** Eine neue Tabelle oder Funktion macht den Test rot, bis dort steht, wer sie nutzen darf. Ohne Anmeldung ausführbar bleiben acht Funktionen: zwei brauchen Abläufe auf GitHub, sechs bewirken direkt aufgerufen nichts.
+2. **`tests/db/rechte.test.ts` nennt alle Rechte an Tabellen und alle Datenbank-Funktionen, die jemand über die Schnittstelle ausführen darf.** Eine neue Tabelle oder eine neue Funktion, die jemand ausführen darf, macht den Test rot, bis sie dort steht. Ohne Anmeldung ausführbar bleiben acht Funktionen: zwei brauchen Abläufe auf GitHub, sechs bewirken direkt aufgerufen nichts.
 3. **Ein Test zu einem Verbot prüft den Grund der Ablehnung** (`reason` in `tests/support/refusal.ts`), nicht nur, dass irgendein Fehler kam.

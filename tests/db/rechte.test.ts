@@ -1,6 +1,7 @@
-// Wer in der Datenbank überhaupt etwas darf: alle Rechte an Tabellen und alle Funktionen (Issues #61 und #88). Welche
-// Zeilen jemand sieht, regeln die Zugriffsregeln; die prüfen die Tests je Tabelle. Die Listen stehen absichtlich
-// ausgeschrieben da: Eine neue Tabelle oder Funktion macht den Test rot, bis entschieden ist, wer sie nutzen darf.
+// Wer in der Datenbank überhaupt etwas darf: alle Rechte an Tabellen und alle Funktionen, die jemand über die
+// Schnittstelle ausführen darf (Issues #61 und #88). Welche Zeilen jemand sieht, regeln die Zugriffsregeln; die prüfen die
+// Tests je Tabelle. Die Listen stehen absichtlich ausgeschrieben da: Eine neue Tabelle oder eine neue Funktion, die jemand
+// ausführen darf, macht den Test rot, bis das entschieden ist. Rein interne Funktionen stehen nicht darin.
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { localSupabase } from '../support/local-supabase';
