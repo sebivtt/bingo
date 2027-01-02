@@ -269,7 +269,7 @@ describe('wer das nicht darf', () => {
     const id = randomUUID();
     for (const kind of ['Haken', 'Anfrage'] as const) expect(await send(ben, { kind, gameId, id })).toBeNull();
     expect(await send(carla, { kind: 'Haken', gameId, id })).toBeNull();
-    expect(await send(carla, { kind: 'Anfrage', gameId, id })).not.toBeNull();
+    expect(await send(carla, { kind: 'Anfrage', gameId, id })).toContain('confirmation_requests_pkey');
     expect(await countedAt(gameId, 'Anfrage')).toBeNull();
   });
 });

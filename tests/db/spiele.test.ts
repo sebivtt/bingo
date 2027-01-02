@@ -17,6 +17,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { reason } from '../support/refusal';
 
 let tomId: string;
 let annaId: string;
@@ -92,44 +93,44 @@ describe('anlegen (erlaubt)', () => {
 describe('anlegen (verboten)', () => {
   it('Tom legt kein Spiel im Namen von Anna an', async () => {
     const { error } = await tom.from('games').insert({ title: 'Untergeschoben', size: 5, creator_id: annaId });
-    expect(error).not.toBeNull();
+    expect(reason(error)).toBe('42501');
   });
 
   it('Tom legt kein schon gestartetes Spiel an', async () => {
     const { error } = await tom.from('games').insert({ title: 'Schon los', size: 5, started_at: new Date().toISOString() });
-    expect(error).not.toBeNull();
+    expect(reason(error)).toBe('42501');
   });
 
   it('ohne Anmeldung legt niemand ein Spiel an', async () => {
-    const { error } = await anonymousClient().from('games').insert({ title: 'Anonym', size: 5 });
-    expect(error).not.toBeNull();
+    const { error } = await anonymousClient().from('games').insert({ title: 'Anonym', size: 5, creator_id: tomId });
+    expect(reason(error)).toBe('42501');
   });
 
   it('Tom nimmt niemanden selbst als Mitspieler auf (Einladen kommt mit #36)', async () => {
     const id = await createGameFor(tomId);
     const { error } = await tom.from('players').insert({ game_id: id, user_id: carlaId });
-    expect(error).not.toBeNull();
+    expect(reason(error)).toBe('42501');
   });
 });
 
 describe('Regeln für die Einstellungen', () => {
   it('V4 leerer Titel oder nur Leerzeichen werden abgelehnt', async () => {
-    expect((await tom.from('games').insert({ title: '', size: 5 })).error).not.toBeNull();
-    expect((await tom.from('games').insert({ title: '   ', size: 5 })).error).not.toBeNull();
+    expect(reason((await tom.from('games').insert({ title: '', size: 5 })).error)).toBe('title_length');
+    expect(reason((await tom.from('games').insert({ title: '   ', size: 5 })).error)).toBe('title_trimmed');
   });
 
   it('Größen außerhalb von 3×3 bis 7×7 werden abgelehnt', async () => {
-    expect((await tom.from('games').insert({ title: 'Zu klein', size: 2 })).error).not.toBeNull();
-    expect((await tom.from('games').insert({ title: 'Zu groß', size: 8 })).error).not.toBeNull();
+    expect(reason((await tom.from('games').insert({ title: 'Zu klein', size: 2 })).error)).toBe('size_range');
+    expect(reason((await tom.from('games').insert({ title: 'Zu groß', size: 8 })).error)).toBe('size_range');
   });
 
   it('Freifeld bei gerader Größe wird abgelehnt', async () => {
-    expect((await tom.from('games').insert({ title: 'Vier', size: 4, free_cell: true })).error).not.toBeNull();
+    expect(reason((await tom.from('games').insert({ title: 'Vier', size: 4, free_cell: true })).error)).toBe('free_cell_only_odd');
   });
 
   it('G1 von 5×5 mit Freifeld auf 4×4: geht nur zusammen mit Freifeld aus', async () => {
     const id = await tomsGame({ free_cell: true });
-    expect((await tom.from('games').update({ size: 4 }).eq('id', id)).error).not.toBeNull();
+    expect(reason((await tom.from('games').update({ size: 4 }).eq('id', id)).error)).toBe('free_cell_only_odd');
     expect((await tom.from('games').update({ size: 4, free_cell: false }).eq('id', id)).error).toBeNull();
     expect(await gameInDatabase(id)).toMatchObject({ size: 4, free_cell: false });
   });
@@ -137,7 +138,7 @@ describe('Regeln für die Einstellungen', () => {
   it('N6 unbekannter Nachweis, „Keiner“ mit „Foto“ oder gar kein Häkchen werden abgelehnt', async () => {
     for (const types of [['stempel'], ['none', 'photo'], [], ['photo', 'photo']]) {
       const { error } = await tom.from('games').insert({ title: 'X', size: 5, default_proof_types: types });
-      expect(error, JSON.stringify(types)).not.toBeNull();
+      expect(reason(error), JSON.stringify(types)).toBe('default_proof_types_valid');
     }
   });
 
@@ -150,9 +151,9 @@ describe('Regeln für die Einstellungen', () => {
     const id = await tomsGame();
     for (const days of [0, -1]) {
       const { error } = await tom.from('games').update({ ends_on: berlinDate(days) }).eq('id', id);
-      expect(error, `${days} Tage`).not.toBeNull();
+      expect(reason(error), `${days} Tage`).toBe('ends_on_not_in_future');
     }
-    expect((await tom.from('games').insert({ title: 'Gestern', size: 5, ends_on: berlinDate(-1) })).error).not.toBeNull();
+    expect(reason((await tom.from('games').insert({ title: 'Gestern', size: 5, ends_on: berlinDate(-1) })).error)).toBe('ends_on_not_in_future');
     expect((await tom.from('games').update({ ends_on: berlinDate(1) }).eq('id', id)).error).toBeNull();
   });
 });
@@ -225,7 +226,7 @@ describe('nach dem Start', () => {
       { default_proof_types: ['video', 'confirmation'] },
     ]) {
       const { error } = await tom.from('games').update(change).eq('id', id);
-      expect(error, JSON.stringify(change)).not.toBeNull();
+      expect(reason(error), JSON.stringify(change)).toBe('game_started');
     }
     expect(await gameInDatabase(id)).toEqual(before);
   });
@@ -240,8 +241,8 @@ describe('nach dem Start', () => {
   it('nach dem Ende lassen sich auch Titel und Enddatum nicht mehr ändern', async () => {
     const id = await tomsGame();
     await endGame(id);
-    expect((await tom.from('games').update({ title: 'Nachträglich' }).eq('id', id)).error).not.toBeNull();
-    expect((await tom.from('games').update({ ends_on: berlinDate(3) }).eq('id', id)).error).not.toBeNull();
+    expect(reason((await tom.from('games').update({ title: 'Nachträglich' }).eq('id', id)).error)).toBe('game_ended');
+    expect(reason((await tom.from('games').update({ ends_on: berlinDate(3) }).eq('id', id)).error)).toBe('game_ended');
     expect((await gameInDatabase(id))?.title).toBe('Skiurlaub 2027');
   });
 
@@ -300,7 +301,7 @@ describe('Fremde Carla (V2)', () => {
   it('V2 Carla tritt nicht selbst bei', async () => {
     const id = await tomsGame();
     const { error } = await carla.from('players').insert({ game_id: id, user_id: carlaId });
-    expect(error).not.toBeNull();
+    expect(reason(error)).toBe('42501');
   });
 
   it('ohne Anmeldung sieht niemand Spiele oder Mitspieler', async () => {

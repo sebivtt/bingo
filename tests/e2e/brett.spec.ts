@@ -179,6 +179,20 @@ test.describe('erlaubt', () => {
     ]);
   });
 
+  test('B4 „Abbrechen“ beim Tauschen: Der Hinweis geht weg, nichts ist getauscht, das nächste Feld öffnet sich wieder', async ({ page }) => {
+    const gameId = await openTomsGame(page, {}, [LIFT, GLÜHWEIN]);
+    const before = await tasksOf(gameId);
+    await cell(page, 1).click();
+    await dialog(page, 1).getByRole('button', { name: 'Tauschen' }).click();
+    await expect(cell(page, 1)).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    await expect(page.getByText('Tippe das Feld an, mit dem getauscht werden soll.')).toBeHidden();
+    await expect(cell(page, 1)).not.toHaveAttribute('aria-pressed');
+    await cell(page, 13).click();
+    await expect(dialog(page, 13).getByLabel('Aufgabe')).toHaveValue('Glühwein getrunken');
+    expect(await tasksOf(gameId)).toEqual(before);
+  });
+
   test('B5 volles 5×5 auf 4×4: 9 Aufgaben unter „Nicht mehr auf dem Brett“, zurück auf 5×5 zurückholen', async ({ page }) => {
     const gameId = await openTomsGame(page, {}, fullBoard(5, { keyword: false }));
     await openSettings(page);

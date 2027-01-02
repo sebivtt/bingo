@@ -6,6 +6,7 @@ import {
   canHaveFreeCell,
   checkTitle,
   editableParts,
+  firstAllowedEndDate,
   gameStatus,
   settingFacts,
   settingsLine,
@@ -97,6 +98,21 @@ describe('Enddatum und Zustand', () => {
     expect(isEndDateValid('2026-12-05', NOW)).toBe(false);
     expect(isEndDateValid('2026-12-06', NOW)).toBe(true);
     expect(isEndDateValid('2027-03-12', NOW)).toBe(true);
+  });
+
+  it('V5 der früheste erlaubte Tag für das Enddatum ist morgen nach deutscher Zeit', () => {
+    expect(firstAllowedEndDate(NOW)).toBe('2026-12-06');
+    // Kurz nach Mitternacht in Deutschland, in UTC noch der 5. Dezember; und über den Jahreswechsel.
+    expect(firstAllowedEndDate(new Date('2026-12-05T23:30:00Z'))).toBe('2026-12-07');
+    expect(firstAllowedEndDate(new Date('2026-12-31T12:00:00Z'))).toBe('2027-01-01');
+    // Was das Feld anbietet, nimmt die Prüfung an, den Tag davor nicht.
+    expect(isEndDateValid(firstAllowedEndDate(NOW), NOW)).toBe(true);
+  });
+
+  it('ein nie gestartetes Spiel bleibt in Vorbereitung, auch wenn sein Enddatum vorbei ist', () => {
+    const forgotten = game({ endsOn: '2026-12-04' });
+    expect(gameStatus(forgotten, NOW)).toBe('preparation');
+    expect(statusLabel(forgotten, NOW)).toBe('In Vorbereitung');
   });
 
   it('ein nicht gestartetes Spiel ist in Vorbereitung', () => {

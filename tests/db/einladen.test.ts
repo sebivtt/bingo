@@ -17,6 +17,7 @@ import {
   startGame,
   uniqueEmail,
 } from '../support/local-supabase';
+import { reason } from '../support/refusal';
 
 type Preview = {
   status: string;
@@ -130,8 +131,10 @@ describe('Code', () => {
     const code = await codeOf(gameId);
     await tom.from('game_invites').update({ code: 'AAAAAA' }).eq('game_id', gameId);
     expect(await codeOf(gameId)).toBe(code);
+    // Ohne den vorhandenen Code: Sonst stünde schon der doppelte Eintrag im Weg (Issue #88, F1).
+    expect((await adminClient().from('game_invites').delete().eq('game_id', gameId)).error).toBeNull();
     const inserted = await carla.from('game_invites').insert({ game_id: gameId, code: 'BBBBBB' });
-    expect(inserted.error).not.toBeNull();
+    expect(reason(inserted.error)).toBe('42501');
   });
 });
 
@@ -210,7 +213,7 @@ describe('beitreten (verboten)', () => {
     expect((await carla.from('game_invites').select('code')).data).toEqual([]);
     const { data: carlaUser } = await carla.auth.getUser();
     const inserted = await carla.from('players').insert({ game_id: gameId, user_id: carlaUser.user!.id });
-    expect(inserted.error).not.toBeNull();
+    expect(reason(inserted.error)).toBe('42501');
     expect(await playersOf(gameId)).toEqual([tomId]);
   });
 
@@ -241,9 +244,9 @@ describe('beitreten (verboten)', () => {
     const guest = anonymousClient();
     const previewed = await guest.rpc('invite_preview', { invite_code: code });
     expect(previewed.data).toBeNull();
-    expect(previewed.error).not.toBeNull();
+    expect(reason(previewed.error)).toBe('42501');
     const joined = await guest.rpc('join_game', { invite_code: code });
-    expect(joined.error).not.toBeNull();
+    expect(reason(joined.error)).toBe('42501');
     expect((await guest.from('game_invites').select('code')).data ?? []).toEqual([]);
     expect(await playersOf(gameId)).toEqual([tomId]);
   });
@@ -344,7 +347,7 @@ describe('Befunde der unabhängigen Prüfung', () => {
     expect((await hans.from('invite_attempts').select('user_id')).data ?? []).toEqual([]);
     await hans.from('invite_attempts').delete().eq('user_id', hansId);
     expect(await count()).toBe(1);
-    expect((await hans.from('invite_attempts').insert({ user_id: hansId })).error).not.toBeNull();
+    expect(reason((await hans.from('invite_attempts').insert({ user_id: hansId })).error)).toBe('42501');
   });
 
   it('Befund 8: auch der Ersteller löscht den Code seines Spiels nicht', async () => {
@@ -357,9 +360,9 @@ describe('Befunde der unabhängigen Prüfung', () => {
   it('Befund 8: die Hilfsfunktionen sind nicht direkt aufrufbar', async () => {
     const gameId = await createGameFor(tomId);
     const code = await codeOf(gameId);
-    expect((await anna.rpc('find_invite', { invite_code: code, lock: true })).error).not.toBeNull();
-    expect((await anna.rpc('invite_attempts_exceeded')).error).not.toBeNull();
-    expect((await anna.rpc('new_invite_code')).error).not.toBeNull();
+    expect(reason((await anna.rpc('find_invite', { invite_code: code, lock: true })).error)).toBe('42501');
+    expect(reason((await anna.rpc('invite_attempts_exceeded')).error)).toBe('42501');
+    expect(reason((await anna.rpc('new_invite_code')).error)).toBe('42501');
   });
 
   it('Befund 9: auch gleichzeitig abgeschickte falsche Codes zählen höchstens 10-mal', async () => {

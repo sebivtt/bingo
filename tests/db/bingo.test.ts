@@ -19,6 +19,7 @@ import {
   signedInClient,
   uniqueEmail,
 } from '../support/local-supabase';
+import { reason } from '../support/refusal';
 
 type Row = { user_id: string; display_name: string; place: number; bingos: number; done: number; won: boolean };
 
@@ -365,7 +366,7 @@ describe('verboten', () => {
     const gameId = await runningGame();
     expect((await end('Anna', gameId)).error?.message).toBe('not_allowed');
     expect((await end('Dana', gameId)).error?.message).toBe('not_allowed');
-    expect((await anonymousClient().rpc('end_game', { game: gameId })).error).not.toBeNull();
+    expect(reason((await anonymousClient().rpc('end_game', { game: gameId })).error)).toBe('42501');
     expect((await gameRow(gameId)).ended_at).toBeNull();
     expect((await check('Anna', gameId, 1)).error).toBeNull();
   });
@@ -375,7 +376,7 @@ describe('verboten', () => {
     await end('Tom', gameId);
     const before = await gameRow(gameId);
     const { client: tom } = people.Tom;
-    expect((await tom.from('games').update({ ended_at: null }).eq('id', gameId)).error).not.toBeNull();
+    expect(reason((await tom.from('games').update({ ended_at: null }).eq('id', gameId)).error)).toBe('42501');
     await tom.rpc('start_game', { game: gameId });
     expect((await end('Tom', gameId)).error).toBeNull();
     expect(await gameRow(gameId)).toEqual(before);
@@ -391,8 +392,8 @@ describe('verboten', () => {
       const { data } = await people[name].client.rpc('game_winners');
       expect((data as { game_id: string }[]).filter((row) => row.game_id === gameId)).toEqual([]);
     }
-    expect((await anonymousClient().rpc('leaderboard', { game: gameId })).error).not.toBeNull();
-    expect((await anonymousClient().rpc('game_winners')).error).not.toBeNull();
+    expect(reason((await anonymousClient().rpc('leaderboard', { game: gameId })).error)).toBe('42501');
+    expect(reason((await anonymousClient().rpc('game_winners')).error)).toBe('42501');
   });
 
   it('V25 niemand setzt Haken-Zeitpunkte oder das Ende direkt in den Tabellen', async () => {
@@ -400,9 +401,9 @@ describe('verboten', () => {
     await check('Anna', gameId, 1);
     const before = await cellRow(gameId, 'Anna', 1);
     const { client: anna, id } = people.Anna;
-    expect((await anna.from('board_cells').update({ checked_at: ago(600), arrived_at: ago(600) }).eq('user_id', id)).error).not.toBeNull();
-    expect((await people.Tom.client.from('games').update({ ended_at: ago(1) }).eq('id', gameId)).error).not.toBeNull();
-    expect((await people.Tom.client.from('games').insert({ title: 'Fertig', size: 3, ended_at: ago(1) })).error).not.toBeNull();
+    expect(reason((await anna.from('board_cells').update({ checked_at: ago(600), arrived_at: ago(600) }).eq('user_id', id)).error)).toBe('42501');
+    expect(reason((await people.Tom.client.from('games').update({ ended_at: ago(1) }).eq('id', gameId)).error)).toBe('42501');
+    expect(reason((await people.Tom.client.from('games').insert({ title: 'Fertig', size: 3, ended_at: ago(1) })).error)).toBe('42501');
     expect(await cellRow(gameId, 'Anna', 1)).toEqual(before);
     expect((await gameRow(gameId)).ended_at).toBeNull();
   });

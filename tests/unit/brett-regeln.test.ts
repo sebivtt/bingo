@@ -83,6 +83,11 @@ describe('Aufgabe und Stichwort prüfen (V9)', () => {
     });
   });
 
+  it('V9 auch im Stichwort zählt ein Emoji als ein Zeichen', () => {
+    expect(checkTask('Als Erster am Lift', '⛷️'.repeat(12), 6)).toMatchObject({ ok: true });
+    expect(checkTask('Als Erster am Lift', '⛷️'.repeat(13), 6)).toMatchObject({ ok: false, field: 'keyword' });
+  });
+
   it('ein leeres Stichwort wird als „kein Stichwort“ gespeichert', () => {
     expect(checkTask('Als Erster am Lift', '  ', 6)).toEqual({ ok: true, text: 'Als Erster am Lift', keyword: null });
   });
@@ -146,6 +151,17 @@ describe('„Nicht mehr auf dem Brett“ (B5, G5)', () => {
     expect(offBoardTasks([task(0, 0), parked], 5, false)).toEqual([parked]);
   });
 
+  it('die Liste ist nach Text sortiert, Zahlen der Größe nach', () => {
+    const texts = ['Zimtschnecke essen', 'Lift 10', 'Äpfel schälen', 'Lift 9', 'Bergkette zeichnen'];
+    expect(offBoardTasks(texts.map((text) => task(null, null, text)), 5, false).map(({ text }) => text)).toEqual([
+      'Äpfel schälen',
+      'Bergkette zeichnen',
+      'Lift 9',
+      'Lift 10',
+      'Zimtschnecke essen',
+    ]);
+  });
+
   it('B5 zurückholen geht ins erste leere Feld, nie ins Freifeld', () => {
     expect(firstEmptyCell([task(0, 0), task(0, 1)], 5, false)).toEqual({ row: 0, column: 2 });
     const allButMiddle = fullBoard(5, { freeCell: true });
@@ -201,6 +217,9 @@ describe('gleiche Aufgabe (B7)', () => {
 
   it('eine Aufgabe ohne Platz auf dem Brett hat kein Feld und gibt keinen Hinweis', () => {
     expect(duplicateHint('Glühwein getrunken', [task(null, null, 'Glühwein getrunken')], 5, false, null)).toBeNull();
+    // Außerhalb des verkleinerten Bretts und unter dem Freifeld.
+    expect(duplicateHint('Glühwein getrunken', [task(4, 4, 'Glühwein getrunken')], 4, false, null)).toBeNull();
+    expect(duplicateHint('Glühwein getrunken', [task(2, 2, 'Glühwein getrunken')], 5, true, null)).toBeNull();
   });
 });
 

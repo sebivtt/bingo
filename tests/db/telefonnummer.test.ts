@@ -5,6 +5,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { adminClient, anonymousClient, createAccount, signedInClient, uniqueEmail } from '../support/local-supabase';
 import { runSql, signInByMail } from '../support/sign-in';
+import { reason } from '../support/refusal';
 
 /** So meldet der Anmeldedienst den Fehler aus der Datenbank; eigene Ablehnungen haben 4xx. */
 const REJECTED_BY_DATABASE = 500;
@@ -66,7 +67,7 @@ describe('Niemand trägt eine Telefonnummer ein', () => {
 
   it('V88 niemand legt ein Konto mit Nummer an, auch nicht die Verwaltung', async () => {
     const signUp = await anonymousClient().auth.signUp({ phone: inventedPhone(), password: 'erfundenes-passwort' });
-    expect(signUp.error).not.toBeNull();
+    expect(reason(signUp.error)).toBe('phone_provider_disabled');
     expect(signUp.data.user).toBeNull();
 
     const byAdmin = await adminClient().auth.admin.createUser({ email: uniqueEmail('anna'), phone: inventedPhone() });

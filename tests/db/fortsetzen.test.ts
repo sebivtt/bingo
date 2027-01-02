@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addPlayer, addTasks, adminClient, anonymousClient, createAccount, createGameFor, endGame, fullBoard, localSupabase, signedInClient, startGame, uniqueEmail } from '../support/local-supabase';
+import { reason } from '../support/refusal';
 
 type Person = { id: string; client: SupabaseClient };
 type Answer = { status: number; offset: string | null; upload: string; body: string; headers: Headers };
@@ -146,8 +147,8 @@ describe('V111 an der App vorbei ein fortsetzbares Hochladen anlegen, wie in ein
 it('V112 ein halbes Video kann niemand ansehen, und es erledigt kein Feld', async () => {
   const { gameId, path } = await halfVideo();
   for (const { client } of [carla, ben, tom, dana, nobody]) {
-    expect((await client.storage.from(VIDEOS).download(path)).error).not.toBeNull();
-    expect((await client.storage.from(VIDEOS).createSignedUrl(path, 60)).error).not.toBeNull();
+    expect(reason((await client.storage.from(VIDEOS).download(path)).error)).toBe('404');
+    expect(reason((await client.storage.from(VIDEOS).createSignedUrl(path, 60)).error)).toBe('404');
   }
   expect((await add(carla, gameId, path)).error?.message).toBe('photo_missing');
   expect(await checkedAt(gameId, carla)).toBeNull();

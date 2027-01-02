@@ -20,6 +20,7 @@ import {
   untilWaiting,
 } from '../support/local-supabase';
 import { cleanupFrom, runSql } from '../support/sign-in';
+import { reason } from '../support/refusal';
 
 type Name = 'Tom' | 'Anna' | 'Ben' | 'Carla' | 'Dana';
 type Person = { client: SupabaseClient; id: string };
@@ -260,7 +261,7 @@ describe('verboten', () => {
     const gameId = await runningGame();
     for (const [cell, kind] of [[1, 'video'], [2, 'photo'], [5, 'photo'], [5, 'video']] as const) {
       const path = newPath(gameId, Anna.id, await taskId(gameId, cell), kind);
-      for (const error of await upload(Anna, path)) expect(error).not.toBeNull();
+      for (const error of await upload(Anna, path)) expect(reason(error)).toBe('403');
       expect((await register(Anna, gameId, cell, path)).error?.message).toBe(`${kind}_not_allowed`);
     }
     for (const cell of [3, 5]) expect((await tryAsk(Anna, gameId, cell)).error?.message).toBe('confirmation_not_allowed');
@@ -303,7 +304,7 @@ describe('verboten', () => {
     const own = await uploaded(Anna, gameId, 4, 'photo');
     for (const person of [Dana, Ben, Carla]) {
       for (const kind of ['photo', 'video'] as const) {
-        for (const error of await upload(person, newPath(gameId, Anna.id, task, kind))) expect(error).not.toBeNull();
+        for (const error of await upload(person, newPath(gameId, Anna.id, task, kind))) expect(reason(error)).toBe('403');
       }
       expect((await register(person, gameId, 4, own)).error?.message).toBe(person === Dana ? 'not_allowed' : 'photo_missing');
       expect((await person.client.rpc('withdraw_request', { request })).error?.message).toBe('not_allowed');

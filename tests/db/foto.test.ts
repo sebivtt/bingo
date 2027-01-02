@@ -23,6 +23,7 @@ import {
   uniqueEmail,
   untilWaiting,
 } from '../support/local-supabase';
+import { reason } from '../support/refusal';
 
 type Name = 'Tom' | 'Anna' | 'Ben' | 'Carla' | 'Dana';
 type Person = { client: SupabaseClient; id: string };
@@ -320,8 +321,8 @@ describe('wer das nicht darf', () => {
     expect((await Dana.client.storage.from(BUCKET).list(`${gameId}/${Anna.id}`)).data).toEqual([]);
     const stranger = anonymousClient();
     expect(await canOpen(stranger, path)).toBe(false);
-    expect((await stranger.rpc('game_feed', { game: gameId })).error).not.toBeNull();
-    expect((await stranger.from('evidence').select()).error).not.toBeNull();
+    expect(reason((await stranger.rpc('game_feed', { game: gameId })).error)).toBe('42501');
+    expect(reason((await stranger.from('evidence').select()).error)).toBe('42501');
     const open = await fetch(`${localSupabase().API_URL}/storage/v1/object/public/${BUCKET}/${path}`);
     expect(open.ok).toBe(false);
   });
@@ -361,8 +362,8 @@ describe('wer das nicht darf', () => {
     expect((await removePhoto(Ben, path)).error?.message).toBe('not_allowed');
     for (const person of [Ben, Anna, people.Tom]) await deleteFiles(person, [path]);
     const storage = Ben.client.storage.from(BUCKET);
-    expect((await storage.update(path, new Blob(['anderes']), { contentType: 'image/jpeg' })).error).not.toBeNull();
-    expect((await storage.move(path, newPath(gameId, Ben.id, task))).error).not.toBeNull();
+    expect(reason((await storage.update(path, new Blob(['anderes'], { type: 'image/jpeg' }), { contentType: 'image/jpeg' })).error)).toBe('403');
+    expect(reason((await storage.move(path, newPath(gameId, Ben.id, task))).error)).toBe('404');
     expect((await register(Ben, task, path)).error?.message).toBe('photo_missing');
     expect(await filesOf(gameId)).toEqual([path]);
     for (const change of [
@@ -370,7 +371,7 @@ describe('wer das nicht darf', () => {
       Ben.client.from('evidence').update({ path: null }).eq('path', path),
       Anna.client.from('evidence').insert({ game_id: gameId, user_id: Anna.id, task_id: await taskId(gameId, 2), path: 'x' }),
     ]) {
-      expect((await change).error).not.toBeNull();
+      expect(reason((await change).error)).toBe('42501');
     }
     expect(await isDone(gameId, Anna)).toBe(true);
   });
@@ -389,7 +390,7 @@ describe('wer das nicht darf', () => {
     const { Anna } = people;
     const waiting = await preparedGame();
     const early = await taskId(waiting, 1);
-    expect(await upload(Anna, newPath(waiting, Anna.id, early))).not.toBeNull();
+    expect(reason(await upload(Anna, newPath(waiting, Anna.id, early)))).toBe('403');
     expect((await register(Anna, early, newPath(waiting, Anna.id, early))).error?.message).toBe('game_not_started');
 
     const gameId = await runningGame();
@@ -399,7 +400,7 @@ describe('wer das nicht darf', () => {
     expect(await upload(Anna, late)).toBeNull();
     // Nach der Nachfrist; was in ihr noch ankommen darf, prüft nachfrist.test.ts (#41).
     await endGame(gameId, 2);
-    expect(await upload(Anna, newPath(gameId, Anna.id, task))).not.toBeNull();
+    expect(reason(await upload(Anna, newPath(gameId, Anna.id, task)))).toBe('403');
     expect((await register(Anna, task, late, { replaces: old })).error?.message).toBe('game_ended');
     expect(await evidenceFor(Anna.client, gameId)).toEqual([{ user_id: Anna.id, path: old }]);
   });
@@ -410,7 +411,7 @@ describe('wer das nicht darf', () => {
     for (const cell of [4, 5, 7]) {
       const task = await taskId(gameId, cell);
       const path = newPath(gameId, Anna.id, task);
-      expect(await upload(Anna, path)).not.toBeNull();
+      expect(reason(await upload(Anna, path))).toBe('403');
       expect((await register(Anna, task, path)).error?.message).toBe('photo_not_allowed');
     }
     expect((await Anna.client.rpc('check_cell', { task: await taskId(gameId, 1) })).error?.message).toBe('proof_required');
@@ -421,16 +422,16 @@ describe('wer das nicht darf', () => {
     const gameId = await runningGame();
     const other = await runningGame();
     const task = await taskId(gameId, 1);
-    expect(await upload(Dana, newPath(gameId, Dana.id, task))).not.toBeNull();
-    expect(await upload(Ben, newPath(gameId, Anna.id, task))).not.toBeNull();
-    expect(await upload(Ben, newPath(other, Ben.id, task))).not.toBeNull();
+    expect(reason(await upload(Dana, newPath(gameId, Dana.id, task)))).toBe('403');
+    expect(reason(await upload(Ben, newPath(gameId, Anna.id, task)))).toBe('403');
+    expect(reason(await upload(Ben, newPath(other, Ben.id, task)))).toBe('403');
     for (const path of ['foto.jpg', `${gameId}/foto.jpg`, `${gameId}/${Ben.id}/${task}/foto.jpg`, `${gameId}/${Ben.id}/${task}/../x.jpg`]) {
-      expect(await upload(Ben, path)).not.toBeNull();
+      expect(reason(await upload(Ben, path))).toBe('403');
     }
-    expect(await upload(Ben, newPath(gameId, Ben.id, task), 'text/html')).not.toBeNull();
-    expect(await upload({ client: anonymousClient(), id: '' }, newPath(gameId, Ben.id, task))).not.toBeNull();
+    expect(reason(await upload(Ben, newPath(gameId, Ben.id, task), 'text/html'))).toBe('415');
+    expect(reason(await upload({ client: anonymousClient(), id: '' }, newPath(gameId, Ben.id, task)))).toBe('403');
     // Ein Link zum späteren Hochladen gälte auch nach dem Spielende noch.
-    expect((await Ben.client.storage.from(BUCKET).createSignedUploadUrl(newPath(gameId, Ben.id, task))).error).not.toBeNull();
+    expect(reason((await Ben.client.storage.from(BUCKET).createSignedUploadUrl(newPath(gameId, Ben.id, task))).error)).toBe('403');
     expect(await filesOf(gameId)).toEqual([]);
   });
 });

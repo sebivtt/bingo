@@ -799,6 +799,55 @@ test.describe('Namenslisten bei großer Schrift (#85)', () => {
   }
 });
 
+/**
+ * Was jemand sieht, bevor das Spiel losgeht (Issue #88, F6): die Einladung ohne Anmeldung, angemeldet mit Meldung, offen und
+ * mit der Frage zum gleichen Namen, danach „… bereitet das Brett noch vor.“. Titel und Name sind so lang wie erlaubt.
+ */
+async function visitInvitation(page: Page, check: (where: string) => Promise<void>) {
+  const title = 'Skiurlaub am Arlberg mit einem recht langen Titel zum Prüfen';
+  const gameId = await createGameFor(await createAccount(uniqueEmail('lang'), ONE_WORD), { title, ends_on: '2099-03-12' });
+  const { data, error } = await adminClient().from('game_invites').select('code').eq('game_id', gameId).single();
+  if (error) throw error;
+  const invitation = `/einladung/${(data as { code: string }).code}`;
+  await page.goto(invitation);
+  await expect(page.getByText('Du wurdest zu einem Bingo eingeladen.')).toBeVisible();
+  await check('Einladung ohne Anmeldung');
+  await signIn(page, ONE_WORD);
+  await expect(page.getByRole('heading', { name: `Hallo ${ONE_WORD}`, exact: true })).toBeVisible();
+  await page.goto('/einladung/ZZZZZZ');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await check('Einladung mit Meldung');
+  await page.goto(invitation);
+  await expect(page.getByRole('button', { name: 'Beitreten' })).toBeVisible();
+  await check('Einladung');
+  // Der Hinweis auf den gleichen Namen kommt nur, wenn ihn schon ein anderer Mitspieler trägt; hier ist es der Ersteller.
+  await page.getByRole('button', { name: 'Beitreten' }).click();
+  await expect(page.getByRole('button', { name: 'So lassen' })).toBeVisible();
+  await check('Einladung bei gleichem Namen');
+  await page.getByRole('button', { name: 'So lassen' }).click();
+  await expect(page.getByText(`${ONE_WORD} bereitet das Brett noch vor.`)).toBeVisible();
+  await check('Brett in Vorbereitung');
+}
+
+test.describe('Einladung und Brett in Vorbereitung (#88)', () => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(colorScheme === 'light' ? 'hell' : 'dunkel', () => {
+      test.use({ colorScheme });
+
+      test('V1 kein Text unter der Mindest-Lesbarkeit', async ({ page }) => {
+        await visitInvitation(page, async (where) => expect(await contrastProblems(page), where).toEqual([]));
+      });
+    });
+  }
+
+  for (const viewport of [{ width: 390, height: 844 }, devices['iPhone SE'].viewport]) {
+    test(`G2 große Schrift bricht nicht aus, ${viewport.width} Punkte breit`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await visitInvitation(page, (where) => expectNothingEscapes(page, where));
+    });
+  }
+});
+
 /** Steht „Nötig sind … Aufgaben.“ neben der kleinen Brettvorschau oder darunter? */
 async function sentencePlace(page: Page) {
   const board = (await page.getByTestId('brett').boundingBox())!;
