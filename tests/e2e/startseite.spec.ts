@@ -30,3 +30,10 @@ test('App-Beschreibung und Symbole werden ausgeliefert', async ({ request }) => 
     expect(response.ok(), file).toBe(true);
   }
 });
+
+test('der Service Worker lädt für den Start ohne Netz nur, was auch ausgeliefert wird (Issue #63, G6)', async ({ request }) => {
+  const worker = await (await request.get('/sw.js')).text();
+  expect(worker).toContain('"/manifest.webmanifest"');
+  // Die Sicherheitsregeln liest nur Cloudflare; unter dieser Adresse käme die App-Seite zurück.
+  expect(worker).not.toContain('_headers');
+});
