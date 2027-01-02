@@ -22,6 +22,7 @@ import {
   untilWaiting,
   type TaskRow,
 } from '../support/local-supabase';
+import { reason } from '../support/refusal';
 
 type BoardCell = { task_id: string; row_index: number; column_index: number; checked_at: string | null };
 
@@ -182,8 +183,8 @@ describe('starten (verboten)', () => {
 
   it('Carla (nicht im Spiel) und ohne Anmeldung startet niemand', async () => {
     const gameId = await readyGame();
-    expect((await start(carla, gameId)).error).not.toBeNull();
-    expect((await start(anonymousClient(), gameId)).error).not.toBeNull();
+    expect(reason((await start(carla, gameId)).error)).toBe('not_allowed');
+    expect(reason((await start(anonymousClient(), gameId)).error)).toBe('42501');
     expect(await startedAt(gameId)).toBeNull();
   });
 
@@ -374,7 +375,7 @@ describe('gleichzeitig auf zwei Geräten (unabhängige Prüfung)', () => {
     const swapped = finish(swapping, 'select public.swap_cells($1, 0, 0, 0, 1)', [gameId]);
     await untilWaiting(swapping);
     expect(await finish(starting, 'select 1')).toBeNull();
-    expect(await swapped).not.toBeNull();
+    expect(await swapped).toBe('game_started');
     const { data } = await adminClient().from('tasks').select('text, row_index, column_index').eq('game_id', gameId);
     const placed = new Map(((data ?? []) as { text: string; row_index: number; column_index: number }[]).map(
       (row) => [row.text, `${row.row_index}/${row.column_index}`],
@@ -566,9 +567,13 @@ describe('abhaken (verboten)', () => {
     const gameId = await readyGame();
     await start(tom, gameId);
     await tom.rpc('remove_player', { game: gameId, player: benId });
-    for (const client of [carla, ben, anonymousClient()]) {
+    for (const [client, refusal] of [
+      [carla, 'not_allowed'],
+      [ben, 'not_allowed'],
+      [anonymousClient(), '42501'],
+    ] as const) {
       expect((await client.from('board_cells').select('task_id').eq('game_id', gameId)).data ?? []).toEqual([]);
-      expect((await check(client, await taskId(gameId, 'Aufgabe 7'))).error).not.toBeNull();
+      expect(reason((await check(client, await taskId(gameId, 'Aufgabe 7'))).error)).toBe(refusal);
     }
   });
 

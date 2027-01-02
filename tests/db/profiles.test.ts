@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { adminClient, anonymousClient, createAccount, signedInClient, uniqueEmail } from '../support/local-supabase';
+import { reason } from '../support/refusal';
 
 let annaId: string;
 let annaEmail: string;
@@ -63,14 +64,14 @@ describe('fremdes Konto (verboten)', () => {
     const email = uniqueEmail('emil');
     const emilId = await createAccount(email);
     const { error } = await ben.from('profiles').insert({ id: emilId, display_name: 'Gehackt' });
-    expect(error).not.toBeNull();
+    expect(reason(error)).toBe('42501');
     await ben.from('profiles').delete().eq('id', annaId);
     expect(await annasNameInDatabase()).toBe('Anna');
   });
 
   it('S8 Ben kann Annas Mail-Adresse nicht ändern', async () => {
     const { error } = await ben.schema('auth').from('users').update({ email: 'gehackt@example.org' }).eq('id', annaId);
-    expect(error).not.toBeNull();
+    expect(reason(error)).toBe('PGRST106');
     const { data } = await adminClient().auth.admin.getUserById(annaId);
     expect(data.user?.email).toBe(annaEmail);
   });
@@ -92,24 +93,31 @@ describe('fremdes Konto (verboten)', () => {
   });
 
   it('S10 ohne Anmeldung legt niemand einen Namen an', async () => {
-    const { error } = await anonymousClient().from('profiles').insert({ id: annaId, display_name: 'Gehackt' });
-    expect(error).not.toBeNull();
+    // Ein Konto ohne Namen: Bei Annas stünde schon der doppelte Eintrag im Weg (Issue #88, F1).
+    const id = await createAccount(uniqueEmail('emil'));
+    const { error } = await anonymousClient().from('profiles').insert({ id, display_name: 'Gehackt' });
+    expect(reason(error)).toBe('42501');
   });
 });
 
 describe('Regeln für den Anzeigenamen in der Datenbank', () => {
   it('lehnt einen zu kurzen Namen ab', async () => {
     const { error } = await anna.from('profiles').update({ display_name: 'A' }).eq('id', annaId);
-    expect(error).not.toBeNull();
+    expect(reason(error)).toBe('display_name_length');
   });
 
   it('lehnt Leerzeichen am Anfang oder Ende ab', async () => {
     const { error } = await anna.from('profiles').update({ display_name: ' Anna ' }).eq('id', annaId);
-    expect(error).not.toBeNull();
+    expect(reason(error)).toBe('display_name_trimmed');
   });
 
   it('erlaubt Emojis und gleiche Namen', async () => {
-    const { error } = await ben.from('profiles').update({ display_name: 'Anna ⛷️' }).eq('id', (await ben.auth.getUser()).data.user?.id ?? '');
-    expect(error).toBeNull();
+    const { data } = await ben.auth.getUser();
+    for (const name of ['Anna ⛷️', 'Anna']) {
+      const changed = await ben.from('profiles').update({ display_name: name }).eq('id', data.user!.id).select('display_name');
+      expect(changed.error, name).toBeNull();
+      expect(changed.data).toEqual([{ display_name: name }]);
+    }
+    expect(await annasNameInDatabase()).toBe('Anna');
   });
 });

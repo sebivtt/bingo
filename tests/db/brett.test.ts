@@ -21,6 +21,7 @@ import {
   untilWaiting,
 } from '../support/local-supabase';
 import { cleanupFrom, runSql } from '../support/sign-in';
+import { reason } from '../support/refusal';
 
 let tomId: string;
 let annaId: string;
@@ -194,36 +195,44 @@ describe('Regeln für ein Feld', () => {
     const id = await tomsGame();
     await addTasks(id, [LIFT]);
     const { error } = await tom.from('tasks').insert({ game_id: id, ...GLÜHWEIN, row_index: 0, column_index: 0 });
-    expect(error).not.toBeNull();
+    expect(reason(error)).toBe('one_task_per_cell');
   });
 
   it('keine Aufgabe auf dem Freifeld oder außerhalb des Bretts', async () => {
     const id = await tomsGame({ free_cell: true });
-    for (const [row, column] of [
-      [2, 2],
-      [5, 0],
-      [0, 5],
-      [-1, 0],
+    for (const [row, column, rule] of [
+      [2, 2, 'cell_not_on_board'],
+      [5, 0, 'cell_not_on_board'],
+      [0, 5, 'cell_not_on_board'],
+      [-1, 0, 'position_range'],
     ] as const) {
       const { error } = await tom.from('tasks').insert({ game_id: id, ...LIFT, row_index: row, column_index: column });
-      expect(error, `${row}/${column}`).not.toBeNull();
+      expect(reason(error), `${row}/${column}`).toBe(rule);
     }
-    expect((await swap(tom, id, [0, 0], [2, 2])).error).not.toBeNull();
+    // Mit einer Aufgabe auf Feld 1: Auf einem leeren Brett scheiterte schon das Tauschen zweier leerer Felder (Issue #88, F1).
+    await addTasks(id, [LIFT]);
+    expect(reason((await swap(tom, id, [0, 0], [2, 2])).error)).toBe('cell_not_on_board');
   });
 
   it('V9 Aufgabe und Stichwort haben eine Höchstlänge, auch über die Datenbank', async () => {
     const id = await tomsGame({ size: 6 });
     // Die genaue Grenze (120 und 12 Zeichen, ein Emoji zählt als eines) prüft die App; die Datenbank hält grob dagegen.
-    expect((await tom.from('tasks').insert({ game_id: id, ...LIFT, text: 'x'.repeat(481) })).error).not.toBeNull();
-    expect((await tom.from('tasks').insert({ game_id: id, ...LIFT, keyword: 'x'.repeat(49) })).error).not.toBeNull();
+    expect(reason((await tom.from('tasks').insert({ game_id: id, ...LIFT, text: 'x'.repeat(481) })).error)).toBe('text_length');
+    expect(reason((await tom.from('tasks').insert({ game_id: id, ...LIFT, keyword: 'x'.repeat(49) })).error)).toBe('keyword_length');
     expect(await tasksInDatabase(id)).toEqual([]);
   });
 
   it('leere Aufgabe, leeres Stichwort oder Leerzeichen am Rand werden abgelehnt', async () => {
     const id = await tomsGame({ size: 6 });
-    for (const change of [{ text: '' }, { text: '   ' }, { text: ' Lift' }, { keyword: '' }, { keyword: 'Lift ' }]) {
+    for (const [change, rule] of [
+      [{ text: '' }, 'text_length'],
+      [{ text: '   ' }, 'text_trimmed'],
+      [{ text: ' Lift' }, 'text_trimmed'],
+      [{ keyword: '' }, 'keyword_length'],
+      [{ keyword: 'Lift ' }, 'keyword_trimmed'],
+    ] as const) {
       const { error } = await tom.from('tasks').insert({ game_id: id, ...LIFT, ...change });
-      expect(error, JSON.stringify(change)).not.toBeNull();
+      expect(reason(error), JSON.stringify(change)).toBe(rule);
     }
   });
 
@@ -231,10 +240,10 @@ describe('Regeln für ein Feld', () => {
     const id = await tomsGame();
     for (const types of [['none', 'photo'], [], ['stempel'], ['photo', 'photo']]) {
       const { error } = await tom.from('tasks').insert({ game_id: id, ...LIFT, proof_types: types });
-      expect(error, JSON.stringify(types)).not.toBeNull();
+      expect(reason(error), JSON.stringify(types)).toBe('proof_types_valid');
     }
     await addTasks(id, [LIFT]);
-    expect((await tom.from('tasks').update({ proof_types: ['none', 'photo'] }).eq('game_id', id)).error).not.toBeNull();
+    expect(reason((await tom.from('tasks').update({ proof_types: ['none', 'photo'] }).eq('game_id', id)).error)).toBe('proof_types_valid');
     expect((await taskAt(id, 0, 0))?.proof_types).toEqual(['confirmation']);
   });
 });
@@ -255,12 +264,12 @@ describe('nach dem Start', () => {
     await addTasks(id, [LIFT, GLÜHWEIN]);
     await startGame(id);
     const before = await tasksInDatabase(id);
-    expect((await swap(tom, id, [0, 0], [2, 2])).error).not.toBeNull();
+    expect(reason((await swap(tom, id, [0, 0], [2, 2])).error)).toBe('game_started');
     await tom.from('tasks').delete().eq('game_id', id);
-    expect((await tom.from('tasks').insert({ game_id: id, ...LIFT, row_index: 4, column_index: 4 })).error).not.toBeNull();
-    expect((await tom.from('tasks').update({ row_index: 4 }).eq('game_id', id)).error).not.toBeNull();
-    expect((await tom.from('tasks').update({ row_index: null, column_index: null }).eq('game_id', id)).error).not.toBeNull();
-    expect((await tom.from('tasks').update({ proof_types: ['photo'] }).eq('game_id', id)).error).not.toBeNull();
+    expect(reason((await tom.from('tasks').insert({ game_id: id, ...LIFT, row_index: 4, column_index: 4 })).error)).toBe('game_started');
+    expect(reason((await tom.from('tasks').update({ row_index: 4 }).eq('game_id', id)).error)).toBe('game_started');
+    expect(reason((await tom.from('tasks').update({ row_index: null, column_index: null }).eq('game_id', id)).error)).toBe('game_started');
+    expect(reason((await tom.from('tasks').update({ proof_types: ['photo'] }).eq('game_id', id)).error)).toBe('game_started');
     expect(await tasksInDatabase(id)).toEqual(before);
   });
 
@@ -268,7 +277,7 @@ describe('nach dem Start', () => {
     const id = await tomsGame();
     await addTasks(id, [LIFT]);
     await startGame(id);
-    expect((await tom.from('tasks').update({ text: '' }).eq('game_id', id)).error).not.toBeNull();
+    expect(reason((await tom.from('tasks').update({ text: '' }).eq('game_id', id)).error)).toBe('text_length');
     expect((await taskAt(id, 0, 0))?.text).toBe(LIFT.text);
   });
 
@@ -276,7 +285,7 @@ describe('nach dem Start', () => {
     const id = await tomsGame({ size: 6 });
     await addTasks(id, [LIFT]);
     await startGame(id);
-    expect((await tom.from('tasks').update({ keyword: null }).eq('game_id', id)).error).not.toBeNull();
+    expect(reason((await tom.from('tasks').update({ keyword: null }).eq('game_id', id)).error)).toBe('game_started');
     expect((await taskAt(id, 0, 0))?.keyword).toBe('Lift');
     expect((await tom.from('tasks').update({ keyword: 'Erster' }).eq('game_id', id)).error).toBeNull();
   });
@@ -285,7 +294,7 @@ describe('nach dem Start', () => {
     const id = await tomsGame();
     await addTasks(id, [LIFT]);
     await endGame(id);
-    expect((await tom.from('tasks').update({ text: 'Nachträglich' }).eq('game_id', id)).error).not.toBeNull();
+    expect(reason((await tom.from('tasks').update({ text: 'Nachträglich' }).eq('game_id', id)).error)).toBe('game_ended');
     expect((await taskAt(id, 0, 0))?.text).toBe(LIFT.text);
   });
 });
@@ -317,9 +326,10 @@ describe('Mitspielerin Anna', () => {
     const before = await tasksInDatabase(id);
     await anna.from('tasks').update({ text: 'Annas Aufgabe', proof_types: ['photo'] }).eq('game_id', id);
     await anna.from('tasks').delete().eq('game_id', id);
-    expect((await anna.from('tasks').insert({ game_id: id, ...LIFT, row_index: 4, column_index: 4 })).error).not.toBeNull();
-    expect((await swap(anna, id, [0, 0], [2, 2])).error).not.toBeNull();
-    expect((await swap(anna, id, [0, 0], [4, 4])).error).not.toBeNull();
+    expect(reason((await anna.from('tasks').insert({ game_id: id, ...LIFT, row_index: 4, column_index: 4 })).error)).toBe('42501');
+    // Zum Ändern sind ihr die Felder verborgen, deshalb meldet die Datenbank sie als leer.
+    expect(reason((await swap(anna, id, [0, 0], [2, 2])).error)).toBe('cells_empty');
+    expect(reason((await swap(anna, id, [0, 0], [4, 4])).error)).toBe('cells_empty');
     expect(await tasksInDatabase(id)).toEqual(before);
   });
 
@@ -345,8 +355,8 @@ describe('Fremde Carla (V7)', () => {
     const before = await tasksInDatabase(id);
     await carla.from('tasks').update({ text: 'Carlas Aufgabe' }).eq('game_id', id);
     await carla.from('tasks').delete().eq('game_id', id);
-    expect((await carla.from('tasks').insert({ game_id: id, ...LIFT, row_index: 1, column_index: 1 })).error).not.toBeNull();
-    expect((await swap(carla, id, [0, 0], [1, 1])).error).not.toBeNull();
+    expect(reason((await carla.from('tasks').insert({ game_id: id, ...LIFT, row_index: 1, column_index: 1 })).error)).toBe('42501');
+    expect(reason((await swap(carla, id, [0, 0], [1, 1])).error)).toBe('cells_empty');
     expect(await tasksInDatabase(id)).toEqual(before);
   });
 
@@ -365,7 +375,7 @@ describe('Fremde Carla (V7)', () => {
     await addTasks(id, [LIFT]);
     const visitor = anonymousClient();
     expect((await visitor.from('tasks').select('*')).data ?? []).toEqual([]);
-    expect((await visitor.from('tasks').insert({ game_id: id, ...LIFT, row_index: 1 })).error).not.toBeNull();
+    expect(reason((await visitor.from('tasks').insert({ game_id: id, ...LIFT, row_index: 1 })).error)).toBe('42501');
   });
 });
 
@@ -521,7 +531,7 @@ describe('Rechte in der Datenbank selbst', () => {
     const id = await tomsGame();
     const other = await tomsGame();
     await addTasks(id, [LIFT]);
-    expect((await tom.from('tasks').update({ game_id: other }).eq('game_id', id)).error).not.toBeNull();
+    expect(reason((await tom.from('tasks').update({ game_id: other }).eq('game_id', id)).error)).toBe('42501');
     expect(await tasksInDatabase(id)).toHaveLength(1);
   });
 });

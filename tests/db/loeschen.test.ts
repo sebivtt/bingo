@@ -22,6 +22,7 @@ import {
   uniqueEmail,
 } from '../support/local-supabase';
 import { runSql } from '../support/sign-in';
+import { reason } from '../support/refusal';
 
 type Name = 'Tom' | 'Anna' | 'Ben' | 'Dana';
 type Person = { client: SupabaseClient; id: string };
@@ -192,7 +193,7 @@ describe('verboten', () => {
           expect((await person.client.from('evidence').update(change).eq('game_id', gameId)).error?.code).toBe('42501');
         }
       }
-      expect(await upload(Anna, 'evidence', photo.replace(/[^/]+$/, `${randomUUID()}.jpg`), 'image/jpeg')).not.toBeNull();
+      expect(reason(await upload(Anna, 'evidence', photo.replace(/[^/]+$/, `${randomUUID()}.jpg`), 'image/jpeg'))).toBe('403');
     };
     await attempts();
     expect(deleteExpired()).toMatchObject({ exitCode: 0 });

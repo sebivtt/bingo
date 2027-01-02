@@ -12,12 +12,14 @@ import {
   createAccount,
   createGameFor,
   endGame,
+  fullBoard,
   localSupabase,
   signedInClient,
   startGame,
   uniqueEmail,
   untilBlocked,
 } from '../support/local-supabase';
+import { reason } from '../support/refusal';
 
 type Listed = { user_id: string; display_name: string; removed: boolean };
 
@@ -161,6 +163,26 @@ describe('austreten (erlaubt)', () => {
     const { data } = await anna.rpc('join_game', { invite_code: await codeOf(gameId) });
     expect(data).toEqual({ status: 'joined', game_id: gameId });
   });
+
+  it('M5 nach dem Austreten sieht Anna nichts mehr vom Spiel: Aufgaben, Bretter, Mitspieler, Namen', async () => {
+    // Eigene Konten, weil Tom und Anna in anderen Tests noch gemeinsame Spiele haben.
+    const [{ id: creatorId }, { client: leaver, id: leaverId }] = [await account('Tom'), await account('Anna')];
+    const gameId = await createGameFor(creatorId, { size: 3 });
+    await addPlayer(gameId, leaverId);
+    await addTasks(gameId, fullBoard(3));
+    await startGame(gameId);
+    const seen = async () => ({
+      games: (await leaver.from('games').select('id')).data?.length,
+      tasks: (await leaver.from('tasks').select('id')).data?.length,
+      cells: (await leaver.from('board_cells').select('task_id')).data?.length,
+      players: (await leaver.from('players').select('user_id')).data?.length,
+      listed: (await listed(leaver, gameId)).length,
+      creatorName: (await leaver.from('profiles').select('display_name').eq('id', creatorId)).data,
+    });
+    expect(await seen()).toEqual({ games: 1, tasks: 9, cells: 18, players: 2, listed: 2, creatorName: [{ display_name: 'Tom' }] });
+    expect((await rpc(leaver, 'leave_game', { game: gameId })).error).toBeNull();
+    expect(await seen()).toEqual({ games: 0, tasks: 0, cells: 0, players: 0, listed: 0, creatorName: [] });
+  });
 });
 
 describe('verboten', () => {
@@ -170,7 +192,7 @@ describe('verboten', () => {
     const code = await codeOf(gameId);
     expect((await ben.rpc('invite_preview', { invite_code: code })).data).toEqual({ status: 'removed' });
     expect((await ben.rpc('join_game', { invite_code: code })).data).toEqual({ status: 'removed' });
-    expect((await ben.from('players').insert({ game_id: gameId, user_id: benId })).error).not.toBeNull();
+    expect(reason((await ben.from('players').insert({ game_id: gameId, user_id: benId })).error)).toBe('42501');
     expect(await playersOf(gameId)).not.toContain(benId);
   });
 
@@ -184,14 +206,14 @@ describe('verboten', () => {
   it('V8 Anna kann niemanden entfernen, wieder zulassen oder den Link erneuern, auch nicht direkt', async () => {
     const gameId = await gameWithAnnaAndBen();
     const oldCode = await codeOf(gameId);
-    expect((await rpc(anna, 'remove_player', { game: gameId, player: benId })).error).not.toBeNull();
-    expect((await rpc(anna, 'renew_invite', { game: gameId })).error).not.toBeNull();
+    expect(reason((await rpc(anna, 'remove_player', { game: gameId, player: benId })).error)).toBe('not_allowed');
+    expect(reason((await rpc(anna, 'renew_invite', { game: gameId })).error)).toBe('not_allowed');
     await rpc(tom, 'remove_player', { game: gameId, player: benId });
-    expect((await rpc(anna, 'readmit_player', { game: gameId, player: benId })).error).not.toBeNull();
+    expect(reason((await rpc(anna, 'readmit_player', { game: gameId, player: benId })).error)).toBe('not_allowed');
     // Direkt an den Tabellen vorbei an den Funktionen: weder löschen noch eintragen.
     await anna.from('players').delete().eq('game_id', gameId).eq('user_id', tomId);
     await anna.from('removed_players').delete().eq('game_id', gameId);
-    expect((await anna.from('removed_players').insert({ game_id: gameId, user_id: tomId })).error).not.toBeNull();
+    expect(reason((await anna.from('removed_players').insert({ game_id: gameId, user_id: tomId })).error)).toBe('42501');
     expect((await anna.from('removed_players').select('user_id').eq('game_id', gameId)).data).toEqual([]);
     expect(await playersOf(gameId)).toEqual([annaId, tomId].sort());
     expect(await removedOf(gameId)).toEqual([benId]);
@@ -200,9 +222,9 @@ describe('verboten', () => {
 
   it('V8 Fremde (Carla) können weder entfernen, wieder zulassen noch erneuern', async () => {
     const gameId = await gameWithAnnaAndBen();
-    expect((await rpc(carla, 'remove_player', { game: gameId, player: benId })).error).not.toBeNull();
-    expect((await rpc(carla, 'renew_invite', { game: gameId })).error).not.toBeNull();
-    expect((await rpc(carla, 'leave_game', { game: gameId })).error).not.toBeNull();
+    expect(reason((await rpc(carla, 'remove_player', { game: gameId, player: benId })).error)).toBe('not_allowed');
+    expect(reason((await rpc(carla, 'renew_invite', { game: gameId })).error)).toBe('not_allowed');
+    expect(reason((await rpc(carla, 'leave_game', { game: gameId })).error)).toBe('not_allowed');
     expect(await playersOf(gameId)).toEqual([annaId, benId, tomId].sort());
     // Gegenprobe: Tom darf es.
     expect((await rpc(tom, 'remove_player', { game: gameId, player: benId })).error).toBeNull();
@@ -210,8 +232,8 @@ describe('verboten', () => {
 
   it('V9 Tom kann sich nicht selbst entfernen und nicht austreten', async () => {
     const gameId = await gameWithAnnaAndBen();
-    expect((await rpc(tom, 'remove_player', { game: gameId, player: tomId })).error).not.toBeNull();
-    expect((await rpc(tom, 'leave_game', { game: gameId })).error).not.toBeNull();
+    expect(reason((await rpc(tom, 'remove_player', { game: gameId, player: tomId })).error)).toBe('creator_stays');
+    expect(reason((await rpc(tom, 'leave_game', { game: gameId })).error)).toBe('creator_stays');
     expect(await playersOf(gameId)).toContain(tomId);
     expect(await removedOf(gameId)).toEqual([]);
     // Gegenprobe: Anna darf austreten.
@@ -221,7 +243,7 @@ describe('verboten', () => {
   it('Tom kann niemanden auf „Entfernt“ setzen, der gar nicht mitspielt (sonst sähe er fremde Namen)', async () => {
     const gameId = await gameWithAnnaAndBen();
     const stranger = await account('Gerd');
-    expect((await rpc(tom, 'remove_player', { game: gameId, player: stranger.id })).error).not.toBeNull();
+    expect(reason((await rpc(tom, 'remove_player', { game: gameId, player: stranger.id })).error)).toBe('not_a_player');
     expect(await removedOf(gameId)).toEqual([]);
     expect((await tom.from('profiles').select('display_name').eq('id', stranger.id)).data).toEqual([]);
     // Gegenprobe: Ben, der mitspielt, kann er entfernen.
@@ -256,6 +278,27 @@ describe('verboten', () => {
 });
 
 describe('Grenzfälle', () => {
+  it('ein gelöschtes Konto nimmt seine Einträge unter „Entfernt“ und seine Fehlversuche mit Codes mit', async () => {
+    const people = [await account('Dora'), await account('Emil')] as const;
+    const gameId = await createGameFor(tomId);
+    for (const person of people) {
+      await addPlayer(gameId, person.id);
+      expect((await rpc(tom, 'remove_player', { game: gameId, player: person.id })).error).toBeNull();
+      expect((await person.client.rpc('invite_preview', { invite_code: 'ZZZZZZ' })).data).toEqual({ status: 'invalid' });
+    }
+    const [dora, emil] = people.map((person) => person.id) as [string, string];
+    const attempts = async () => {
+      const { data } = await adminClient().from('invite_attempts').select('user_id').in('user_id', [dora, emil]);
+      return ((data ?? []) as { user_id: string }[]).map((row) => row.user_id).sort();
+    };
+    expect((await removedOf(gameId)).sort()).toEqual([dora, emil].sort());
+    expect(await attempts()).toEqual([dora, emil].sort());
+    expect((await adminClient().auth.admin.deleteUser(dora)).error).toBeNull();
+    // Emils Einträge bleiben.
+    expect(await removedOf(gameId)).toEqual([emil]);
+    expect(await attempts()).toEqual([emil]);
+  });
+
   // Dasselbe, während Ben gerade etwas bestätigt, prüft bestaetigung.test.ts (#8).
   it('G4 Tom entfernt Ben, während Ben gleichzeitig „Beitreten“ tippt: danach ist Ben nicht im Spiel', async () => {
     const gameId = await gameWithAnnaAndBen();

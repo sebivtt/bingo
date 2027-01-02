@@ -1236,3 +1236,13 @@ In `docs/anforderungen.md` ändern sich zwei Sätze (ANM-02, Glossar „Gewinner
 2. **Glossar „Gewinner“:** Sieger nach Punkten nur, „falls jemand ein Feld erledigt hat“, passend zu SPL-03 („Ja, passt“, #65).
 3. **ANM-02:** „Die Mail-Adresse sieht kein Mitspieler, nur der Betreiber.“ („Ja“, #193)
 4. **Der Link „Datenschutz“ führt noch vor dem Urlaub direkt zum Abschnitt „Bingo“** („ja“, #195).
+
+## 2027-01-02 Rechte in der Datenbank und Tests aufgeräumt (#61, #88)
+
+Für Spielende ändert sich nichts. Klärung in den Issues.
+
+### Von der KI entschieden (technisch)
+
+1. **Den Namen des Erstellers sehen Mitspieler nur noch über die Regel für die Namen aller Mitspieler.** Die eigene Zugriffsregel aus 2026-12-05 „Brett füllen (#33)“, Nr. 14, entfällt: Der Ersteller ist immer Mitspieler.
+2. **`tests/db/rechte.test.ts` nennt alle Rechte an Tabellen und alle Datenbank-Funktionen, die jemand über die Schnittstelle ausführen darf.** Eine neue Tabelle oder eine neue Funktion, die jemand ausführen darf, macht den Test rot, bis sie dort steht. Ohne Anmeldung ausführbar bleiben acht Funktionen: zwei brauchen Abläufe auf GitHub, sechs bewirken direkt aufgerufen nichts.
+3. **Ein Test zu einem Verbot prüft den Grund der Ablehnung** (`reason` in `tests/support/refusal.ts`), nicht nur, dass irgendein Fehler kam.

@@ -54,6 +54,11 @@ describe('Vorschau je Pull Request', () => {
   it('lädt die App nur als Vorschau mit fester Adresse je Pull Request hoch, ohne sie zu veröffentlichen', () => {
     expect(withoutComments(preview())).toContain('--preview-alias pr-${{ github.event.pull_request.number }}');
     expect(withoutComments(preview())).not.toMatch(/wrangler deploy|command: deploy/);
+    // Auch nicht auf einem anderen Weg, z. B. `versions deploy` (Issue #88, G2).
+    expect(withoutComments(preview())).not.toMatch(/\bdeploy\b/);
+    expect(withoutComments(preview()).match(/^\s+command: .*$/gm)?.map((line) => line.trim())).toEqual([
+      'command: versions upload --preview-alias pr-${{ github.event.pull_request.number }}',
+    ]);
   });
 
   it('bestätigt die Übertragung in die Testdatenbank selbst, weil auf GitHub niemand nachgefragt werden kann', () => {
@@ -115,6 +120,11 @@ describe('Veröffentlichen nach dem Übernehmen in main', () => {
     // Jeder Schritt nach der Prüfung, der etwas ändert, hängt an ihrem Ergebnis.
     const guarded = text.split('steps.current.outputs.latest').length - 1;
     expect(guarded, 'Datenbank, Bauen und Veröffentlichen sind an die Prüfung gebunden').toBeGreaterThanOrEqual(3);
+    // Nicht nur gezählt (Issue #88, G2): Nach der Prüfung darf allein das Einrichten von Node ohne sie laufen.
+    const steps = text.slice(text.indexOf(`- name: ${GUARD_NAME}`)).split(/^ {6}- /m).slice(1);
+    const unguarded = steps.filter((step) => !/^ {8}if: steps\.current\.outputs\.latest == 'true'$/m.test(step));
+    expect(unguarded.map((step) => step.split('\n')[0])).toEqual(['uses: actions/setup-node@v7']);
+    expect(steps.map((step) => step.split('\n')[0])).toContain('name: App veröffentlichen');
   });
 
   it('veröffentlicht nie zwei Fassungen gleichzeitig', () => {

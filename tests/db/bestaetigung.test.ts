@@ -20,6 +20,7 @@ import {
   uniqueEmail,
   untilBlocked,
 } from '../support/local-supabase';
+import { reason } from '../support/refusal';
 
 type Name = 'Tom' | 'Anna' | 'Ben' | 'Carla' | 'Dana';
 type Person = { client: SupabaseClient; id: string };
@@ -465,8 +466,8 @@ describe('verboten', () => {
       expect((await tryAsk(person, gameId)).error?.message).toBe('not_allowed');
     }
     const anonymous = { client: anonymousClient(), id: '' };
-    expect((await anonymous.client.rpc('open_requests')).error).not.toBeNull();
-    expect((await confirm(anonymous, request)).error).not.toBeNull();
+    expect(reason((await anonymous.client.rpc('open_requests')).error)).toBe('42501');
+    expect(reason((await confirm(anonymous, request)).error)).toBe('42501');
     expect(await openFor(people.Carla, gameId)).toHaveLength(1);
   });
 
@@ -526,7 +527,7 @@ describe('verboten', () => {
       const answer = await confirm(person, request);
       expect(answer.error).toMatchObject({ message: 'already_rejected', details: 'Ben' });
       expect(JSON.stringify(answer)).not.toContain('geheim');
-      expect((await person.client.from('confirmation_requests').select('*')).error).not.toBeNull();
+      expect(reason((await person.client.from('confirmation_requests').select('*')).error)).toBe('42501');
     }
     expect((await onBoard(people.Anna, gameId))[0]?.reason).toBe('streng geheim');
   });
@@ -717,7 +718,7 @@ describe('Grenzfälle', () => {
   it('G18 die Datenbank hält sehr lange Gründe ab, falls jemand die App umgeht', async () => {
     const gameId = await runningGame();
     const request = await ask(people.Anna, gameId);
-    expect((await reject(people.Ben, request, 'x'.repeat(5000))).error).not.toBeNull();
+    expect(reason((await reject(people.Ben, request, 'x'.repeat(5000))).error)).toBe('reason_only_when_rejected');
     expect(await openFor(people.Carla, gameId)).toHaveLength(1);
   });
 
@@ -828,8 +829,8 @@ describe('Neu seit deinem letzten Besuch', () => {
     const before = await stored();
     expect(before).toHaveLength(1);
     for (const person of [own.Ben, own.Tom]) {
-      expect((await person.client.from('last_visits').select('*')).error).not.toBeNull();
-      expect((await person.client.from('last_visits').upsert({ user_id: own.Anna.id, visited_at: ago(0) })).error).not.toBeNull();
+      expect(reason((await person.client.from('last_visits').select('*')).error)).toBe('42501');
+      expect(reason((await person.client.from('last_visits').upsert({ user_id: own.Anna.id, visited_at: ago(0) })).error)).toBe('42501');
       await mark(person, ago(0));
     }
     expect(await stored()).toEqual(before);
@@ -837,7 +838,7 @@ describe('Neu seit deinem letzten Besuch', () => {
     expect(await stored()).toEqual(before);
     await mark(own.Anna, ago(-600));
     expect((await stored())[0]!.visited_at.getTime()).toBeLessThan(Date.now() + 5000);
-    expect((await anonymousClient().rpc('mark_visit', { seen_until: ago(0) })).error).not.toBeNull();
+    expect(reason((await anonymousClient().rpc('mark_visit', { seen_until: ago(0) })).error)).toBe('42501');
   });
 
   it('S31 mit Annas Konto ist auch der Zeitpunkt ihres letzten Besuchs weg', async () => {

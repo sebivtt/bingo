@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { addPlayer, addTasks, adminClient, anonymousClient, createAccount, createGameFor, fullBoard, localSupabase, signedInClient, uniqueEmail } from '../support/local-supabase';
 import setUpNotificationKey, { PUBLIC_KEY } from '../support/notification-key';
 import { fakePhone, readPass, sendNotifications } from '../support/push';
+import { reason } from '../support/refusal';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -118,7 +119,7 @@ describe('Abmelden', () => {
     const token = (await people.Anna.client.auth.getSession()).data.session!.access_token;
     await people.Anna.client.auth.signOut({ scope: 'local' });
     const old = createClient(API_URL, PUBLISHABLE_KEY, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
-    expect(await people.Anna.phone.register(old)).not.toBeNull();
+    expect(reason(await people.Anna.phone.register(old))).toBe('push_devices_session_id_fkey');
     expect(await devices(people.Anna.id)).toEqual([]);
   });
 
@@ -180,7 +181,7 @@ describe('was niemand darf', () => {
     }
     // Auch nicht, indem jemand seine eigene Zeile auf Anna umschreibt.
     expect((await setStart(people.Ben.client, people.Ben.id, true)).error).toBeNull();
-    expect((await people.Ben.client.from('notification_settings').update({ user_id: people.Anna.id }).eq('user_id', people.Ben.id)).error).not.toBeNull();
+    expect(reason((await people.Ben.client.from('notification_settings').update({ user_id: people.Anna.id }).eq('user_id', people.Ben.id)).error)).toBe('42501');
     expect((await anonymousClient().from('notification_settings').select('*')).error?.code).toBe('42501');
     expect((await people.Anna.client.rpc('my_notifications', { game: gameId })).data).toEqual([{ public_key: PUBLIC_KEY, ...ALL_ON, on_start: false }]);
   });
