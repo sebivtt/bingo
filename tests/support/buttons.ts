@@ -20,7 +20,7 @@ const NEUTRAL = [
   'Als Vorlage kopieren', 'Andere Mail-Adresse', 'Anfrage zurückziehen', 'Aufgabe korrigieren', 'Aus Mediathek wählen', 'Doch nicht erledigt',
   'Einstellungen', 'Enddatum entfernen', 'Foto ersetzen', 'Foto entfernen', 'Foto löschen', 'Kamera wechseln', 'Leg Pisten-Bingo auf deinen Home-Bildschirm',
   'Link erneuern', 'Link kopieren', 'Mehr laden', 'Meine Fotos und Videos sichern', 'Neu aufnehmen', 'Profil', 'Schließen', 'So lassen', 'Später',
-  'Spiel beitreten', 'Tauschen', 'Video aus Mediathek wählen', 'Video entfernen', 'Video ersetzen', 'Video löschen', 'Wieder zulassen', 'Zurück', 'Zurückholen',
+  'Spiel beitreten', 'Tauschen', 'Video aus Mediathek wählen', 'Video entfernen', 'Video ersetzen', 'Video löschen', 'Weitere Einstellungen', 'Wieder zulassen', 'Zurück', 'Zurückholen',
 ];
 
 /** Gleiche Beschriftung, aber je nach Stelle andere Wirkung. */
