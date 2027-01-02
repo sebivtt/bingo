@@ -37,7 +37,7 @@ const cellOf = (taskId: string, row: number, column: number, checkedAt: string |
 describe('Wortlaut', () => {
   it('Rückfrage beim Start mit dem Titel', () => {
     expect(startQuestion('Skiurlaub 2027')).toBe(
-      '‚Skiurlaub 2027‘ starten? Danach lassen sich nur noch die Texte der Aufgaben korrigieren.',
+      '‚Skiurlaub 2027‘ starten? Danach lassen sich nur noch Titel, Enddatum und die Texte der Aufgaben ändern.',
     );
   });
 
