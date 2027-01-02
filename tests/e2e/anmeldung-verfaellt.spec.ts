@@ -1,7 +1,10 @@
 // Eine angefangene Anmeldung verfällt (Issue #83, H3, Szenarien S200, S201, G216, G217), in iPhone-Größe gegen die lokale
 // Supabase. Ben und seine Adresse sind erfunden; wie lange der Code her ist, steht im Speicher des Browsers.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 import { latestMail, uniqueEmail } from '../support/local-supabase';
+
+// Ohne Service Worker, weil Playwright Anfragen einer von ihm gesteuerten Seite nicht zuverlässig abfängt.
+const test = base.extend({ serviceWorkers: 'block' });
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
