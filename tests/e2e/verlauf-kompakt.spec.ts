@@ -243,6 +243,8 @@ test.describe('G219 die Sätze statt des Bilds', () => {
       await both(page);
       await page.route(FILE, (route) => route.abort());
       await openFeed(page);
+      // Erst danach wächst die Schrift: Was dann unter dem Bildschirmrand läge, lüde der Browser gar nicht erst.
+      for (const sentence of [PHOTO_MISSING, VIDEO_MISSING]) await expect(feed(page).getByText(sentence)).toBeVisible();
       await setTextSize(page, size);
       await expectSentence(entry(page, TASKS[0]!), PHOTO_MISSING);
       const video = entry(page, TASKS[1]!);

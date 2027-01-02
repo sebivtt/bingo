@@ -217,7 +217,9 @@ test.describe('G227 iPhone SE', () => {
           const card = document.querySelector('form')!.getBoundingClientRect();
           const wide = [...document.querySelectorAll('form *')].filter((element) => {
             const box = element.getBoundingClientRect();
-            return box.width > 0 && (box.left < card.left - 1 || box.right > card.right + 1 || element.scrollWidth > element.clientWidth + 1);
+            // Felder schneiden ihren Inhalt selbst ab; dann zählt nur ihr Rand (wie in `gestaltung.spec.ts`, G2).
+            const textTooWide = element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX === 'visible';
+            return box.width > 0 && (box.left < card.left - 1 || box.right > card.right + 1 || textTooWide);
           });
           const scrolls = document.documentElement.scrollWidth > document.documentElement.clientWidth;
           return [...wide.map((element) => `${element.tagName} „${element.textContent!.slice(0, 30)}“`), ...(scrolls ? ['Seite'] : [])];
