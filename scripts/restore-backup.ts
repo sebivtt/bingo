@@ -70,9 +70,30 @@ async function makeRoom(client: pg.Client, backup: Backup, replace: boolean): Pr
   await client.query('delete from auth.users');
 }
 
+/**
+ * Teilt die Zeilen in Stücke von rund 500 kB. Jedes ist ein eigener Befehl: So zeigt sich auch beim Hochladen über ein
+ * langsames Netz regelmäßig, dass es vorangeht (#180).
+ */
+function portions(rows: Row[]): string[] {
+  const result: string[] = [];
+  let current: string[] = [];
+  let size = 0;
+  for (const text of rows.map((row) => JSON.stringify(row))) {
+    if (size + text.length > 500_000 && current.length > 0) {
+      result.push(`[${current.join(',')}]`);
+      current = [];
+      size = 0;
+    }
+    current.push(text);
+    size += text.length;
+  }
+  if (current.length > 0) result.push(`[${current.join(',')}]`);
+  return result;
+}
+
 /** Legt die Konten so an, wie Supabase sie nach einer Anmeldung per Mail speichert, aber ohne Anmeldung und ohne Codes. */
-async function restoreAccounts(client: pg.Client, accounts: Row[]): Promise<void> {
-  const given = [JSON.stringify(accounts)];
+async function restoreAccounts(client: pg.Client, accounts: string): Promise<void> {
+  const given = [accounts];
   const from = 'from json_to_recordset($1) as a (id uuid, email text, confirmed boolean)';
   await client.query(
     `insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, encrypted_password, confirmation_token,
@@ -99,7 +120,9 @@ async function restoreTable(client: pg.Client, table: string, rows: Row[]): Prom
   const columns = Object.keys(rows[0] ?? {}).map((name) => pg.escapeIdentifier(name)).join(', ');
   if (!columns) return;
   await client.query(`alter table ${table} disable trigger user`);
-  await client.query(`insert into ${table} (${columns}) select ${columns} from json_populate_recordset(null::${table}, $1)`, [JSON.stringify(rows)]);
+  for (const portion of portions(rows)) {
+    await client.query(`insert into ${table} (${columns}) select ${columns} from json_populate_recordset(null::${table}, $1)`, [portion]);
+  }
   await client.query(`alter table ${table} enable trigger user`);
 }
 
@@ -116,7 +139,7 @@ async function markBingosAsAnnounced(client: pg.Client): Promise<void> {
 function connectionProblem(error: Error): string | null {
   if ('code' in error) return `Keine Verbindung zur Datenbank (${String(error.code)}).`;
   // So meldet das Paket `pg`, dass beim Aufbau zu lange nichts kam.
-  if (error.message === 'timeout expired') return 'Keine Verbindung zur Datenbank (keine Antwort).';
+  if (error.message === 'timeout expired' || error.message === 'Query read timeout') return 'Keine Verbindung zur Datenbank (keine Antwort).';
   // So meldet das Paket `pg`, dass die Gegenseite schon beim Aufbau aufgelegt hat.
   if (error.message.startsWith('Connection terminated')) return 'Keine Verbindung zur Datenbank (beim Aufbau abgebrochen).';
   return null;
@@ -125,9 +148,27 @@ function connectionProblem(error: Error): string | null {
 /** Welche Art von Fehler, ohne Inhalte: Die Meldungen der Datenbank können Werte enthalten. */
 function reasonOf(error: unknown): string {
   if (error instanceof pg.DatabaseError && error.code === '28P01') return 'Das Passwort in der Adresse der Datenbank stimmt nicht.';
+  if (error instanceof pg.DatabaseError && error.code === '55P03') return 'Ein früherer Versuch ist dort noch nicht beendet. In ein paar Minuten noch einmal versuchen.';
   if (error instanceof pg.DatabaseError) return `Die Datenbank meldet ${error.code ?? 'einen Fehler'}${error.table ? ` bei ${error.table}` : ''}.`;
   if (error instanceof ConnectionLost) return 'Die Verbindung zur Datenbank riss ab.';
   return error instanceof Error ? (connectionProblem(error) ?? error.message) : 'Unbekannter Fehler.';
+}
+
+/** Zeitgrenzen der Datenbank, nur für diese Transaktion (#180). */
+async function setLimits(client: pg.Client): Promise<void> {
+  const settings = {
+    // Ein langer Schritt darf dauern; Supabase könnte von sich aus eine Grenze je Befehl setzen.
+    statement_timeout: 0,
+    // Verstummt die Verbindung, erfährt die Datenbank vom Abbruch nichts und hielte die Tabellen gesperrt. Die erste Grenze
+    // zählt, wenn sie auf den nächsten Befehl wartet, die anderen drei, wenn einer nur halb ankam.
+    idle_in_transaction_session_timeout: Math.round(TIMES.giveUpAfter),
+    tcp_keepalives_idle: 30,
+    tcp_keepalives_interval: 10,
+    tcp_keepalives_count: 3,
+    // Hält ein früherer Versuch sie trotzdem noch, soll dieser nicht ohne Meldung hängen.
+    lock_timeout: Math.round(TIMES.waitForOthers),
+  };
+  for (const [name, value] of Object.entries(settings)) await client.query(`set local ${name} = ${value}`);
 }
 
 /**
@@ -137,12 +178,10 @@ function reasonOf(error: unknown): string {
 async function restore(client: pg.Client, backup: Backup, replace: boolean, isCutOff: () => boolean): Promise<void> {
   try {
     await client.query('begin');
-    // Verstummt die Verbindung, erfährt die Datenbank vom Abbruch nichts. Ohne diese Grenze hielte sie die Tabellen gesperrt,
-    // und auch der nächste Versuch hinge (#180). Sie zählt nur, wenn die Datenbank auf uns wartet, nicht bei langen Schritten.
-    await client.query(`set local idle_in_transaction_session_timeout = ${Math.round(TIMES.giveUpAfter)}`);
+    await setLimits(client);
     await checkVersion(client, backup);
     await makeRoom(client, backup, replace);
-    await restoreAccounts(client, backup.accounts);
+    for (const portion of portions(backup.accounts)) await restoreAccounts(client, portion);
     for (const [table, rows] of Object.entries(backup.tables)) await restoreTable(client, qualified(table), rows);
     if (!('announced_bingos' in backup.tables)) await markBingosAsAnnounced(client);
   } catch (error) {
@@ -168,7 +207,7 @@ async function main(): Promise<void> {
   const ca = readFileSync(new URL('supabase-root-ca.crt', import.meta.url), 'utf8');
   // Zusätze hinter „?“ würden die Prüfung des Zertifikats verstellen.
   const config: pg.ClientConfig = { connectionString: url.split('?')[0], ssl: isLocal(url) ? false : { ca } };
-  // `keepAlive` hält die Verbindung während eines langen Schritts offen und merkt, wenn nur sie allein tot ist.
+  // `keepAlive` hält die Verbindung während eines langen Schritts offen; ob sie noch lebt, prüft `watchDatabase`.
   const client = new pg.Client({ ...config, connectionTimeoutMillis: TIMES.connectWithin, keepAlive: true, keepAliveInitialDelayMillis: 60_000 });
   // Reißt die Verbindung ab, scheitert der laufende Befehl; ohne diese Zeile stürzte das Programm ohne Auskunft ab.
   let cutOff = false;
@@ -176,7 +215,9 @@ async function main(): Promise<void> {
     cutOff = true;
   });
   await client.connect();
-  const stopWatching = watchDatabase(config, TIMES, () => {
+  const ownPid = { text: 'select pg_backend_pid() as pid', query_timeout: TIMES.connectWithin };
+  const { pid } = (await client.query<{ pid: number }>(ownPid)).rows[0]!;
+  const stopWatching = watchDatabase(config, pid, TIMES, () => {
     cutOff = true;
     // Beendet auch einen laufenden Befehl; der scheitert dann wie bei einem gemeldeten Abriss.
     void client.end();
