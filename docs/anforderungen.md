@@ -14,7 +14,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | ID | Anforderung | Priorität |
 |---|---|---|
 | ANM-01 | Anmeldung ohne Passwort über einen Code oder Link per Mail (Code für die App auf dem Home-Bildschirm, Link für den Browser). | Muss |
-| ANM-02 | Beim ersten Anmelden gibt man einen Anzeigenamen ein, den die Mitspieler sehen; er ist später änderbar. Die Mail-Adresse sieht nur die Person selbst. | Muss |
+| ANM-02 | Beim ersten Anmelden gibt man einen Anzeigenamen ein, den die Mitspieler sehen; er ist später änderbar. Die Mail-Adresse sieht kein Mitspieler, nur der Betreiber. | Muss |
 
 ## Brett anlegen (BRT)
 
@@ -132,7 +132,7 @@ Einzelheiten (Wortlaut, Grenzfälle) klärt `grill-me` je Issue; sie stehen dann
 | Austreten | Ein Mitspieler außer dem Ersteller verlässt das Spiel selbst. | `leave` (`leave_game`) |
 | Link erneuern | Neuer Einladungslink und -code; die alten gelten nicht mehr. | `renew_invite` |
 | Rangliste | Reihenfolge der Mitspieler nach SPL-04. | `leaderboard`, je Person `standing` |
-| Gewinner | Wer das früheste noch bestehende Bingo hat (SPL-03); ohne Bingo nach dem Ende der Sieger nach Punkten. In der App: „Tom hat das erste Bingo! Das Spiel läuft weiter.“, nach dem Ende „Tom hat gewonnen!“. | `winner`, `by_points` |
+| Gewinner | Wer das früheste noch bestehende Bingo hat (SPL-03); ohne Bingo nach dem Ende der Sieger nach Punkten, falls jemand ein Feld erledigt hat. In der App: „Tom hat das erste Bingo! Das Spiel läuft weiter.“, nach dem Ende „Tom hat gewonnen!“. | `winner`, `by_points` |
 | Beenden | Der Ersteller beendet das Spiel vor dem Enddatum, endgültig. | `end_game`, `ended_at` |
 | Nachfrist | Zeit vom Spielende bis 12:00 Uhr am Folgetag, in der die Rangliste vorläufig ist (SPL-05). | `grace`, `isProvisional` |
 | Warteschlange | Was ohne Netz gemacht wurde und auf dem Handy wartet, bis es gesendet ist (OFF-01). | `queue` |
