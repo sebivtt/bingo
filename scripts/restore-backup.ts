@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import pg from 'pg';
+import { limits, watchDatabase } from './database-watch.ts';
 import { isAllowedTarget, isLocal, projectOf } from './restore-target.ts';
 
 type Row = Record<string, unknown>;
@@ -13,6 +14,8 @@ type Backup = { format: number; project: string; created_at: string; migration: 
 
 /** Adresse der lokalen Datenbank; für alle gleich und kein Geheimnis. */
 const LOCAL_DB_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+
+const TIMES = limits(process.env);
 
 /** Beim Abschließen riss die Verbindung ab: Ob die Datenbank fertig wurde, weiß hier niemand. */
 class UnclearOutcome extends Error {}
@@ -109,15 +112,22 @@ async function markBingosAsAnnounced(client: pg.Client): Promise<void> {
     select g.id, s.user_id, s.won from public.games g cross join lateral public.game_standings(g.id) s where s.bingos > 0`);
 }
 
+/** Warum schon der Aufbau der Verbindung scheiterte; sonst `null`. */
+function connectionProblem(error: Error): string | null {
+  if ('code' in error) return `Keine Verbindung zur Datenbank (${String(error.code)}).`;
+  // So meldet das Paket `pg`, dass beim Aufbau zu lange nichts kam.
+  if (error.message === 'timeout expired') return 'Keine Verbindung zur Datenbank (keine Antwort).';
+  // So meldet das Paket `pg`, dass die Gegenseite schon beim Aufbau aufgelegt hat.
+  if (error.message.startsWith('Connection terminated')) return 'Keine Verbindung zur Datenbank (beim Aufbau abgebrochen).';
+  return null;
+}
+
 /** Welche Art von Fehler, ohne Inhalte: Die Meldungen der Datenbank können Werte enthalten. */
 function reasonOf(error: unknown): string {
   if (error instanceof pg.DatabaseError && error.code === '28P01') return 'Das Passwort in der Adresse der Datenbank stimmt nicht.';
   if (error instanceof pg.DatabaseError) return `Die Datenbank meldet ${error.code ?? 'einen Fehler'}${error.table ? ` bei ${error.table}` : ''}.`;
   if (error instanceof ConnectionLost) return 'Die Verbindung zur Datenbank riss ab.';
-  if (error instanceof Error && 'code' in error) return `Keine Verbindung zur Datenbank (${String(error.code)}).`;
-  // So meldet das Paket `pg`, dass die Gegenseite schon beim Aufbau aufgelegt hat.
-  if (error instanceof Error && error.message.startsWith('Connection terminated')) return 'Keine Verbindung zur Datenbank (beim Aufbau abgebrochen).';
-  return error instanceof Error ? error.message : 'Unbekannter Fehler.';
+  return error instanceof Error ? (connectionProblem(error) ?? error.message) : 'Unbekannter Fehler.';
 }
 
 /**
@@ -127,6 +137,9 @@ function reasonOf(error: unknown): string {
 async function restore(client: pg.Client, backup: Backup, replace: boolean, isCutOff: () => boolean): Promise<void> {
   try {
     await client.query('begin');
+    // Verstummt die Verbindung, erfährt die Datenbank vom Abbruch nichts. Ohne diese Grenze hielte sie die Tabellen gesperrt,
+    // und auch der nächste Versuch hinge (#180). Sie zählt nur, wenn die Datenbank auf uns wartet, nicht bei langen Schritten.
+    await client.query(`set local idle_in_transaction_session_timeout = ${Math.round(TIMES.giveUpAfter)}`);
     await checkVersion(client, backup);
     await makeRoom(client, backup, replace);
     await restoreAccounts(client, backup.accounts);
@@ -154,17 +167,26 @@ async function main(): Promise<void> {
   if (!isAllowedTarget(backup.project, url)) throw new Error('Diese Sicherung gehört nicht in diese Datenbank.');
   const ca = readFileSync(new URL('supabase-root-ca.crt', import.meta.url), 'utf8');
   // Zusätze hinter „?“ würden die Prüfung des Zertifikats verstellen.
-  const client = new pg.Client({ connectionString: url.split('?')[0], ssl: isLocal(url) ? false : { ca } });
+  const config: pg.ClientConfig = { connectionString: url.split('?')[0], ssl: isLocal(url) ? false : { ca } };
+  // `keepAlive` hält die Verbindung während eines langen Schritts offen und merkt, wenn nur sie allein tot ist.
+  const client = new pg.Client({ ...config, connectionTimeoutMillis: TIMES.connectWithin, keepAlive: true, keepAliveInitialDelayMillis: 60_000 });
   // Reißt die Verbindung ab, scheitert der laufende Befehl; ohne diese Zeile stürzte das Programm ohne Auskunft ab.
   let cutOff = false;
   client.on('error', () => {
     cutOff = true;
   });
   await client.connect();
+  const stopWatching = watchDatabase(config, TIMES, () => {
+    cutOff = true;
+    // Beendet auch einen laufenden Befehl; der scheitert dann wie bei einem gemeldeten Abriss.
+    void client.end();
+  });
   try {
     await restore(client, backup, args.includes('--ersetzen'), () => cutOff);
   } finally {
-    await client.end();
+    stopWatching();
+    // Nicht abwarten: Das Ergebnis steht fest, und eine gerade verstummte Datenbank verabschiedet sich nicht.
+    void client.end();
   }
   console.log(`Zurückgespielt: ${describe(backup)}.`);
 }
@@ -179,3 +201,5 @@ try {
   );
   process.exitCode = 1;
 }
+// Sonst hielte eine Verbindung, die nicht mehr antwortet, das Programm offen.
+process.exit();
