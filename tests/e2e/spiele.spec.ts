@@ -15,6 +15,7 @@ import {
 import { withoutSavedState } from '../support/saved-state';
 import { closeSettings, openSettings } from '../support/settings';
 import { closeProfile, openProfile } from '../support/profile';
+import { unfoldMoreSettings } from '../support/folds';
 
 const EMPTY = 'Noch keine Spiele. Leg eins an oder lass dich einladen.';
 const OFFLINE = 'Keine Verbindung. Versuch es gleich noch einmal.';
@@ -105,6 +106,7 @@ test.describe('erlaubt', () => {
   test('Beispiel aus dem Issue: alle Einstellungen schon beim Anlegen', async ({ page }) => {
     const tomId = await signIn(page, 'Tom');
     await page.getByRole('button', { name: 'Neues Spiel' }).click();
+    await unfoldMoreSettings(page);
     // Standardwerte (Akzeptanzkriterien).
     await expect(page.getByLabel('Freifeld in der Mitte')).not.toBeChecked();
     await expect(page.getByLabel('Jeder bekommt eine eigene Anordnung')).toBeChecked();
@@ -134,6 +136,7 @@ test.describe('erlaubt', () => {
     await page.getByLabel('Größe').selectOption('5');
     await expect(page.getByText('Nötig sind 25 Aufgaben.')).toBeVisible();
     await expect(page.getByText('Frei', { exact: true })).toHaveCount(0);
+    await unfoldMoreSettings(page);
     await page.getByLabel('Freifeld in der Mitte').check();
     await expect(page.getByText('Nötig sind 24 Aufgaben.')).toBeVisible();
     const cells = page.getByTestId('brett').locator('[data-cell]');

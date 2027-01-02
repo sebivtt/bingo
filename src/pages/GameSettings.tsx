@@ -412,7 +412,6 @@ function SettingsForm({ game, editable, autoSave }: FormProps) {
           onTitleInput={typeTitle}
           onTitleDone={titleDone}
           minEndDate={firstAllowedEndDate(new Date())}
-          showBoardPreview={false}
         />
       </form>
     </>

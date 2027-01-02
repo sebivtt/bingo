@@ -20,7 +20,7 @@ import {
 import { contrastProblems } from '../support/contrast';
 import { cameraPhoto } from '../support/photo';
 import { fakeShareMenu, refuseSharing } from '../support/waiting';
-import { unfoldInstallHint, unfoldRequests } from '../support/folds';
+import { unfoldInstallHint, unfoldMoreSettings, unfoldRequests } from '../support/folds';
 import { openTab } from '../support/tabs';
 import { closeSettings, openSettings } from '../support/settings';
 import { openProfile } from '../support/profile';
@@ -84,6 +84,8 @@ async function visitGamePages(page: Page, userId: string, check: (where: string)
   await page.getByRole('button', { name: 'Spiel anlegen' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await check('Neues Spiel mit Meldung');
+  await unfoldMoreSettings(page);
+  await check('Neues Spiel mit weiteren Einstellungen');
   await page.getByRole('button', { name: 'Zurück' }).click();
   await page.getByRole('listitem').filter({ hasText: title }).getByRole('button').click();
   await openSettings(page);

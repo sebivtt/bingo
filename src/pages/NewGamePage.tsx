@@ -9,7 +9,7 @@ import {
   type Game,
   type GameSettings,
 } from '../lib/gameRules';
-import { GameSettingsFields, type FieldMessage } from './GameSettingsFields';
+import { NewGameFields, type FieldMessage } from './GameSettingsFields';
 import { WorkScreen } from './Layout';
 import { useStartAtTop } from './useStartAtTop';
 
@@ -31,7 +31,7 @@ function validate(settings: GameSettings, now: Date): { message: FieldMessage } 
 }
 
 /**
- * „Neues Spiel“ (Issue #32, Szenario A2): alle Einstellungen, angelegt erst mit „Spiel anlegen“. Ohne Netz bleibt
+ * „Neues Spiel“ (Issues 32 und 138): angelegt erst mit „Spiel anlegen“. Ohne Netz bleibt
  * alles Eingetippte stehen (G3); die Kennung des Spiels bleibt über Wiederholungen gleich, damit es nicht doppelt
  * entsteht (G4).
  */
@@ -79,9 +79,8 @@ export function NewGamePage({ onCreated, onBack }: Props) {
       </button>
       <h1>Neues Spiel</h1>
       <form className="card" onSubmit={submit} noValidate>
-        <GameSettingsFields
+        <NewGameFields
           settings={settings}
-          editable={{ settings: true, titleAndEndDate: true }}
           message={message}
           onChange={change}
           onTitleInput={(title) => setSettings((current) => ({ ...current, title }))}
