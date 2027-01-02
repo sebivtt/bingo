@@ -1,7 +1,7 @@
 // Impressum und Datenschutz stehen nur auf der Vereinsseite und gelten auch für Bingo (docs/entscheidungen.md,
 // 2026-12-04 „Datenschutz und Impressum (#26)“). Dies ist die einzige Stelle mit den beiden Adressen.
 const IMPRINT_URL = 'https://scpisteundprosecco.de/impressum';
-// Direkt zum Abschnitt „Bingo“ der Datenschutzerklärung (Issue #195); gibt es ihn einmal nicht, öffnet sich die Seite oben.
+// Direkt zum Abschnitt „Bingo“ der Datenschutzerklärung (Issue 195); gibt es ihn einmal nicht, öffnet sich die Seite oben.
 const PRIVACY_URL = 'https://scpisteundprosecco.de/datenschutz#bingo';
 
 /**
