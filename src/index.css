@@ -1579,6 +1579,10 @@ button.photo-button {
   overflow: hidden;
   border: none;
   background: none;
+  /* Fehlt das Bild, steht hier ein Satz; das Weiß der Hauptknöpfe wäre auf der Karte nicht zu sehen. */
+  font-weight: 400;
+  text-align: left;
+  color: var(--color-text);
 }
 
 /* Im Verlauf ein Ausschnitt in fester Größe, damit nichts springt, während die Fotos laden. */
@@ -1701,7 +1705,7 @@ button.video-button {
 }
 
 /* Statt des Bilds steht dort ein Satz: Die Länge steht darunter, nicht darauf. */
-.feed :is(.photo-offline, .photo-missing) + .video-length {
+:is(.photo-offline, .photo-missing) + .video-length {
   position: static;
   display: inline-block;
   margin-top: var(--space-xs);
