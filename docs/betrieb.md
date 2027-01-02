@@ -96,7 +96,7 @@ Die Hauptadresse `scpisteundprosecco.de` bleibt frei für die Vereinsseite (#24)
 ## Wie Änderungen ins Internet kommen
 
 1. **Pull Request:** GitHub bringt neue Datenbankänderungen (Migrationen im Ordner `supabase/migrations`) in die **Testdatenbank**, baut die App mit den Werten der Testdatenbank und lädt sie als Vorschau hoch. Die Vorschau-Adresse bleibt für den Pull Request gleich und zeigt immer den letzten Stand. Die echte App und die echte Datenbank bleiben unberührt.
-2. **Übernehmen in `main`:** Sobald die Prüfungen für den neuen Stand grün sind, bringt GitHub die Datenbankänderungen in die **echte Datenbank** und veröffentlicht danach die App unter `bingo.scpisteundprosecco.de`. Das dauert wenige Minuten. Schlagen die Prüfungen fehl, wird nichts veröffentlicht.
+2. **Übernehmen in `main`:** Sobald die Prüfungen für den neuen Stand grün sind, bringt GitHub die Datenbankänderungen in die **echte Datenbank** und veröffentlicht danach die App unter `bingo.scpisteundprosecco.de`. Das dauert wenige Minuten. Schlagen die Prüfungen fehl, wird nichts veröffentlicht. **Vor dem Übernehmen muss alles grün sein, auch „Vorschau“:** GitHub hindert dich als Eigentümer nicht daran, einen roten Pull Request zu übernehmen (so entschieden in #63).
 
 Vorschauen sind für alle erreichbar, die die Adresse kennen; sie zeigen nur Testdaten.
 
@@ -104,7 +104,7 @@ Vorschauen sind für alle erreichbar, die die Adresse kennen; sie zeigen nur Tes
 
 Alle Schlüssel trägt Sebastian selbst ein; sie stehen nur bei den Diensten und als Geheimnisse bei GitHub, nie im Repo. Die Vorlage `.env.example` enthält nur erfundene Werte.
 
-GitHub hat zwei **Umgebungen** (Sammlungen von Geheimnissen): `preview` für Vorschauen und `production` für das Veröffentlichen. `production` gibt GitHub nur an Abläufe auf `main` heraus; eine Vorschau kommt so nie an die echte Datenbank und nie an die Adresse `scpisteundprosecco.de` mit ihren Einträgen. Was bleibt: Der Cloudflare-Token der Vorschau könnte technisch auch die echte App austauschen (Cloudflare trennt das Hochladen einer Vorschau nicht vom Veröffentlichen). Das verhindern die Tests in `tests/unit/betrieb.test.ts` und die Prüfung jedes Pull Requests.
+GitHub hat zwei **Umgebungen** (Sammlungen von Geheimnissen): `preview` für Vorschauen und `production` für das Veröffentlichen. `production` gibt GitHub nur an Abläufe auf `main` heraus; eine Vorschau kommt so nie an die echte Datenbank und nie an die Adresse `scpisteundprosecco.de` mit ihren Einträgen. Was bleibt: Der Cloudflare-Token der Vorschau könnte technisch auch die echte App austauschen (Cloudflare trennt das Hochladen einer Vorschau nicht vom Veröffentlichen). Die Vorschau wartet nicht auf die Prüfungen, sondern startet gleichzeitig mit ihnen. Änderte ein Pull Request den Ablauf `vorschau.yml` versehentlich falsch, würde `tests/unit/betrieb.test.ts` das also erst melden, wenn er schon läuft. Hingenommen, weil Pull Requests nur aus diesem Projekt kommen und fremde Kopien keine Schlüssel bekommen; wer `vorschau.yml` ändert, lässt deshalb vor dem Hochladen die Tests laufen.
 
 | Geheimnis | Wo bei GitHub | Woher | Wofür |
 |---|---|---|---|
@@ -376,7 +376,7 @@ Kostenlose Supabase-Projekte schlafen nach einer Woche ohne Nutzung ein. Dann sc
 2. „Resume project“ (früher „Restore project“) drücken und warten, bis es wieder „Healthy“ ist (einige Minuten).
 3. Den gescheiterten Lauf bei GitHub neu starten („Actions“ → Lauf → „Re-run jobs“).
 
-Nach 90 Tagen Schlaf lässt sich ein Projekt nicht mehr wecken, nur noch herunterladen. Schliefe die echte Datenbank etwa ab Mitte Dezember, endete diese Frist schon im Urlaub. Deshalb die echte Datenbank spätestens Anfang Februar 2027 wecken und bis zum Urlaub nutzen.
+**Frist:** Nach einem Jahr Schlaf lässt sich ein Projekt nicht mehr wecken, nur noch herunterladen (https://supabase.com/docs/guides/platform/free-project-pausing, nachgelesen am 30.12.2026). Für den Urlaub im März 2027 spielt das keine Rolle: Selbst eine Datenbank, die seit Mitte Dezember 2026 schläft, lässt sich bis Mitte Dezember 2027 wecken. Für die Zeit danach: „Vor dem nächsten Winter: Bingo wecken“.
 
 ## Bezahlte Stufe im Urlaubsmonat
 
@@ -388,10 +388,7 @@ Fest eingeplant (`docs/entscheidungen.md`, 2026-12-29 „Anleitung für den Urla
 2. Auf derselben Seite unter „Cost Control“ prüfen, dass die Ausgabengrenze („Spend Cap“) **eingeschaltet** ist. Dann kosten Datenvolumen und Speicher nichts über den festen Preis hinaus.
 3. Prüfen, dass die Karte bis Ende April 2027 gültig ist. Scheitert eine Abbuchung, hält Supabase das Projekt an.
 
-**Kündigen, sobald die Fotos und Videos gelöscht sind,** also 30 Tage nach Spielende (#43), etwa Mitte April 2027, auf jeden Fall vor der dritten Abbuchung Anfang Mai:
-
-1. In der App nachsehen, dass in den beendeten Spielen statt der Fotos und Videos „… nach 30 Tagen gelöscht“ steht. Wenn nicht: „Wenn etwas schiefgeht“, Punkt „Nächtliches Löschen gescheitert“. Dann in Supabase im Projekt `bingo` unter „Storage“, ob noch Dateien liegen: Spiele, in denen du nicht mitspielst, siehst du in der App nicht. Der Wert unter „Usage“ ist ein Durchschnitt und sinkt nur langsam.
-2. Supabase → Organisation `SCPP` → „Billing“ → „Change subscription plan“ → „Free“. Es gilt sofort. Die Daten müssen dann wieder in die kostenlose Stufe passen (Tabelle unten). Für die nicht genutzten Tage gibt es ein Guthaben bei Supabase, kein Geld zurück.
+**Kündigen:** erst, wenn alle Fotos und Videos gelöscht sind, und vor der dritten Abbuchung Anfang Mai 2027. Wann und wie: Abschnitt „Nach dem Urlaub: Bingo ruhen lassen“.
 
 **Verbrauch ansehen** (geht auf dem iPhone): Supabase → Organisation `SCPP` → „Usage“. „Egress“ ist das Datenvolumen (alles, was die Handys herunterladen), „Storage Size“ der Speicher. „Cached Egress“ zählt getrennt, mit derselben Grenze wie „Egress“. Im Urlaub alle zwei bis drei Tage nachsehen.
 
@@ -418,8 +415,8 @@ Wer etwas mehrmals ansieht, lädt es vermutlich neu; die Schätzung ist also ehe
 Jede Nacht löscht GitHub in der echten Datenbank die Fotos und Videos aller Spiele, die seit mehr als 30 Tagen vorbei sind (#43). Was fällig ist, entscheidet die Datenbank. Einzurichten ist nichts; der Ablauf nutzt die vorhandenen Geheimnisse. In der Testdatenbank läuft er nicht.
 
 - **Einmal nach dem Übernehmen von #43 ausprobieren**, wenn „Veröffentlichen“ grün ist: GitHub → „Actions“ → links „Fotos und Videos löschen“ → „Run workflow“ → „Run workflow“. Nach etwa einer Minute ist der Lauf grün, im Schritt „Abgelaufene Fotos und Videos löschen“ steht „Nichts zu löschen.“
-- **Pause nach 60 Tagen:** In öffentlichen Repos schaltet GitHub nächtliche Abläufe ab, wenn 60 Tage lang nichts am Repo passiert, und dann scheitert auch nichts sichtbar. Endet das Spiel Mitte März, muss die letzte Änderung deshalb nach Mitte Februar liegen; mit der Generalprobe ist das der Fall. Abgeschaltet steht unter „Actions“ → „Fotos und Videos löschen“ der Knopf „Enable workflow“.
-- **Schläft die echte Datenbank absichtlich** (nach dem Urlaub), scheitert der Ablauf jede Nacht. Dann unter „Actions“ → „Fotos und Videos löschen“ → „…“ → „Disable workflow“. Vor dem nächsten Spiel wieder einschalten.
+- **Pause nach 60 Tagen:** In öffentlichen Repos schaltet GitHub nächtliche Abläufe ab, wenn 60 Tage lang nichts am Repo passiert, und dann scheitert auch nichts sichtbar. Woran man das rechtzeitig erkennt: „Nach dem Urlaub: Bingo ruhen lassen“, Schritt 1.
+- **Schläft die echte Datenbank absichtlich,** scheitert der Ablauf jede Nacht. Deshalb wird er nach dem Urlaub ausgeschaltet (derselbe Abschnitt, Schritt 3).
 
 ## Erinnerungsmails
 
@@ -429,8 +426,8 @@ Jeden Mittag schaut die echte Datenbank nach, wer eine Erinnerung bekommt (#115)
 - **Wer was bekommt:** Adressen, Titel und Namen gehen nur von Supabase (Frankfurt) an Resend. GitHub fragt täglich nur ab, wann der letzte Lauf war und ob er gelang.
 - **Ändert sich das Programm** (`supabase/functions/send-reminders/index.ts`), übernimmt Supabase das nicht von selbst: Schritt E2 mit dem neuen Inhalt wiederholen (`send-reminders` öffnen → „Code“). Die KI sagt es im Pull Request.
 - **Ob der Schlüssel von Resend stimmt,** zeigt erst die erste echte Mail, spätestens in der Generalprobe.
-- **Pause nach 60 Tagen:** Sie betrifft hier nur das Nachsehen auf GitHub (Ablauf „Erinnerungsmails prüfen“, sonst wie bei „Fotos und Videos nach 30 Tagen löschen“), nicht den Versand.
-- **Schläft die echte Datenbank absichtlich** (nach dem Urlaub), geht auch keine Erinnerung hinaus, und das Nachsehen scheitert täglich: unter „Actions“ → „Erinnerungsmails prüfen“ → „…“ → „Disable workflow“. Vor dem nächsten Spiel wieder einschalten.
+- **Pause nach 60 Tagen:** Sie betrifft hier nur das Nachsehen auf GitHub (Ablauf „Erinnerungsmails prüfen“), nicht den Versand.
+- **Schläft die echte Datenbank absichtlich,** geht auch keine Erinnerung hinaus, und das Nachsehen scheitert täglich: „Nach dem Urlaub: Bingo ruhen lassen“, Schritt 3.
 
 ## Mitteilungen aufs Handy
 
@@ -457,8 +454,8 @@ Jede Nacht startet die echte Datenbank das Programm `create-backup` bei Supabase
 - **Löschen:** Cloudflare löscht jede Sicherung nach 29 Tagen, meist innerhalb eines Tages danach. Ob das wirklich geschieht, prüft niemand automatisch; ein Punkt der Generalprobe sieht nach.
 - **Ändert sich das Programm** (`supabase/functions/create-backup/index.ts`), übernimmt Supabase das nicht von selbst: Schritt F7 mit dem neuen Inhalt wiederholen (`create-backup` öffnen → „Code“). Die KI sagt es im Pull Request.
 - **Grenze:** Das Programm darf 256 MB Speicher nutzen. Bei zwanzig vollen 7×7-Spielen mit je 30 Personen reichte das lokal nicht mehr sicher (`docs/entscheidungen.md`, „Sicherung der Spielstände (#23)“, KI Nr. 10); dann fällt die Sicherung aus, und GitHub meldet es.
-- **Pause nach 60 Tagen:** Sie betrifft nur das Nachsehen auf GitHub (Ablauf „Sicherung prüfen“, sonst wie bei „Fotos und Videos nach 30 Tagen löschen“), nicht die Sicherung.
-- **Schläft die echte Datenbank absichtlich** (nach dem Urlaub), entsteht keine Sicherung, und das Nachsehen scheitert täglich: unter „Actions“ → „Sicherung prüfen“ → „…“ → „Disable workflow“. Die letzten Sicherungen sind 30 Tage später gelöscht. Vor dem nächsten Spiel wieder einschalten.
+- **Pause nach 60 Tagen:** Sie betrifft nur das Nachsehen auf GitHub (Ablauf „Sicherung prüfen“), nicht die Sicherung.
+- **Schläft die echte Datenbank absichtlich,** entsteht keine Sicherung, und das Nachsehen scheitert täglich: „Nach dem Urlaub: Bingo ruhen lassen“, Schritt 3. Die letzten Sicherungen sind 30 Tage später gelöscht.
 
 ## Sicherung zurückspielen
 
@@ -545,6 +542,63 @@ Lehnt das Programm ab, steht der Grund dabei. Bei Adresse oder Passwort: Schritt
 ## Ruhephase im Urlaub
 
 Während des Urlaubs (ab 05.03.2027 bis zur Rückkehr) übernimmt Sebastian nur Pull Requests, die einen Fehler beheben. Jede Übernahme ändert die echte Datenbank und tauscht die App aus, während gespielt wird; neue Funktionen warten deshalb bis nach dem Urlaub. Geht etwas nicht: Abschnitt „Notfall im Urlaub“.
+
+## Nach dem Urlaub: Bingo ruhen lassen
+
+Entschieden in #70: Sind alle Fotos und Videos gelöscht, ruht Bingo bis zum nächsten Winter. Konten und Spielstände bleiben in der schlafenden Datenbank. Alles geht auf dem iPhone und dauert etwa eine Viertelstunde.
+
+**Die Tage ausrechnen.** Es zählt das Ende des **letzten** Spiels, auch wenn du darin nicht mitspielst:
+
+| | Regel | Beispiel |
+|---|---|---|
+| Das letzte Spiel endet | | 12.03.2027 |
+| Schritt 1: Laufen die Abläufe noch? | 3 Wochen nach dem Ende | 02.04.2027 |
+| Fotos und Videos sind zum letzten Mal zu sehen | 30 Tage nach dem Ende | 11.04.2027 |
+| GitHub löscht sie | in der Nacht danach | 12.04.2027 |
+| Schritte 2 bis 4 | frühestens 3 Tage nach der Frist | ab 14.04.2027 |
+
+**„Pro“ muss mindestens bleiben, bis Schritt 2 erledigt ist,** im Beispiel also bis zum 14.04.2027. Spätestens am Tag vor der dritten Abbuchung kündigen; gebucht am 04.03.2027, wäre das der 03.05.2027. Den genauen Tag zeigt Supabase → Organisation `SCPP` → „Billing“.
+
+1. **Drei Wochen nach dem Ende nachsehen, ob die Abläufe noch laufen.** GitHub schaltet sie ab, wenn 60 Tage lang nichts am Repo geändert wurde, im Beispiel also, wenn die letzte Änderung vor dem 11.02.2027 lag.
+   - https://github.com/sebivtt/bingo/actions öffnen und links „Fotos und Videos löschen“ antippen (auf dem iPhone in der Auswahl der Abläufe über der Liste).
+   - **Zu sehen sein sollte:** Der oberste Lauf ist von heute und grün.
+   - **Wenn nicht:** Steht dort der Knopf „Enable workflow“, hat GitHub den Ablauf abgeschaltet. Den Knopf antippen, dann „Run workflow“ → „Run workflow“. Nach etwa einer Minute ist der neue Lauf grün. Ist er rot: „Wenn etwas schiefgeht“, Punkt „Nächtliches Löschen gescheitert“.
+   - Dasselbe für „Erinnerungsmails prüfen“ und „Sicherung prüfen“.
+2. **Drei Tage nach der Frist nachsehen, ob alles gelöscht ist.**
+   - Auf derselben Seite bei „Fotos und Videos löschen“. **Zu sehen sein sollte:** Jede Nacht seit der Frist hat einen grünen Lauf.
+   - https://supabase.com/dashboard → Projekt `bingo` → „SQL Editor“, diese Zeile einfügen und „Run“ antippen. Sie zählt nur und ändert nichts:
+
+     ```sql
+     select count(*) from storage.objects where bucket_id in ('evidence', 'evidence-videos');
+     ```
+
+     **Zu sehen sein sollte:** `0`.
+   - **Wenn nicht:** Nachsehen, ob wirklich alle Spiele seit mehr als 30 Tagen vorbei sind:
+
+     ```sql
+     select max(public.evidence_last_day(g)) as letzter_tag, count(*) filter (where g.started_at is not null and public.evidence_last_day(g) is null) as laufen_noch from public.games g;
+     ```
+
+     `letzter_tag` ist der Tag, an dem zum letzten Mal etwas zu sehen ist, `laufen_noch` die Zahl der Spiele ohne Ende. Ist `laufen_noch` nicht 0, der KI Bescheid geben. Liegt der letzte Tag in der Zukunft, so lange warten und Schritt 2 wiederholen. Sonst bei GitHub „Fotos und Videos löschen“ → „Run workflow“ → „Run workflow“ und danach noch einmal zählen. Bleibt etwas übrig, der KI Bescheid geben, unter „Storage“ nichts von Hand löschen und mit den nächsten Schritten warten.
+3. **Die drei nächtlichen Abläufe ausschalten,** sonst meldet GitHub jede Nacht einen Fehler, sobald die Datenbank schläft: https://github.com/sebivtt/bingo/actions → „Fotos und Videos löschen“ → „…“ → „Disable workflow“. Ebenso „Erinnerungsmails prüfen“ und „Sicherung prüfen“.
+   - **Zu sehen sein sollte:** Bei allen dreien steht jetzt „Enable workflow“.
+   - **Wenn nicht:** Die Seite neu laden. Fehlt „…“, in Safari „aA“ → „Desktop-Website anfordern“.
+4. **„Pro“ kündigen:** https://supabase.com/dashboard → Organisation `SCPP` (nie `SCPP Test`) → „Billing“ → „Change subscription plan“ → „Free“. Es gilt sofort. Für die nicht genutzten Tage gibt es ein Guthaben bei Supabase, kein Geld zurück.
+   - **Zu sehen sein sollte:** Unter „Billing“ steht „Free“.
+   - **Wenn nicht:** Meldet Supabase, dass zu viel gespeichert ist, zurück zu Schritt 2. Der Wert unter „Usage“ zählt dabei nicht: Er ist ein Durchschnitt und sinkt nur langsam.
+
+Danach ist nichts mehr zu tun. Benutzt niemand die App, schläft die Datenbank nach etwa einer Woche ein; die App zeigt dann nur noch eine Fehlermeldung. Steht das Projekt `bingo` nach ein paar Wochen als „Paused“ auf https://supabase.com/dashboard, das Datum ins Issue #200 schreiben: Ab da zählt die Frist zum Wecken. Ist es nicht „Paused“, schadet das nicht; vermutlich halten es die eigenen nächtlichen Aufgaben der Datenbank wach (nicht ausprobiert).
+
+Bittet jemand in dieser Zeit um Löschung: das Projekt wecken („Eingeschlafenes Supabase-Projekt wecken“), „Konto auf Wunsch löschen“, danach schläft es von selbst wieder ein.
+
+## Vor dem nächsten Winter: Bingo wecken
+
+**Spätestens zehn Monate nach dem Einschlafen,** im Beispiel oben bis Mitte Februar 2028, besser schon im November 2027. Nach einem Jahr geht es nicht mehr (Abschnitt „Eingeschlafenes Supabase-Projekt wecken“), und alle Konten und Spielstände wären für die App verloren. Das gilt auch, wenn im nächsten Winter niemand spielt: Dann wecken und gleich wieder einschlafen lassen, damit beginnt das Jahr neu.
+
+1. **Datenbank wecken:** beide Projekte, `bingo` und `bingo-test`, nach „Eingeschlafenes Supabase-Projekt wecken“, Schritt 1 und 2. **Zu sehen sein sollte:** Beide sind „Healthy“, und https://bingo.scpisteundprosecco.de zeigt nach dem Anmelden die alten Spiele. **Wenn nicht:** einige Minuten warten, dann der KI Bescheid geben.
+2. **Die drei nächtlichen Abläufe einschalten:** https://github.com/sebivtt/bingo/actions → „Fotos und Videos löschen“ → „Enable workflow“, dann „Run workflow“ → „Run workflow“. **Zu sehen sein sollte:** Nach etwa einer Minute ist der Lauf grün. **Wenn nicht:** „Wenn etwas schiefgeht“, Punkt „Nächtliches Löschen gescheitert“. Am nächsten Tag ebenso „Erinnerungsmails prüfen“ und „Sicherung prüfen“, nicht früher: Sie sehen nach, was die Datenbank in der Nacht und mittags selbst getan hat.
+3. **Die KI den Stand prüfen lassen:** Ihr sagen: „Bingo ist wieder wach. Bring die Pakete auf den neuesten Stand und prüfe, ob Anmelden, Fotos und Mitteilungen noch gehen.“ Nach Monaten gibt es meist neue Sicherheitslücken in Paketen, und die Prüfungen sind deshalb rot.
+4. **„Pro“ buchen** nach „Bezahlte Stufe im Urlaubsmonat“, erst kurz vor dem Urlaub; die Tage dort gelten für 2027 und sind dann neu auszurechnen.
 
 ## Generalprobe
 
@@ -658,6 +712,9 @@ Damit sind Mail-Adresse, Anmeldungen auf allen Geräten und der Anzeigename gel�
   - Bei allen: Supabase → Projekt → „Edge Functions“ → `send-notifications` → „Logs“. Steht dort nichts: Schritt G3 bis G5 prüfen (Name, `KENNUNG`, Schalter, dasselbe Geheimnis an beiden Stellen; „401“ unter „Invocations“ heißt, dass es nicht dasselbe ist). „VAPID_KEY fehlt“ oder „unbrauchbar“: Schritt G5. „403 …“ oder „400 VapidPkHashMismatch“: Öffentlicher und geheimer Schlüssel gehören nicht zusammen; Schritt G2, G4 und G5 neu machen, danach schaltet jeder neu ein. „keine Antwort“ oder eine Zahl ab 500: Störung bei Apple. Sonst den Text der KI geben.
 - **Vorschau scheitert bei „Vorschau-Adresse prüfen“:** Meist sind beim Worker die Vorschau-Adressen ausgeschaltet. Cloudflare → „Workers und Pages“ → `bingo` → „Einstellungen“ → „Domains und Routen“ → „Vorschau-URLs“ einschalten, dann den Lauf neu starten.
 - **Vorschau oder Veröffentlichen scheitert beim Datenbankschritt:** meist schläft das Projekt (oben). Steht in der Meldung etwas von unbekannten Migrationen, hat ein nicht übernommener Pull Request die Testdatenbank verändert. Dann schreibt die KI eine SQL-Anweisung, die diese Änderung zurücknimmt, und Sebastian führt sie in Supabase im Projekt `bingo-test` unter „SQL Editor“ aus (nie in `bingo`).
+- **Vorschau oder Veröffentlichen scheitert beim Datenbankschritt mit „Found local migration files to be inserted before the last migration on remote database“** (lokal nachgestellt, #63): Zwei Pull Requests mit Datenbankänderungen sind in anderer Reihenfolge übernommen worden, als sie angelegt wurden. An der Datenbank ist nichts geändert, die bisherige App läuft weiter. Neu starten hilft nicht. Der KI den Link geben: Sie benennt die genannte Datei in einem neuen Pull Request so um, dass sie hinter der letzten steht; das ist erlaubt, weil die echte Datenbank sie noch nicht kennt. Kennt die Testdatenbank sie schon unter dem alten Namen, gilt zusätzlich der Punkt darüber. Den Zusatz `--include-all`, den die Meldung vorschlägt, nicht einbauen: Er spielte auch künftig Änderungen in falscher Reihenfolge still ein.
+- **Ein Lauf bricht mit „exceeded the maximum execution time“ ab:** Er hing und wurde nach seiner Zeitgrenze beendet (#63). Einmal neu starten. War es „Veröffentlichen“, danach nachsehen, dass der neue Lauf grün ist; bleibt er rot, der KI den Link geben.
+- **Vorschau scheitert bei „Sicherheitsregeln an der Vorschau-Adresse prüfen“:** Die Regeln aus `public/_headers` kommen nicht an. Der KI den Link geben.
 - **Regel für Migrationen:** Eine Migration, die schon in einem Pull Request hochgeladen wurde, wird nicht mehr geändert, auch nicht im selben Pull Request; Korrekturen kommen als neue Migration dazu. Sonst hat die Testdatenbank den alten Stand, weil sie die Migration schon kennt, und die Vorschau zeigt etwas anderes als später die echte App.
 - **Anmelde-Mail kommt nicht an:** Bei Resend unter „Emails“ nachsehen. Fehlt die Mail dort, kam sie nie bei Resend an. Meist ist dann eine Grenze erreicht (Abschnitt „Mailversand: Grenzen und Einstellungen“): bei Supabase die Mails pro Stunde (die App zeigt „Gerade melden sich viele gleichzeitig an …“; warten oder die Stundengrenze erhöhen, höchstens auf 100) oder eine Mail je Person und Minute (warten), bei Resend 100 Mails am Tag (dann geht es am nächsten Tag weiter). Erst wenn keine Grenze erreicht sein kann: Schlüssel und Einstellungen aus Schritt D6 prüfen; ist der Schlüssel gelöscht oder falsch, bei Resend einen neuen anlegen und eintragen. Steht sie dort als „Bounced“ oder „Complained“, die Adresse prüfen; liegt sie im Spam, bei Cloudflare die Einträge aus Schritt D3 mit Resend vergleichen („Domains“ → `scpisteundprosecco.de`, alle grün?).
 - **Veröffentlichen scheitert bei „Ist das noch der neueste Stand von main?“:** GitHub konnte kurz nicht nachsehen, welcher Stand der neueste ist. Es wurde nichts verändert, die bisherige App läuft weiter. Den Lauf neu starten („Actions“ → Lauf → „Re-run jobs“); hilft das nicht, Issue anlegen. Endet der Schritt dagegen grün mit dem Hinweis „Übersprungen“, ist `main` schon weiter, und dessen eigener Lauf veröffentlicht, sobald seine Prüfungen grün sind (#62).

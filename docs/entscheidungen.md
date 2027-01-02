@@ -1204,3 +1204,22 @@ Für BRT-01 bis BRT-04 und BRT-06; die Anforderungen selbst ändern sich nicht. 
 
 1. **„Weitere Einstellungen“ ist anfangs immer zu,** auch beim zweiten Spiel, und fasst nicht zusammen, was darin gilt. Bis zum Start lässt sich alles noch ändern; die Brettvorschau zeigt das Freifeld auch zugeklappt.
 2. **Eine Meldung zu einer Einstellung darin klappt den Bereich auf.** Danach darf man ihn wieder zuklappen; die nächste Meldung öffnet ihn erneut. Heute gibt es keine solche Meldung, ein Test stellt sie nach.
+
+## 2027-01-02 Betrieb aufgeräumt, Bingo ruht nach dem Urlaub, Testbrowser aus dem fertigen Abbild (#63, #70, #180, #192)
+
+Für NFA-02, NFA-03 und NAW-06; die Anforderungen selbst ändern sich nicht. An der App ändert sich für Spielende nichts.
+
+### Von Sebastian entschieden (Chat, 01.01.2027, Protokolle in #63 und #70)
+
+1. **Bingo ruht nach dem Urlaub** („Ruhen lassen“), bis es vor dem nächsten Winter geweckt wird. Konten und Spielstände bleiben so lange in der schlafenden Datenbank. Listen dafür: `docs/betrieb.md`, Erinnerung: #200.
+2. **GitHub hindert ihn weiterhin nicht daran, einen roten Pull Request zu übernehmen** („So lassen“).
+
+### Von der KI entschieden
+
+1. **Drei Sicherheitsregeln in `public/_headers`, keine weitergehende Inhaltsregel.** Grund: Sie könnte Fotos, Videos oder den Start ohne Netz lahmlegen. Jede Vorschau prüft, ob die Regeln wirklich ankommen. Der Service Worker lässt die Datei aus, weil Cloudflare sie nicht ausliefert.
+2. **Die Vorschau wartet weiterhin nicht auf die Prüfungen** (2026-12-03 „Betrieb (#2, #21)“, KI Nr. 5, gilt weiter). Grund: Sie käme sonst rund zehn Minuten später.
+3. **`overrides` für `ws` bleibt** (2026-12-03 „Betrieb (#2, #21)“, KI Nr. 8). Grund: Auch das neueste `wrangler` 4.177.0 bringt `ws` 8.23.1 mit, und seit Dezember sind dafür neue Lücken bekannt, behoben erst in 8.23.4. Deshalb bleibt auch `wrangler` bei 4.166.0. Entfernen, sobald `npm audit` ohne den Eintrag nichts meldet.
+4. **Zeitgrenzen großzügig:** 60 Minuten beim Veröffentlichen (üblich ist eine), damit eine Datenbankänderung nie mittendrin abgebrochen wird.
+5. **Migrationen in falscher Reihenfolge werden umbenannt,** nicht mit `--include-all` eingespielt. Die Regel, dass Migrationen in `main` nie geändert werden, gilt hier nicht, weil die echte Datenbank die Datei noch nicht kennt.
+6. **Verstummte Datenbank beim Zurückspielen: Das Programm fragt alle 10 Sekunden über eine eigene Verbindung nach** und gibt nach höchstens 110 Sekunden ohne Antwort auf. Grund: Während eines langen Schritts kann die eigentliche Verbindung nichts sagen, und eine Zeitgrenze je Schritt bräche große Sicherungen ab. Verworfen: nur `keepAlive`; es merkt nicht, wenn die Gegenseite zwar erreichbar, aber stumm ist. Dazu gibt die Datenbank selbst nach 2 Minuten ohne nächsten Befehl auf; sonst bliebe alles gesperrt, und auch der nächste Versuch hinge.
+7. **Testbrowser aus dem fertigen Abbild von Playwright,** in der Fassung aus `package-lock.json`. Nur die Browser laufen darin, die Tests wie bisher auf dem Rechner. Verworfen: Pakete zwischen den Läufen aufheben; GitHub wirft sie nach einer Woche ohne Lauf weg, im Urlaub also gerade dann, wenn es eilt. Das Abbild kommt von Microsoft, dem auch GitHub gehört, und sieht keine Zugangsschlüssel; deshalb genügt die Fassung als Angabe.
